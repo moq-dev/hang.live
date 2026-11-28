@@ -10,7 +10,7 @@ done
 $pushes || exit 0
 # A branch from before the recipe, which pull request CI still checks, has none to run.
 if ! grep -Eq '^ci([[:space:]]|:)' justfile 2>/dev/null; then
-	echo "pre-push: this checkout has no just ci recipe; merge the default branch to check pushes here" >&2
+	echo "pre-push: this checkout has no just ci recipe, so nothing ran here; its pull request's Check job checks it" >&2
 	exit 0
 fi
 if [ -f flake.nix ]; then
