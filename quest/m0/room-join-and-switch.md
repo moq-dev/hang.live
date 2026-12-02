@@ -10,7 +10,7 @@ Decided 2026-12-01 (maintainer, `/quest-import` adversarial triage): ✅ keep in
 
 - Gate `<App>` admission in `app/src/sup.tsx` on having an admitted room session rather than `local.camera.enabled` alone, because `app/src/components/create.tsx:43` and `app/src/home.tsx:232-234` set `Local.join.set(true)` before navigating.
 - In `Sup`'s room/auth effect (`app/src/sup.tsx:50-93`), clear the previous `connection.url`, tokens, and `local.identity` immediately when `props.room` or auth changes so a failed switch from `/@roomA` to `/@roomB` never leaves the old room connected and publishing.
-- Surface both `/room/:room/join` grant errors and terminal dial disconnects (`connection.status === "disconnected"`) with an actionable Retry control on the active join/room surface.
+- Surface both `/room/:room/join` grant errors and terminal dial failures (`connection.error`, not bare `connection.status === "disconnected"` which is also true while the initial grant is pending) with an actionable Retry control on the active join/room surface, ensuring Retry restarts the dial even when the refreshed grant returns the same relay URL.
 - Add targeted tests covering failed Create/Favorite join and failed room switching.
 
 ## Closes

@@ -9,9 +9,8 @@ Untrusted peer metadata cannot trigger outbound SVG paint fetches, distort tile 
 Decided 2026-12-01 (maintainer, `/quest-import` adversarial triage): ✅ keep in `m0` as a minimal (~10-line) privacy and stacking fix (rejected: close; rejected: building a custom color parser).
 
 - In `app/src/room/cursor.ts:52-57`, validate/normalize `source.user.color` as a CSS `<color>` (for example via `CSS.supports("color", color)` or `style.backgroundColor` round-trip) before setting SVG `fill`, blocking `<paint>` values like `url(https://...)` that bypass `app/src/room/sanitize.ts`'s IP-privacy guarantee.
-- In `app/src/room/broadcast.ts:147-158`, stop applying remote `location.z` onto local tile state so stacking order stays strictly local as documented in `app/src/room/space.ts:213,410`.
-- Clamp remote tile scale `s` to the local gesture bounds `[0.25, 4]` (`app/src/room/gesture.ts:343-346`) when decoding or applying remote positions.
-- Add unit tests covering `url(...)` cursor colors, remote `z` isolation, and out-of-range `s` clamping.
+- Drop `z` and clamp `s` to the local gesture bounds `[0.25, 4]` (`app/src/room/gesture.ts:343-346`) once at decode in the shared `PositionShape` (`app/src/room/metadata.ts:81-86`), so window snapshots (`app/src/room/broadcast.ts:147-158`), live drag holds (`app/src/room/space.ts:397, 415`), and peer move requests (`app/src/room/peers.ts:67`) all preserve local stacking order and bounded scale.
+- Add unit tests covering `url(...)` cursor colors and `PositionShape` stripping `z` and clamping `s` across snapshots, live datagrams, and move requests.
 
 ## Closes
 

@@ -8,8 +8,8 @@ The room participant badge count and TTS join/leave announcements track unique p
 
 Decided 2026-12-01 (maintainer, `/quest-import` adversarial triage): ✅ keep in `m1` (rejected: close).
 
-- Derive the active remote participant set from `@moq/room`'s `parse()` identity (`app/src/room/index.ts:91-92`, `moq/js/room/src/path.ts:52-60`) rather than `room.space.ordered.length - 1` (`app/src/sup.tsx:143-150`).
-- Trigger TTS `joined`/`left` announcements (`app/src/room/space.ts:315-335`) on participant identity arrival/departure rather than reacting to `broadcast.source.user.name` changes or filtering `name.endsWith("(screen)")`.
+- Derive the active remote participant set by grouping identities directly inside `Room`'s existing `announced.next()` loop (`app/src/room/index.ts:75-102`, which already calls `@moq/room`'s `parse(path)` and opens zero extra watches, avoiding a second `MoqRoom.Room` watch) rather than `room.space.ordered.length - 1` (`app/src/sup.tsx:143-150`).
+- Trigger TTS `joined`/`left` announcements (`app/src/room/space.ts:315-335`) per participant identity: arrival arms one join announcement that speaks on the first nonempty display name, cancels if the peer leaves first, and never rearms on subsequent renames (dropping the `name.endsWith("(screen)")` heuristic).
 - Add unit tests covering local and remote screen sharing, participant renames, and multi-participant join/leave counts.
 
 ## Closes
