@@ -16,3 +16,7 @@ The production smoke reads it on both pages to check each lists the other by nam
 ## Required
 
 - [Deploy staging on merge and production on release](/quest/m1/deploy-staging-and-release.md) - runs the hourly smoke from `release`, so changing it with the page never fails against an older production build
+
+## Related
+
+- [Derive room badge and join announcements from participant identities](/quest/m1/room-identity-presence.md) - provides an identity-based participant list so screen shares are not duplicated in the roster
