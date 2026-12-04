@@ -304,8 +304,13 @@ Test.test(
 			for (const page of pages) {
 				page.on("pageerror", (error) => errors.push(error.message));
 				// Chromium reports GL errors as WebGL console messages, and the canvas logs a throwing frame.
+				// Driver performance notes, such as macOS's ReadPixels stall when uploading a video frame,
+				// share the WebGL prefix but report no error.
 				page.on("console", (message) => {
-					if (/WebGL|render error/.test(message.text())) errors.push(message.text());
+					const text = message.text();
+					if (/WebGL|render error/.test(text) && !/GL Driver Message \([^,]+, Performance,/.test(text)) {
+						errors.push(text);
+					}
 				});
 			}
 			const url = new URL("test/room.html", base);
