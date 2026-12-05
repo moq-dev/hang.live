@@ -1,6 +1,6 @@
 ---
 name: quest-merge
-description: Use when a reviewed PR is picked to land and needs readiness checks and queueing. Not for fixing PRs, pushing commits, or waiting on GitHub checks.
+description: Use when a reviewed PR is picked to land, to check readiness and queue it. Not for fixing PRs or waiting on checks.
 allowed-tools: Bash(quest skill merge) PowerShell(quest skill merge)
 ---
 
