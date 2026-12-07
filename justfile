@@ -15,7 +15,7 @@ install:
 	bun install --frozen-lockfile
 	bun run --cwd app deps
 
-# Run the CI checks
+# Run every check but the build; no CI runs on pull requests into main, so run `just ci` before pushing.
 check:
 	#!/usr/bin/env bash
 	set -euo pipefail
@@ -65,6 +65,8 @@ ship env:
 	#!/usr/bin/env bash
 	set -euo pipefail
 	case "{{env}}" in staging|live) ;; *) echo "error: deploy to staging or live, not {{env}}" >&2; exit 1 ;; esac
+	# Without a token Wrangler falls back to an interactive login, whose default scopes include billing access.
+	: "${CLOUDFLARE_API_TOKEN:?error: export the deploy CLOUDFLARE_API_TOKEN before deploying}"
 	source "app/.env.{{env}}"
 	# Refuse a build packaged for another environment before anything changes.
 	if ! grep -rqF "$VITE_API_URL" app/dist/assets; then
