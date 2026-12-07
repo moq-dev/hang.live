@@ -15,7 +15,7 @@ install:
 	bun install --frozen-lockfile
 	bun run --cwd app deps
 
-# Run every check but the build; no CI runs on pull requests into main, so run this and `just build` before pushing.
+# Run every check but the build; no CI runs on pull requests into main, so run `just ci` before pushing.
 check:
 	#!/usr/bin/env bash
 	set -euo pipefail

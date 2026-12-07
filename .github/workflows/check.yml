@@ -4,7 +4,7 @@ permissions:
   contents: read
 
 # Only release PRs: no CI runs on pull requests into main (CONTRIBUTING.md), but the release
-# branch's ruleset requires `Check`, so production ships only a tree this job built.
+# branch's ruleset requires `Check`, so production ships only a tree this job checked.
 on:
   pull_request:
     branches: [release]

@@ -18,6 +18,7 @@ Run the `cost` audit: `quest audit cost` prints what it checks, what each findin
 - Rejected on the first run, so don't retry without new evidence:
   - magic-nix-cache, when the hosted `Check` job ran on every PR: Actions cache entries are scoped to each PR, and CI never ran on `main`, so every PR re-uploaded the closure (72-133 s) into a cache pinned at its 10 GB cap.
     Even with the cache populated, `nix develop` took 36-39 s instead of 24-27 s.
+  - Path-filtering `Check`: the `release` ruleset requires it, so a filter needs a job that still reports.
   - Shortening the media test: every phase is real media round-trips guarding the m0 capture bugs; coverage cuts belong to the `tests` audit.
 - Check first:
   - `Check` runs only on release PRs, so measure `just check` and `just build` locally, plus release PRs' `Check` step timings (`gh api repos/moq-dev/hang.live/actions/runs/<id>/jobs`) and the merge gate's once one runs.
