@@ -25,7 +25,7 @@
 		"@moq/auth": "workspace:*",
 		"@moq/clock": "workspace:*",
 		"drizzle-orm": "^0.45.4",
-		"hono": "^4.13.22",
+		"hono": "^4.13.23",
 		"jose": "^6.0.13",
 		"unique-names-generator": "^4.7.1",
 		"zod": "^4.1.3"

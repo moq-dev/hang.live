@@ -57,6 +57,9 @@
             nodejs_24
             just
             rsync
+            # mkShell points DEVELOPER_DIR at Nix's Apple SDK, which breaks macOS's
+            # /usr/bin/git shim (it asks xcrun for git and finds none).
+            git
             git-lfs
             quest.packages.${system}.default
             moq.packages.${system}.moq-relay
