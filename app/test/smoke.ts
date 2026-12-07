@@ -1,6 +1,7 @@
 // Joins a deployed hang.live from two headless Chromium pages with fake cameras and checks that each
 // sees the other, reading only what the shipped page shows. Run it as `just smoke <origin>`.
 import * as Playwright from "playwright";
+import { isRenderError } from "./console.ts";
 
 declare global {
 	interface Window {
@@ -50,8 +51,7 @@ async function open(browser: Playwright.Browser, name: string): Promise<Playwrig
 		log.push(`pageerror: ${error.message}`);
 	});
 	page.on("console", (message) => {
-		// Chromium reports GL errors as WebGL console messages, and the canvas logs a throwing frame.
-		if (/WebGL|render error/.test(message.text())) errors.push(`${name}: ${message.text()}`);
+		if (isRenderError(message.text())) errors.push(`${name}: ${message.text()}`);
 		log.push(`${message.type()}: ${message.text()}`);
 		if (log.length > 100) log.shift();
 	});

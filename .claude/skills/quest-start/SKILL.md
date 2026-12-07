@@ -1,6 +1,6 @@
 ---
 name: quest-start
-description: Start work on a quest.
+description: Use to claim and implement one ready quest in its own PR. Not for planning quests or iterating on a claimed PR.
 allowed-tools: Bash(quest skill start) PowerShell(quest skill start)
 ---
 
