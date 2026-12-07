@@ -1,6 +1,6 @@
 ---
 name: quest-advice
-description: Use only when the user asks for a fresh approach to a stuck branch, such as review rounds that keep finding issues or fixes that do not converge; no skill or agent runs it on its own. Not for routine work or broken environments.
+description: Use only when the user asks for advice on a PR decision or a fresh approach to a stuck branch. Not for routine work or broken environments.
 allowed-tools: Bash(quest skill advice) PowerShell(quest skill advice)
 ---
 
