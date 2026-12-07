@@ -3,9 +3,11 @@ name: Check
 permissions:
   contents: read
 
+# Only release PRs: no CI runs on pull requests into main (CONTRIBUTING.md), but the release
+# branch's ruleset requires `Check`, so production ships only a tree this job checked.
 on:
   pull_request:
-    branches: ["main", "release"]
+    branches: [release]
     # Converting to a draft or closing cancels the in-flight run through the concurrency group.
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, closed]
 
