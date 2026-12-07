@@ -163,7 +163,7 @@ export default function Privacy() {
 						<li>Clear this site's data in your browser to remove everything stored locally</li>
 						<li>
 							Request a copy of your stored information by contacting{" "}
-							<a href="mailto:admin@hang.live">admin@hang.live</a>
+							<a href="mailto:hello@hang.live">hello@hang.live</a>
 						</li>
 					</ul>
 				</section>
@@ -180,7 +180,7 @@ export default function Privacy() {
 						Contact
 					</h2>
 					<p>
-						For questions: <a href="mailto:admin@hang.live">admin@hang.live</a>
+						For questions: <a href="mailto:hello@hang.live">hello@hang.live</a>
 					</p>
 				</section>
 			</div>

@@ -4,6 +4,7 @@ import * as Process from "node:process";
 import * as Util from "node:util";
 import * as Playwright from "playwright";
 import * as Vite from "vite";
+import { isRenderError } from "./console.ts";
 
 type Kind = "camera" | "microphone";
 const app = Path.resolve(import.meta.dir, "..");
@@ -303,9 +304,8 @@ Test.test(
 			const pages = [alice, bob];
 			for (const page of pages) {
 				page.on("pageerror", (error) => errors.push(error.message));
-				// Chromium reports GL errors as WebGL console messages, and the canvas logs a throwing frame.
 				page.on("console", (message) => {
-					if (/WebGL|render error/.test(message.text())) errors.push(message.text());
+					if (isRenderError(message.text())) errors.push(message.text());
 				});
 			}
 			const url = new URL("test/room.html", base);
