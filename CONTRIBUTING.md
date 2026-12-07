@@ -91,9 +91,10 @@ Report public API and wire impact, including when there is none. Mark a
 breaking change with `!` and explain migration.
 
 No CI runs on pull requests into `main`: `just ci` (`just check` then `just
-build`) is the check, so run it locally before every push. Only release PRs run `Check` and
-`Release gate`, which the `release` ruleset requires. Nobody pushes a bot's PR (Dependabot, the
-quest lock bump), so whoever merges one runs `just ci` on its head first.
+build`) is the check, so run it locally before every push. Only release PRs run
+`Check` and `Release gate`, which the `release` ruleset requires. Nobody pushes
+a bot's PR (Dependabot, the quest lock bump), so whoever merges one runs `just
+ci` on its head first.
 
 Open a draft once scope is settled. Run local checks, commit, push the explicit
 branch refspec, and run `quest review --base origin/main` before marking it
