@@ -10,4 +10,4 @@ Run the `brainstorm` audit: `quest audit brainstorm` prints what it checks, what
 
 ## Required
 
-- [m0](/quest/m0/README.md) - the audit runs after it
+- [m1](/quest/m1/README.md) - the audit runs after it
