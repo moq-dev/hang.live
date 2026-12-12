@@ -312,28 +312,6 @@ export class Space {
 			});
 		}
 
-		broadcast.signals.run((effect) => {
-			if (!effect.get(broadcast.visible)) return;
-
-			const name = effect.get(broadcast.source.user.name);
-			if (!name) return;
-
-			if (name.endsWith("(screen)")) return;
-
-			void this.sound.tts.joined(name);
-		});
-
-		broadcast.signals.run((effect) => {
-			if (effect.get(broadcast.visible)) return;
-
-			const name = effect.get(broadcast.source.user.name);
-			if (!name) return;
-
-			if (name.endsWith("(screen)")) return;
-
-			void this.sound.tts.left(name);
-		});
-
 		return broadcast;
 	}
 
