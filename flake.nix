@@ -21,7 +21,7 @@
       url = "github:kixel-ai/quest";
       inputs.flake-utils.follows = "flake-utils";
       # Its own nixpkgs pin only supplies Bun, which ours already matches; following
-      # ours skips fetching a second nixpkgs on every cold shell (~15s in CI).
+      # ours skips fetching a second nixpkgs on every cold shell (~15s).
       inputs.nixpkgs-bun.follows = "nixpkgs";
     };
   };
@@ -57,6 +57,9 @@
             nodejs_24
             just
             rsync
+            # mkShell points DEVELOPER_DIR at Nix's Apple SDK, which breaks macOS's
+            # /usr/bin/git shim (it asks xcrun for git and finds none).
+            git
             git-lfs
             quest.packages.${system}.default
             moq.packages.${system}.moq-relay

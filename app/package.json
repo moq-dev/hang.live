@@ -30,7 +30,7 @@
 		"@tailwindcss/vite": "^4.3.5",
 		"comlink": "^4.4.2",
 		"dompurify": "^3.5.0",
-		"hono": "^4.13.22",
+		"hono": "^4.13.23",
 		"kokoro-js": "^1.2.1",
 		"marked": "^18.3.0",
 		"solid-js": "^1.9.20",
@@ -52,10 +52,10 @@
 		"jsdom": "^31.0.1",
 		"playwright": "1.64.1",
 		"typescript": "7.0.2",
-		"vite": "^8.0.3",
-		"vite-plugin-glsl": "^1.6.3",
+		"vite": "^8.4.0",
+		"vite-plugin-glsl": "^1.6.4",
 		"vite-plugin-solid": "^2.11.17",
-		"wrangler": "^4.165.0"
+		"wrangler": "^4.168.0"
 	},
 	"packageManager": "bun@1.4.2"
 }
