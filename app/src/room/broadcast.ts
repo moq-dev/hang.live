@@ -152,7 +152,6 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 				...prev,
 				x: location.x ?? prev.x,
 				y: location.y ?? prev.y,
-				z: location.z ?? prev.z,
 				s: location.s ?? prev.s,
 			};
 		});

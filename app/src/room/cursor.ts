@@ -1,6 +1,7 @@
 import { Effect } from "@moq/signals";
 import * as DOM from "@moq/signals/dom";
 import type { Broadcast } from "./broadcast";
+import { peerColor } from "./sanitize";
 import type { WatchBroadcast } from "./watch";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -50,8 +51,7 @@ export class Cursor {
 		});
 
 		effect.run((effect) => {
-			// Remote values are untrusted, but the browser ignores a color it can't parse.
-			const color = effect.get(source.user.color) ?? "white";
+			const color = peerColor(effect.get(source.user.color)) ?? "white";
 			path.setAttribute("fill", color);
 			label.style.backgroundColor = color;
 		});

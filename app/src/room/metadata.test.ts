@@ -171,6 +171,44 @@ test("a malformed location never reaches the UI", async () => {
 	}
 });
 
+test("a peer's stacking order and out-of-range scale never reach the UI", async () => {
+	const net = new Net.Broadcast.Producer();
+	const catalog = new Signal<ExtendedCatalog>({
+		hang: { location: { track: "hang/location.json" }, live: { track: "hang/live.json" } },
+	});
+	const snapshot = net.createTrack("hang/location.json", { timescale: Net.Time.Timescale.MILLI });
+	const datagrams = net.createDatagrams("hang/live.json", { timescale: Net.Time.Timescale.MILLI });
+	if (!snapshot || !datagrams) throw new Error("track already exists");
+	const publisher = new Json.Snapshot.Producer({ track: snapshot });
+	publisher.update(
+		{
+			window: { position: { x: 0.1, y: 0.2, z: 1e9, s: 1e9 } },
+			peers: { positions: { a: { x: 0, y: 0, z: 1e9, s: 0, id: "m1" } } },
+		},
+		Net.Time.Timestamp.now(),
+	);
+	const extras = consumeExtras(
+		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
+		new Signal(true),
+	);
+	try {
+		await flush();
+		expect(extras.location.window.position.peek()).toEqual({ x: 0.1, y: 0.2, s: 4 });
+		expect(extras.location.peers.positions.peek()).toEqual({ a: { x: 0, y: 0, s: 0.25, id: "m1" } });
+
+		const live = { window: { x: 0, y: 0, z: 1e9, s: -3 }, peer: { handle: "a", position: { z: 1e9, s: 2 } } };
+		datagrams.append(Net.Time.Timestamp.now(), new TextEncoder().encode(JSON.stringify(live)));
+		await flush();
+		expect(extras.location.live.window.peek()).toEqual({ x: 0, y: 0, s: 0.25 });
+		expect(extras.location.live.peer.peek()).toEqual({ handle: "a", position: { s: 2 } });
+	} finally {
+		extras.close();
+		publisher.finish();
+		datagrams.finish();
+		net.close();
+	}
+});
+
 test("a late joiner applies only the newest retained chat message", async () => {
 	const net = new Net.Broadcast.Producer();
 	const catalog = new Signal<ExtendedCatalog>({});
@@ -321,10 +359,10 @@ test("live pointers and drags stream over datagrams and clear on release", async
 	using room = live();
 	await flush();
 	room.local.cursor.set({ x: 0.1, y: -0.2 });
-	room.local.peer.set({ handle: "peer", position: { x: 0.3, y: 0.4, z: 2, s: 1 } });
+	room.local.peer.set({ handle: "peer", position: { x: 0.3, y: 0.4, s: 1 } });
 	await flush();
 	expect(room.remote.cursor.peek()).toEqual({ x: 0.1, y: -0.2 });
-	expect(room.remote.peer.peek()).toEqual({ handle: "peer", position: { x: 0.3, y: 0.4, z: 2, s: 1 } });
+	expect(room.remote.peer.peek()).toEqual({ handle: "peer", position: { x: 0.3, y: 0.4, s: 1 } });
 
 	// Releasing sends the empty state, so viewers drop it without waiting to expire.
 	room.local.cursor.set(undefined);
