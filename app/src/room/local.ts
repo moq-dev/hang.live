@@ -41,7 +41,8 @@ export class Local {
 		if (!props?.connection) this.#signals.cleanup(() => connection.close());
 
 		this.core = new RoomLocal({
-			connection,
+			origin: connection.origin,
+			bandwidth: connection.allocator,
 			identity: this.identity,
 			enabled: Local.join,
 			camera: { enabled: Settings.camera.enabled },

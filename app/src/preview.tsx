@@ -12,12 +12,13 @@ export function PreviewRoomCompact(props: {
 	setMemberCount: Setter<number>;
 }): JSX.Element {
 	const room = new MoqRoom.Room({
-		connection: props.connection,
+		origin: props.connection.origin,
+		viewers: props.connection.viewers,
 		prefix: props.path ? Moq.Path.from(props.path) : undefined,
 	});
 	onCleanup(() => room.close());
 
-	const members = solid(room.remotes);
+	const members = solid(room.out.remotes);
 	createEffect(() => {
 		props.setMemberCount(members().size);
 	});
@@ -35,7 +36,7 @@ export function PreviewRoomCompact(props: {
 }
 
 function PreviewMemberCompact(props: { member: MoqRoom.Remote }): JSX.Element {
-	const info = solid(props.member.preview);
+	const info = solid(props.member.out.preview);
 
 	return (
 		<Show when={info()}>
@@ -82,10 +83,10 @@ function PreviewMemberCompact(props: { member: MoqRoom.Remote }): JSX.Element {
 
 // The list of who is already in a room, shown before joining it.
 export function PreviewRoom(props: { connection: Moq.Connection }): JSX.Element {
-	const room = new MoqRoom.Room({ connection: props.connection });
+	const room = new MoqRoom.Room({ origin: props.connection.origin, viewers: props.connection.viewers });
 	onCleanup(() => room.close());
 
-	const members = solid(room.remotes);
+	const members = solid(room.out.remotes);
 
 	return (
 		<div class="bg-gray-900/30 rounded-2xl p-6 border border-gray-800">
@@ -113,7 +114,7 @@ export function PreviewRoom(props: { connection: Moq.Connection }): JSX.Element 
 }
 
 function PreviewMember(props: { member: MoqRoom.Remote }): JSX.Element {
-	const info = solid(props.member.preview);
+	const info = solid(props.member.out.preview);
 	return (
 		<Show
 			when={info()}

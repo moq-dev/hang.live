@@ -220,7 +220,7 @@ Test.test(
 					await retry.evaluate(
 						(button) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent,
 					),
-				).toContain("Capture permission denied");
+				).toContain("Permission was refused.");
 				await retry.click();
 				await live(kind);
 				await decoded(kind);

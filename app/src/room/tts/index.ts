@@ -159,7 +159,7 @@ export class TTS {
 
 			effect.spawn(async () => {
 				for (;;) {
-					const progress = await effect.race(tts.progress());
+					const progress = await effect.race([tts.progress()]);
 					if (progress === undefined) break;
 
 					this.progress.set(progress);

@@ -1,3 +1,4 @@
+import type * as Publish from "@moq/publish";
 import * as Signals from "@moq/signals";
 
 // A failed capture refunds its retry budget only after processing enabled=false.
@@ -6,6 +7,22 @@ interface Props {
 	enabled: Signals.Signal<boolean>;
 	error: Signals.Getter<Error | undefined>;
 	settings: readonly Signals.Getter<unknown>[];
+}
+
+// The browser's refusal carries no error of its own once the source classifies it.
+const REFUSED = new Error("Permission was refused.");
+
+/** Why a capture failed, a refused permission included, or undefined while it has not. */
+export function failure(state: Publish.Source.State): Error | undefined {
+	if (state.kind !== "ended") return undefined;
+	switch (state.reason) {
+		case "error":
+			return state.error;
+		case "dismissed":
+			return REFUSED;
+		case "stopped":
+			return undefined;
+	}
 }
 
 // Retries a failed capture: turns it off, then on again once the error clears, unless the user changed it meanwhile.

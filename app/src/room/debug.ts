@@ -1,8 +1,8 @@
 import { Duration, Instant, now } from "@moq/clock";
 import type * as Moq from "@moq/net";
 import { Effect, type Getter, Signal } from "@moq/signals";
-import * as DOM from "@moq/signals/dom";
 import { formatBitrate, formatFps, formatMillis, graph } from "@moq/ui";
+import * as DOM from "@moq/ui/dom";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
 import type { WatchBroadcast } from "./watch";
@@ -239,7 +239,7 @@ export class Debug {
 		// Start from the counters as they stand, so turning Debug on mid-call draws no spike.
 		const counters = () => {
 			const video = source.video.stats.peek();
-			return { when: at(), frames: video?.frameCount ?? 0, bytes: video?.bytesReceived ?? 0, video };
+			return { when: at(), frames: video?.frames ?? 0, bytes: video?.bytes ?? 0, video };
 		};
 		let previous = counters();
 		parent.interval(() => {

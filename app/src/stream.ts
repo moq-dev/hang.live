@@ -2,7 +2,7 @@
 // The commands use only what the released CLI that `moq.sh` installs supports.
 
 import * as Moq from "@moq/net";
-import { broadcastPath } from "@moq/room";
+import { Paths } from "@moq/room";
 
 /** What the API mints for a tool outside Hang. */
 export interface External {
@@ -23,7 +23,7 @@ export function url(relay: string, token: string): string {
 
 /** Where a tool streams its camera, so the room opens it like a participant's. */
 export function broadcast(external: External): string {
-	return broadcastPath(Moq.Path.from(external.path), "camera");
+	return Paths.broadcastPath(Moq.Path.from(external.path), "camera");
 }
 
 /** Whether `path` can go in a pasted command: a terminal may act on control characters before the shell quotes them. */
