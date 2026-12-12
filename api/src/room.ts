@@ -2,7 +2,7 @@ import * as MoqAuth from "@moq/auth";
 import { wall } from "@moq/clock";
 import { z } from "zod";
 import * as Auth from "./auth";
-import { guestSchema, guestTokenSchema, isValidRoom, ROOM_NAME_ERROR } from "./client";
+import { guestTokenSchema, isValidRoom, ROOM_NAME_ERROR } from "./client";
 import * as rpc from "./rpc";
 
 // Parses a room name: 1 to 100 URL-safe characters.
@@ -32,13 +32,6 @@ export interface External {
 	publish: string;
 	subscribe: string;
 	lifetime: number;
-}
-
-// The relay URL carrying its token, which tabs open from before renewal dial as is; remove once they are gone.
-export function legacyUrl(grant: Grant): URL {
-	const url = new URL(grant.relay);
-	url.searchParams.set("jwt", grant.token);
-	return url;
 }
 
 type Relay = Record<"RELAY_SECRET" | "RELAY_PREFIX" | "RELAY_URL", string>;
@@ -105,8 +98,7 @@ export const router = rpc
 		rpc.withParam(z.object({ room: nameSchema })),
 		rpc.withJson(
 			z.object({
-				// A tab open from before credentials sends its bare guest path, which proves nothing, so it joins as a new guest.
-				guest: z.union([guestTokenSchema, guestSchema.transform(() => undefined)]).optional(),
+				guest: guestTokenSchema.optional(),
 			}),
 		),
 		Auth.optional,
@@ -130,7 +122,7 @@ export const router = rpc
 			}
 
 			const grant = await ctx.room.sign(room, path);
-			return c.json({ ...grant, url: legacyUrl(grant), path, guest });
+			return c.json({ ...grant, path, guest });
 		},
 	)
 	// Open to anyone, as joining as a fresh guest is: the identity is new, so it widens no one's grant.

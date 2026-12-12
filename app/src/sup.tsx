@@ -76,10 +76,9 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 				if (path !== undefined && grant.path !== path) return window.location.reload();
 				path = grant.path;
 
-				// The token first, so the dial the URL starts presents it. An API rolled back past renewal
-				// returns only `url`, with the token in its query.
-				tokens.set(grant.token ? [grant.token] : []);
-				connection.url.set(new URL(grant.relay ?? grant.url));
+				// The token first, so the dial the URL starts presents it.
+				tokens.set([grant.token]);
+				connection.url.set(new URL(grant.relay));
 				local.identity.set(Moq.Path.from(grant.path));
 				Settings.account.guest.set(grant.guest);
 			}
