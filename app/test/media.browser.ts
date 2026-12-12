@@ -294,14 +294,15 @@ Test.test(
 	"room tiles draw each peer through WebGL and again after a lost context",
 	async () => {
 		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
+		const errors: string[] = [];
+		const pages: Playwright.Page[] = [];
 		try {
-			const errors: string[] = [];
 			// SwiftShader fills the full-page canvas on the CPU every frame, which at the default
 			// 1280x720 starves both pages' encoders and decoders on a small CI runner.
 			const viewport = { width: 320, height: 240 };
 			const alice = await browser.newPage({ viewport });
 			const bob = await browser.newPage({ viewport });
-			const pages = [alice, bob];
+			pages.push(alice, bob);
 			for (const page of pages) {
 				page.on("pageerror", (error) => errors.push(error.message));
 				page.on("console", (message) => {
@@ -349,6 +350,12 @@ Test.test(
 			}
 			Test.expect(errors).toEqual([]);
 		} catch (error) {
+			// A timed out wait names no failing condition, so report what each page last saw.
+			for (const [index, page] of pages.entries()) {
+				const state = await page.evaluate(() => window.roomTest?.state()).catch(String);
+				console.error(`room page ${index} state:`, JSON.stringify(state));
+			}
+			console.error("page errors:", JSON.stringify(errors));
 			console.error(relayLog);
 			throw error;
 		} finally {
@@ -358,17 +365,22 @@ Test.test(
 	30_000,
 );
 
-Test.test("a browser without WebGL2 gets the room page's fallback", async () => {
-	const browser = await launch(["--disable-webgl"]);
-	try {
-		const page = await browser.newPage();
-		const errors: string[] = [];
-		page.on("pageerror", (error) => errors.push(error.message));
-		await page.goto(new URL("@smoke", base).href);
-		Test.expect(await page.evaluate(() => !document.createElement("canvas").getContext("webgl2"))).toBe(true);
-		await page.getByRole("heading", { name: "WebGL2 is required" }).waitFor();
-		Test.expect(errors).toEqual([]);
-	} finally {
-		await browser.close();
-	}
-});
+// The budget includes launching Chromium, which a loaded host can stretch past bun's 5 s default.
+Test.test(
+	"a browser without WebGL2 gets the room page's fallback",
+	async () => {
+		const browser = await launch(["--disable-webgl"]);
+		try {
+			const page = await browser.newPage();
+			const errors: string[] = [];
+			page.on("pageerror", (error) => errors.push(error.message));
+			await page.goto(new URL("@smoke", base).href);
+			Test.expect(await page.evaluate(() => !document.createElement("canvas").getContext("webgl2"))).toBe(true);
+			await page.getByRole("heading", { name: "WebGL2 is required" }).waitFor();
+			Test.expect(errors).toEqual([]);
+		} finally {
+			await browser.close();
+		}
+	},
+	30_000,
+);
