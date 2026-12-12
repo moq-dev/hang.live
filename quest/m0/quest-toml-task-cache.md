@@ -20,4 +20,3 @@ Implementation guidance:
 ## Related
 
 - [Prepare shared dependencies once per just ci run](/quest/m1/dedupe-just-ci-deps.md) - removes duplicate `bun install`, `tsc`, and `moq-libav` invocations on uncached runs
-- [Audit and settle pull_request CI on release PRs](/quest/m0/drop-redundant-release-pr-ci.md) - audits release-branch PR workflows

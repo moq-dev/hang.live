@@ -23,6 +23,21 @@ Decided 2026-11-26 (maintainer, `/quest-run`):
   off by default per viewer; no captions in encrypted rooms (rejected: a
   per-room opt-in; holding captions until translation lands).
 
+Decided 2026-12-12 (maintainer, `/quest-run`):
+
+- ✅ (a) Re-root room tokens at `RELAY_PREFIX`, granting subscribe on `<room>`
+  plus wherever moq.pro announces that room's transcripts, and publish on
+  `<room>/<identity>` (rejected: (b) have moq.pro announce transcripts beneath
+  the room root; (c) a second subscribe-only connection for transcripts).
+  Why: one connection and one token can grant several prefixes, so Hang does
+  not depend on where moq.pro names the derivative, and it changes only
+  `api/src/room.ts` and the paths the app joins. Version the join contract so
+  a tab already in a call keeps receiving grants under the old room root at
+  renewal (a changed `grant.path` reloads it, `app/src/sup.tsx`), and only
+  updated clients opt into the new root. If upstream names the derivative
+  beneath its source, as `moq-transcode` does with `<source>/transcode.hang`,
+  today's tokens already cover it and no re-root is needed.
+
 Upstream `moq-transcribe` (pinned `moq/quest/m3/transcribe/`) consumes a
 `.hang` broadcast and publishes a derivative broadcast whose catalog lists the
 source's renditions plus a `transcript` text rendition (`role: "caption"`,
@@ -88,24 +103,6 @@ starts and stops the work.
 - moq.pro: run hosted transcription with a rule matching Hang's broadcasts.
   The maintainer advances it. Check: subscribing to a Hang broadcast's
   derivative catalog on the production relay lists a transcript rendition.
-- Maintainer: decide how a Hang session reaches transcripts. Room tokens are
-  rooted at `RELAY_PREFIX/<room>` (`api/src/room.ts`), but a transcript and its
-  derivative catalog may be announced outside that root. (If upstream names
-  the derivative beneath its source, as `moq-transcode` does with
-  `<source>/transcode.hang`, today's tokens already cover it and this item
-  clears.) Options: (a) re-root room tokens at `RELAY_PREFIX`, with subscribe
-  `<room>` plus wherever moq.pro announces that room's transcripts, and
-  publish `<room>/<identity>`; version the join contract so a tab already
-  in a call keeps receiving grants under the old room root at renewal (a
-  changed `grant.path` reloads it, `app/src/sup.tsx`), and only updated
-  clients opt into the new root;
-  (b) have moq.pro announce transcripts beneath the room root, so today's
-  tokens cover them unchanged; (c) a second subscribe-only connection for
-  transcripts. Recommendation: (a), since one connection and one token can
-  grant several prefixes, so Hang does not depend on where moq.pro names the
-  derivative, and it changes only `api/src/room.ts` and the paths the app
-  joins. An agent cannot take this: the maintainer said nothing is decided
-  yet. Check: this item is replaced by a decision in the Plan.
 
 ## Related
 
