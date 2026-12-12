@@ -31,15 +31,16 @@ repositories scoped by the `quest` versions used during the `0/1/2` window.
 
 Repository window:
 
-- `quest` versions observed in `moq-dev/hang.live`: `v0.28.0` (#67), `v0.28.1` (#70), `v0.29.0` (#90).
+- `quest` versions observed in `moq-dev/hang.live`: `v0.27.0` (#41), `v0.28.0` (#67), `v0.28.1` (#70), `v0.29.0` (#90).
+- Closed upper bound: `chore: bump quest to v0.30.0` (#93) merged `2026-11-27T22:59:59Z`.
 - Sole lower bound: `2026-11-25T07:34:04Z` (when `kixel-ai/quest#882` merged and hosts began adopting the flat policy; first repo bump was `v0.28.0` in #67).
-- Volume snapshot at filing: 44 non-bot PRs merged since `v0.27.0`.
+- Volume: 44 non-bot PRs merged between the lower bound and #93.
 - Check both `quest review` commit statuses across each PR's commits and `## Review` PR bodies.
 
 Steps:
 
 1. Enumerate every non-bot PR merged in `moq-dev/hang.live` starting at
-   `2026-11-25T07:34:04Z` (when `kixel-ai/quest#882` merged and hosts began adopting the flat policy; first repo bump was `v0.28.0` in #67) and continuing through `chore: bump quest to v0.30.0` and the last confirmed reviewer-host upgrade to `v0.30.0` (classifying PRs near both transitions by their recorded review runs). At cutover, also record every open PR carrying reviews from any in-scope flat-policy pin (`556d816002` or `v0.27.0`–`v0.29.0`) and keep it on the audit list through merge until recorded reviews verified to cover the merged diff satisfy every required seat and effort of its final `v0.30.0` rung.
+   `2026-11-25T07:34:04Z` (when `kixel-ai/quest#882` merged and hosts began adopting the flat policy; first repo bump was `v0.28.0` in #67) and continuing through `chore: bump quest to v0.30.0` (#93, `2026-11-27T22:59:59Z`). Classify PRs near both transitions, and any PR merged later whose reviews predate `v0.30.0` (such as #87 and #89, merged 2026-12-07), by their recorded review runs rather than merge time, since a reviewer host may have lagged the pin.
 2. For each enumerated PR, apply `v0.30.0`'s risk rules to its merged diff
    (including the rule that any change adding or editing lines under `quest/`
    is at least `medium`, even if historically classified `low` before
@@ -73,7 +74,3 @@ Steps:
    originating PR under `## Plan`. Put `## Caused by` in the body of every
    merged PR that lands a fix (both direct fixes and fixes for follow-up
    quests), where Quest's breakage tracker reads it.
-
-## Waiting
-
-- kixel-ai/quest: `v0.30.0` (the 7-rung reviewer ladder from https://github.com/kixel-ai/quest/pull/957) is published, this repository has merged `chore: bump quest to v0.30.0`, and every reviewer host's installed `quest` binary is confirmed at `>= v0.30.0`. Check `flake.lock` and `quest --version` on each reviewer host.
