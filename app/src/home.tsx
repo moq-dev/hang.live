@@ -41,6 +41,8 @@ export function Home(): JSX.Element {
 			setFavorites({ status: "signed-out" });
 			return;
 		}
+		// Keep a loaded list up while refetching; otherwise show the skeleton, as after signing in or Retry.
+		setFavorites((prev) => (prev.status === "ready" ? prev : { status: "loading" }));
 
 		const abort = new AbortController();
 		onCleanup(() => abort.abort());
@@ -71,11 +73,6 @@ export function Home(): JSX.Element {
 		});
 	});
 
-	const retry = () => {
-		setFavorites({ status: "loading" });
-		setReload((n) => n + 1);
-	};
-
 	// Throws when the API refuses, so the card can show the failure.
 	const handleRemove = async (room: string) => {
 		const response = await Api.client.routes.fave[":room"].remove.$post({
@@ -83,13 +80,12 @@ export function Home(): JSX.Element {
 		});
 		if (!response.ok) throw new Error(`Failed to remove favorite: ${response.statusText}`);
 
-		// Drop the card now; the reload renews the preview token for the remaining rooms.
+		// The held preview token still covers the remaining rooms, and its next renewal narrows it.
 		setFavorites((prev) =>
 			prev.status === "ready"
 				? { status: "ready", favorites: prev.favorites.filter((f) => f.room !== room) }
 				: prev,
 		);
-		setReload((n) => n + 1);
 	};
 
 	const loaded = () => {
@@ -143,7 +139,7 @@ export function Home(): JSX.Element {
 										<h3 class="text-lg font-semibold mb-4">Couldn't load your favorites</h3>
 										<button
 											type="button"
-											onClick={retry}
+											onClick={() => setReload((n) => n + 1)}
 											class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-xl font-medium transition-all cursor-pointer"
 										>
 											Retry

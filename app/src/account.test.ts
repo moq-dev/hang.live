@@ -7,6 +7,8 @@ import { render } from "solid-js/web";
 const saved = { name: "Alice", avatar: "/avatar/saved.png" };
 let finishSave: (() => void) | undefined;
 let avatars = 0;
+// The avatar the page previews, from its Local.
+let preview: Signal<string | undefined> | undefined;
 
 mock.module("./api", () => ({
 	avatarTypes: ["image/png"],
@@ -49,6 +51,7 @@ mock.module("./room/local", () => ({
 		constructor(props: { name: Signal<string | undefined>; avatar: Signal<string | undefined> }) {
 			this.name = props.name;
 			this.avatar = props.avatar;
+			preview = this.avatar;
 		}
 		close() {}
 	},
@@ -80,6 +83,7 @@ test("an avatar picked while a save is in flight survives the save finishing", a
 	await flush();
 
 	// The newer pick is still an unsaved change, rather than replaced by the saved avatar.
+	expect(preview?.peek()).toBe("/avatar/random-2.png");
 	expect(element.textContent).toContain("Unsaved changes");
 	expect(element.textContent).toContain("Changes saved");
 	expect(button(element, "Save").disabled).toBe(false);
