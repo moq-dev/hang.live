@@ -1,13 +1,13 @@
 import * as Moq from "@moq/net";
-import { parse } from "@moq/room";
+import { Paths } from "@moq/room";
 import { Effect, Signal } from "@moq/signals";
-import * as DOM from "@moq/signals/dom";
+import * as DOM from "@moq/ui/dom";
 import type { Broadcast } from "./broadcast";
 
 /** A short label from a broadcast path: each identity segment cut to 8 characters, so a UUID stays readable. */
 export function fallbackName(path: string): string {
 	const valid = Moq.Path.from(path);
-	const parsed = parse(valid);
+	const parsed = Paths.parse(valid);
 	const name = Moq.Path.parts(parsed?.identity ?? valid)
 		.map((segment) => segment.slice(0, 8))
 		.join("/");

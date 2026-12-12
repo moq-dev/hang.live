@@ -1,6 +1,6 @@
 import * as Clock from "@moq/clock";
 import { Effect, Signal } from "@moq/signals";
-import * as DOM from "@moq/signals/dom";
+import * as DOM from "@moq/ui/dom";
 import type { Broadcast } from "./broadcast";
 import type { HangLocalSource } from "./local";
 

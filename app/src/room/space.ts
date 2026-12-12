@@ -69,10 +69,13 @@ export class Space {
 		this.#signals.event(canvas.element, "mouseleave", this.#onMouseLeave.bind(this));
 		this.#signals.event(canvas.element, "wheel", this.#onMouseWheel.bind(this), { passive: false });
 
-		this.#signals.event(canvas.element, "touchstart", this.#onTouchStart.bind(this), { passive: false });
-		this.#signals.event(canvas.element, "touchmove", this.#onTouchMove.bind(this), { passive: false });
-		this.#signals.event(canvas.element, "touchend", this.#onTouchEnd.bind(this), { passive: false });
-		this.#signals.event(canvas.element, "touchcancel", this.#onTouchCancel.bind(this), { passive: false });
+		// lib.dom marks the touch handlers optional, which hides their event type from `Effect.event`.
+		const touch = canvas.element as HTMLCanvasElement &
+			Required<Pick<GlobalEventHandlers, "ontouchstart" | "ontouchmove" | "ontouchend" | "ontouchcancel">>;
+		this.#signals.event(touch, "touchstart", this.#onTouchStart.bind(this), { passive: false });
+		this.#signals.event(touch, "touchmove", this.#onTouchMove.bind(this), { passive: false });
+		this.#signals.event(touch, "touchend", this.#onTouchEnd.bind(this), { passive: false });
+		this.#signals.event(touch, "touchcancel", this.#onTouchCancel.bind(this), { passive: false });
 
 		this.#signals.run(this.#runScale.bind(this));
 

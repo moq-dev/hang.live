@@ -11,13 +11,22 @@ import type { Root as CatalogRoot } from "@moq/hang/catalog";
 import * as Json from "@moq/json";
 import * as Moq from "@moq/net";
 import type * as Publish from "@moq/publish";
-import { Chat, PRIORITY, type HangCatalog as RoomHangCatalog, TRACK, type TrackRef, type User } from "@moq/room";
+import { Chat, Metadata } from "@moq/room";
 import { Effect, type Getter, Signal } from "@moq/signals";
 import type * as Watch from "@moq/watch";
 import * as z from "zod/mini";
 
 /** A broadcast's user details, as `@moq/room` publishes them. */
-export type { User };
+export type User = Metadata.User;
+
+/** Delivery priority shared with `@moq/room`'s metadata tracks. */
+const PRIORITY = Metadata.PRIORITY;
+
+/** The snapshot track of a broadcast's window placement and the moves it asks of peers. */
+const LOCATION_TRACK = "hang/location.json";
+
+/** The snapshot track of a broadcast's typing state. */
+const CHAT_TRACK = "hang/chat.json";
 
 /** The datagram track of `LiveValue`s, beside `@moq/room`'s well-known tracks. */
 const LIVE_TRACK = "hang/live.json";
@@ -115,11 +124,15 @@ const ChatSchema: z.ZodMiniType<ChatValue> = z.object({
 });
 
 /** The catalog's `hang` section, adding Hang's tracks to `@moq/room`'s. */
-export type HangCatalog = RoomHangCatalog & {
+export type HangCatalog = Metadata.HangCatalog & {
+	/** A snapshot track of `LocationValue`s. */
+	location?: Metadata.TrackRef;
 	/** A datagram track of `LiveValue`s. A broadcast without it updates its window only on release. */
-	live?: TrackRef;
+	live?: Metadata.TrackRef;
+	/** A snapshot track of `ChatValue`s. */
+	chat?: Metadata.TrackRef;
 	/** `@moq/room`'s chat message window. A broadcast without it sends no messages. */
-	messages?: TrackRef;
+	messages?: Metadata.TrackRef;
 };
 
 /** A broadcast catalog with Hang's section. */
@@ -192,7 +205,7 @@ export function chatFields(): ChatFields {
 
 /** Publish location, live, and chat tracks on a `@moq/room` camera/screen broadcast. */
 export function serveExtras(
-	broadcast: { net: Publish.Broadcast["net"]; catalog: Pick<Publish.Broadcast["catalog"], "mutate"> },
+	broadcast: { out: Pick<Publish.Broadcast["out"], "active">; catalog: Pick<Publish.Broadcast["catalog"], "mutate"> },
 	location: LocationFields,
 	chat: ChatFields,
 	effect: Effect,
@@ -200,9 +213,9 @@ export function serveExtras(
 	broadcast.catalog.mutate((catalog) => {
 		const extended = catalog as ExtendedCatalog;
 		extended.hang ??= {};
-		extended.hang.location = { track: TRACK.location };
+		extended.hang.location = { track: LOCATION_TRACK };
 		extended.hang.live = { track: LIVE_TRACK };
-		extended.hang.chat = { track: TRACK.chat };
+		extended.hang.chat = { track: CHAT_TRACK };
 		extended.hang.messages = { track: Chat.TRACK };
 	});
 
@@ -217,7 +230,7 @@ export function serveExtras(
 		});
 	});
 
-	serveSnapshot(broadcast, TRACK.location, effect, (effect) => {
+	serveSnapshot(broadcast, LOCATION_TRACK, effect, (effect) => {
 		// Peers address moves by handle and show a tile without one as locked.
 		const movable = effect.get(location.window.movable);
 		return {
@@ -235,17 +248,17 @@ export function serveExtras(
 
 	serveLive(broadcast, location.live, effect);
 
-	serveSnapshot(broadcast, TRACK.chat, effect, (effect) => ({
+	serveSnapshot(broadcast, CHAT_TRACK, effect, (effect) => ({
 		typing: effect.get(chat.typing.active),
 	}));
 
 	// Each send is its own record, so a repeated or quickly replaced message still reaches readers.
 	effect.run((effect) => {
-		const net = effect.get(broadcast.net);
+		const net = effect.get(broadcast.out.active);
 		if (!net) return;
 
-		const publisher = Chat.Publisher.create(net);
-		effect.cleanup(() => publisher.finish());
+		const publisher = Chat.Producer.create(net);
+		effect.cleanup(() => publisher.close());
 
 		effect.run((effect) => {
 			const message = effect.get(chat.message.latest);
@@ -255,13 +268,13 @@ export function serveExtras(
 }
 
 function serveSnapshot<T>(
-	broadcast: { net: Publish.Broadcast["net"]; catalog: Pick<Publish.Broadcast["catalog"], "mutate"> },
+	broadcast: { out: Pick<Publish.Broadcast["out"], "active">; catalog: Pick<Publish.Broadcast["catalog"], "mutate"> },
 	name: string,
 	effect: Effect,
 	value: (effect: Effect) => T,
 ): void {
 	effect.run((effect) => {
-		const net = effect.get(broadcast.net);
+		const net = effect.get(broadcast.out.active);
 		if (!net) return;
 
 		// Timed like `@moq/room`'s own snapshots, so each update opens its group at the write time.
@@ -286,11 +299,15 @@ function serveSnapshot<T>(
 	});
 }
 
-function serveLive(broadcast: { net: Publish.Broadcast["net"] }, live: LocationFields["live"], effect: Effect): void {
+function serveLive(
+	broadcast: { out: Pick<Publish.Broadcast["out"], "active"> },
+	live: LocationFields["live"],
+	effect: Effect,
+): void {
 	const encoder = new TextEncoder();
 
 	effect.run((effect) => {
-		const net = effect.get(broadcast.net);
+		const net = effect.get(broadcast.out.active);
 		if (!net) return;
 
 		// Datagrams reach only viewers whose transport carries them; the rest wait for the snapshot.
@@ -301,6 +318,9 @@ function serveLive(broadcast: { net: Publish.Broadcast["net"] }, live: LocationF
 		if (!track) throw new Error(`the datagram track ${LIVE_TRACK} already exists`);
 		effect.cleanup(() => track.finish());
 
+		// Datagrams are keyed by timestamp and a key must always carry the same payload, so two sends
+		// within one millisecond each take their own key.
+		let sent = -1;
 		effect.run((effect) => {
 			const value: LiveValue = {
 				cursor: effect.get(live.cursor),
@@ -308,7 +328,10 @@ function serveLive(broadcast: { net: Publish.Broadcast["net"] }, live: LocationF
 				peer: effect.get(live.peer),
 			};
 			const payload = encoder.encode(JSON.stringify(value));
-			const send = () => track.append(Moq.Time.Timestamp.now(), payload);
+			const send = () => {
+				sent = Math.max(Math.floor(Moq.Time.Timestamp.now().asMillis()), sent + 1);
+				track.write({ timestamp: Moq.Time.Timestamp.fromMillis(sent), payload });
+			};
 
 			// An empty state goes out once, so viewers drop the pointer without waiting for it to expire.
 			send();
@@ -430,7 +453,7 @@ function subscribeJson<T>(
 		// A failed read ends the loop, so release the subscription instead of downloading what nothing reads.
 		try {
 			for (;;) {
-				const value = await effect.race(consumer.latest());
+				const value = await effect.race([consumer.latest()]);
 				if (value === undefined) break;
 				update(value.value);
 			}
@@ -471,13 +494,13 @@ function subscribeLive(
 	effect.spawn(async () => {
 		const decoder = new TextDecoder();
 		// Datagrams arrive in any order, and a stale one could revive a drag its sender released.
-		let latest: bigint | undefined;
+		let latest: Moq.Time.Timestamp | undefined;
 		let warned = false;
 		try {
 			for (;;) {
-				const datagram = await effect.race(consumer.recv());
+				const datagram = await effect.race([consumer.recv()]);
 				if (!datagram) break;
-				if (latest !== undefined && datagram.sequence <= latest) continue;
+				if (latest && !latest.isBefore(datagram.timestamp)) continue;
 				const value = parseLive(decoder.decode(datagram.payload));
 				if (!value) {
 					// Once per subscription, so a peer sending garbage at frame rate cannot flood the console.
@@ -486,7 +509,7 @@ function subscribeLive(
 					// Leaves `latest` alone, so a dropped datagram cannot shadow a valid one still in flight.
 					continue;
 				}
-				latest = datagram.sequence;
+				latest = datagram.timestamp;
 				live.cursor.set(value.cursor);
 				live.window.set(value.window);
 				live.peer.set(value.peer);
@@ -509,8 +532,10 @@ function parseLive(text: string): LiveValue | undefined {
 	return result.success ? result.data : undefined;
 }
 
-// Groups the publisher ended early rather than failed; the next group restates the window.
+// Groups the publisher gave up, skipped, or ended early rather than failed; the next group restates the window.
 const WINDOW_GAPS: Moq.StreamCode[] = [
+	Moq.StreamCode.Cancel,
+	Moq.StreamCode.Skip,
 	Moq.StreamCode.TooFarBehind,
 	Moq.StreamCode.Old,
 	Moq.StreamCode.Evicted,
@@ -523,7 +548,7 @@ const nextTask = () => Clock.yieldNow().then(() => true as const);
 /**
  * Show each message the window on `name` pushes, in order, clearing it once it leaves.
  *
- * Reads frames rather than `Chat.Subscriber` events: a late joiner's first frame restates up to ten
+ * Reads frames rather than `Chat.Consumer` events: a late joiner's first frame restates up to ten
  * seconds of history, and only its newest record may run, or a superseded meme command would play.
  * A later frame that restates several unseen records, after a delivery gap, runs every one of them.
  */
@@ -542,21 +567,21 @@ function subscribeMessages(
 		let joined = false;
 		try {
 			// Start at the newest window instead of replaying older ones.
-			const largest = await effect.race(track.largest());
+			const largest = await effect.race([track.largest()]);
 			if (largest) track.withRange({ start: { included: largest.group } });
 			const ordered = track.ordered();
 
 			for (;;) {
-				const group = await effect.race(ordered.nextGroup());
+				const group = await effect.race([ordered.nextGroup()]);
 				if (!group) break;
 				const codec = decoder.group();
 
 				for (;;) {
 					let frame: Moq.Group.Frame | undefined;
 					try {
-						frame = await effect.race(group.readFrame());
+						frame = await effect.race([group.readFrame()]);
 					} catch (err) {
-						if (err instanceof Moq.Error.Stream && WINDOW_GAPS.includes(err.code)) break;
+						if (err instanceof Moq.Errors.Stream && WINDOW_GAPS.includes(err.code)) break;
 						throw err;
 					}
 					if (!frame) break;
@@ -581,7 +606,7 @@ function subscribeMessages(
 					for (const [i, record] of pushed.entries()) {
 						// Signals coalesce writes, so let readers see each command before the next one,
 						// as they would had each arrived in its own packet.
-						if (i > 0 && !(await effect.race(nextTask()))) return;
+						if (i > 0 && !(await effect.race([nextTask()]))) return;
 						shown = record.index;
 						// Forced, so the same text sent twice still shows twice.
 						latest.set(record.value, true);

@@ -10,7 +10,7 @@ Decided 2026-12-01 (maintainer, `/quest-import` adversarial triage): ✅ keep in
 
 - Eliminate the verified duplication in `justfile:22, 31, 47`, `api/package.json:16, 18, 21`, and `app/package.json:8-14`:
   - `bun install --frozen-lockfile` currently runs 2x (`check` and `build`).
-  - `api` declaration build (3x `tsc` in `moq/js/{clock,pattern,auth}` + 1x `tsc` in `api`) currently runs 4x (16 `tsc` spawns).
+  - `api` declaration build (5x `tsc` in `moq/js/{clock,signals,qmux,net,auth}` + 1x `tsc` in `api`) currently runs 4x (24 `tsc` spawns).
   - `moq/js/libav` build (`rmSync` + `nix build ../..#moq-libav`) currently runs 2x (`app test:media` and `app build`).
 - Have `just ci` prepare shared dependencies once and invoke the underlying check, test, and build steps directly, while keeping standalone `just check`, `just build`, and package scripts working when invoked individually.
 - Measure `just ci` runtime before and after and record both in the PR.

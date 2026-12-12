@@ -1,6 +1,6 @@
 import * as Clock from "@moq/clock";
 import * as Moq from "@moq/net";
-import { parse } from "@moq/room";
+import { Paths } from "@moq/room";
 import { Effect } from "@moq/signals";
 import type { Canvas } from "./canvas";
 import { NetworkDebug } from "./debug";
@@ -69,7 +69,7 @@ export class Room {
 			const local = effect.get(this.local.identity);
 
 			// The connection URL already carries the room, so the whole origin is the room.
-			const announced = origin.announced(Moq.Path.Pattern.subtree(Moq.Path.empty()));
+			const announced = origin.announced(Moq.Path.empty());
 			effect.cleanup(() => announced.close());
 
 			const remotes = new Set<Moq.Path.Valid>();
@@ -79,16 +79,11 @@ export class Room {
 
 			effect.spawn(async () => {
 				for (;;) {
-					const update = await effect.race(announced.next());
+					const update = await effect.race([announced.next()]);
 					if (!update) break;
 
-					// Same capture handling as `@moq/room`: a broad route that cannot pin the suffix names
-					// no participant to open.
-					const capture = update.captures?.[0];
-					const suffix = capture?.isLiteral ? capture.text : capture?.asPrefix();
-					if (suffix === undefined) continue;
-					const path = Moq.Path.from(suffix);
-					const parsed = parse(path);
+					const path = update.prefix;
+					const parsed = Paths.parse(path);
 					if (!parsed || parsed.identity === local) continue;
 
 					if (update.kind === "present") {

@@ -1,5 +1,5 @@
 import { Effect } from "@moq/signals";
-import * as DOM from "@moq/signals/dom";
+import * as DOM from "@moq/ui/dom";
 import type { Broadcast } from "./broadcast";
 import type { WatchBroadcast } from "./watch";
 

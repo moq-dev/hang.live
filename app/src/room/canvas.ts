@@ -120,7 +120,7 @@ export class Canvas {
 		this.#signals.event(document, "visibilitychange", visible);
 
 		// Trigger resize when devicePixelRatio setting changes
-		this.#signals.subscribe(Settings.render.scale, () => {
+		this.#signals.watch(Settings.render.scale, () => {
 			// Force a resize by temporarily disconnecting and reconnecting
 			resizeObserver.disconnect();
 			resizeObserver.observe(this.#canvas, { box: "content-box" });

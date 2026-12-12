@@ -10,7 +10,7 @@
   };
 
   inputs = {
-    moq.url = "github:moq-dev/moq/28d8eb84d640c2db6b516e1a1115c34400975787";
+    moq.url = "github:moq-dev/moq/c17e69b04d0d3e8042b73a255fdff32f2d73ef50";
     # quest's nixpkgs, so every repository's dev shell gets the same C compiler and mbx
     # shares build scripts, proc-macros, and the crates built on them across repositories.
     nixpkgs.follows = "quest/nixpkgs";

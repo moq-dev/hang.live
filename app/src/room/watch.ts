@@ -1,6 +1,6 @@
 import type * as Catalog from "@moq/hang/catalog";
 import type * as Moq from "@moq/net";
-import { consume } from "@moq/room";
+import { Metadata } from "@moq/room";
 import { Effect, type Getter, Signal } from "@moq/signals";
 import * as Watch from "@moq/watch";
 import { type ChatFields, consumeExtras, type LocationFields } from "./metadata";
@@ -76,7 +76,7 @@ export class WatchBroadcast {
 		});
 		this.signals.cleanup(() => this.#player.close());
 
-		const metadata = consume(this.#player.broadcast);
+		const metadata = Metadata.consume(this.#player.broadcast);
 		// Only WebTransport carries datagrams; over the WebSocket fallback, windows move on release instead.
 		const datagrams = new Signal(false);
 		this.signals.run((effect) => datagrams.set(effect.get(props.connection.transport) === "webtransport"));
