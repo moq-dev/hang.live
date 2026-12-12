@@ -139,15 +139,10 @@ function App(props: {
 	});
 	onCleanup(() => room.close());
 
-	// Update badge count based on room participants
-	const participantCount = solid(room.space.ordered);
+	// Badge how many others are here, counting each participant once however many tiles they share.
+	const participants = solid(room.presence.count);
 	const badge = new Badge();
-
-	// Watch for participant changes and update badge
-	createEffect(() => {
-		const count = Math.max((participantCount()?.length || 0) - 1, 0);
-		badge.set(count);
-	});
+	createEffect(() => badge.set(participants()));
 
 	// Clear badge when leaving the room
 	onCleanup(() => badge.close());

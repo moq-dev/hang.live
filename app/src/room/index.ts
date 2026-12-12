@@ -7,6 +7,7 @@ import { NetworkDebug } from "./debug";
 import { Local } from "./local";
 import { Locator } from "./locator";
 import * as Peers from "./peers";
+import { Presence } from "./presence";
 import type { Sound } from "./sound";
 import { Space } from "./space";
 import { WatchBroadcast } from "./watch";
@@ -24,6 +25,8 @@ export class Room {
 	connection: Moq.Connection;
 	local: Local;
 	space: Space;
+	/** The remote participants, one per identity however many broadcasts each publishes. */
+	presence: Presence;
 
 	#signals = new Effect();
 
@@ -31,6 +34,7 @@ export class Room {
 		this.connection = props.connection;
 		this.local = props.local;
 		this.space = new Space(props.canvas, props.sound);
+		this.presence = new Presence(props.sound.tts);
 
 		const network = new NetworkDebug(this.connection);
 		this.#signals.cleanup(() => network.close());
@@ -74,6 +78,7 @@ export class Room {
 
 			const remotes = new Set<Moq.Path.Valid>();
 			effect.cleanup(() => {
+				this.presence.clear();
 				for (const path of remotes) void this.space.remove(path).then((source) => source?.close());
 			});
 
@@ -94,8 +99,10 @@ export class Room {
 					if (update.kind === "present") {
 						if (remotes.has(path)) continue;
 						remotes.add(path);
-						this.#addRemote(path);
+						const watch = this.#addRemote(path);
+						if (watch) this.presence.add(path, watch.user.name);
 					} else if (remotes.delete(path)) {
+						this.presence.remove(path);
 						void this.space.remove(path).then((source) => source?.close());
 					}
 				}
@@ -119,8 +126,8 @@ export class Room {
 		});
 	}
 
-	#addRemote(path: Moq.Path.Valid) {
-		if (this.space.lookup.has(path)) return;
+	#addRemote(path: Moq.Path.Valid): WatchBroadcast | undefined {
+		if (this.space.lookup.has(path)) return undefined;
 
 		const watch = new WatchBroadcast({
 			connection: this.connection,
@@ -144,6 +151,7 @@ export class Room {
 		}
 
 		this.space.add(path, watch);
+		return watch;
 	}
 
 	close() {
