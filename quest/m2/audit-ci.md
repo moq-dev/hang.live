@@ -2,11 +2,11 @@
 
 ## Goal
 
-Run the `ci` audit: `quest audit ci` prints what it checks, what each finding becomes, and how to plan its next run.
+Scheduled, release-gate, and dispatched CI runs carry only essential signal and run warm: table each job's pass rate, duration, cache hits, and job-hours from forge history; fix cold builds and full-workflow bisects; fix or file always-red jobs; delete jobs another job on the same branch already covers. Dropping a platform, feature, or release target is a maintainer decision.
 
-## Audit
+## Role
 
-- ci
+- advice
 
 ## Required
 

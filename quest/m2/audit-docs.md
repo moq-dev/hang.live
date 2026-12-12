@@ -2,7 +2,7 @@
 
 ## Goal
 
-Run the `docs` audit: `quest audit docs` prints what it checks, what each finding becomes, and how to plan its next run.
+All docs outside `quest/` match the code: check claims, examples, commands, and links in the scope below against the code and fix errors in the same PR. Agent instructions belong to [Audit agent instructions](/quest/m2/audit-instructions.md). Record the audited commit below for the next run.
 
 ## Plan
 
@@ -12,9 +12,9 @@ Run the `docs` audit: `quest audit docs` prints what it checks, what each findin
 - Check `privacy.tsx` against every third party the browser or API contacts: relays, model downloads, and sign-in providers.
 - `scripts/check-export-docs.ts` only checks that each export in `app/src` and `api/src` has a comment, so read whether those comments still match their code.
 
-## Audit
+## Role
 
-- docs
+- advice
 
 ## Required
 

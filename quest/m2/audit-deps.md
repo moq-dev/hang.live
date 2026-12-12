@@ -2,7 +2,7 @@
 
 ## Goal
 
-Run the `deps` audit: `quest audit deps` prints what it checks, what each finding becomes, and how to plan its next run.
+Direct dependencies (package manifests, flake inputs, toolchains, CI actions, pins) are current, healthy, and worth their weight: review releases since the baseline for useful features, used deprecations, and removable workarounds; flag unmaintained upstreams; list held-back majors and what blocks them; drop dead weight. Non-trivial upgrades and replacements are follow-ups. Record the cutoff date below for the next run.
 
 ## Plan
 
@@ -16,9 +16,9 @@ Run the `deps` audit: `quest audit deps` prints what it checks, what each findin
   - `kokoro-js` was stale on the first run; skip it if [TTS on Phonon](/quest/m2/tts-phonon.md) replaced it.
 - `just check` runs `fallow dead-code`, so unused dependencies fail the gate; it misses `@types/*` packages whose runtime package is gone and binaries nothing runs, so check those by hand.
 
-## Audit
+## Role
 
-- deps
+- advice
 
 ## Required
 
