@@ -59,6 +59,8 @@ package env:
 	@case "{{env}}" in staging|live) ;; *) echo "error: deploy to staging or live, not {{env}}" >&2; exit 1 ;; esac
 	just app lfs
 	just app build "{{env}}"
+	@# The next deploy reads this list from the live site to keep this release's assets beside its own.
+	ls -1 app/dist/assets > app/dist/release.txt
 
 # Apply D1 migrations, deploy the API and the packaged app to an environment, then check the deployed site.
 ship env:
@@ -73,9 +75,38 @@ ship env:
 		echo "error: app/dist was not packaged for {{env}}; run just package {{env}}" >&2
 		exit 1
 	fi
+	if [ ! -s app/dist/release.txt ]; then
+		echo "error: app/dist has no release.txt; run just package {{env}}" >&2
+		exit 1
+	fi
 	api="(cd api && bun wrangler rollback --env {{env}})"
 	app="(cd app && bun wrangler rollback --env {{env}})"
 	trap 'echo "error: deploying {{env}} failed before any Worker changed" >&2' ERR
+	# Cloudflare serves the previous and new app versions side by side while a deploy spreads, so ship the live
+	# release's assets beside this build's: a page the live site served can then still load its lazy chunks and
+	# workers from a machine already on this version. Content-hashed names never collide, and this build wins the
+	# few that are not hashed. The single-page fallback answers a missing file with index.html, which no asset is.
+	live=$(mktemp -d)
+	trap 'rm -rf "$live"' EXIT
+	curl -fsS -o "$live/index.html" "$VITE_APP_URL/"
+	curl -fsS -o "$live/release.txt" "$VITE_APP_URL/release.txt"
+	if cmp -s "$live/release.txt" "$live/index.html"; then
+		echo "warning: $VITE_APP_URL publishes no release.txt yet, so this deploy keeps no previous assets" >&2
+	else
+		while IFS= read -r name; do
+			if ! [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+				echo "error: $VITE_APP_URL/release.txt names an invalid asset: $name" >&2
+				exit 1
+			fi
+			[ -e "app/dist/assets/$name" ] && continue
+			curl -fsS -o "$live/asset" "$VITE_APP_URL/assets/$name"
+			if cmp -s "$live/asset" "$live/index.html"; then
+				echo "error: $VITE_APP_URL/assets/$name is missing from the live site" >&2
+				exit 1
+			fi
+			mv "$live/asset" "app/dist/assets/$name"
+		done < "$live/release.txt"
+	fi
 	(cd api && bun wrangler d1 migrations apply DB --env "{{env}}" --remote)
 	# A Worker's version changes only once its upload succeeds, after which only its trigger update can still fail.
 	trap 'echo "error: deploying {{env}} failed; roll back the API Worker with: $api only if the output above shows it uploaded a version" >&2' ERR

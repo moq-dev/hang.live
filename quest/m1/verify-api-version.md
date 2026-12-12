@@ -24,4 +24,3 @@ Decided 2026-12-06 (maintainer, /quest-run triage): ✅ `GET /health`'s `version
 ## Related
 
 - [Finish staging and ship the first release](/quest/m1/deploy-staging-and-release.md) - owns the staging and release deploy pipeline
-- [Load the app across a deploy's version skew](/quest/m1/deploy-version-skew.md) - shares the same post-deploy propagation window in `just verify`
