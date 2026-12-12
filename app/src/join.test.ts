@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { yieldNow } from "@moq/clock";
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
 import { type Grant, Join } from "./join";
@@ -34,7 +35,7 @@ function pending() {
 }
 
 // Let the join loop take what the settled sign returned, and the state recompute.
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const settle = yieldNow;
 
 test("a failed join reports its error and never points the connection anywhere", async () => {
 	const { connection, join } = harness();

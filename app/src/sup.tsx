@@ -150,8 +150,10 @@ function Preview(props: {
 }): JSX.Element {
 	const status = createSelector(solid(props.connection.status));
 	const authenticated = solid(Api.client.authenticated);
-	const error = () => (props.state.kind === "failed" ? props.state.error.message : undefined);
-	const ready = () => !!error() || (props.state.kind === "granted" && status("connected"));
+	// A terminal error may carry no message, as a WebTransport session dropped during setup can.
+	const error = () =>
+		props.state.kind === "failed" ? props.state.error.message || "the connection failed" : undefined;
+	const ready = () => props.state.kind === "failed" || (props.state.kind === "granted" && status("connected"));
 
 	return (
 		<WebLayout>
