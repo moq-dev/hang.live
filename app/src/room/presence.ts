@@ -1,5 +1,5 @@
 import type * as Moq from "@moq/net";
-import { parse } from "@moq/room";
+import type { Parsed } from "@moq/room";
 import { Effect, type Getter, Signal } from "@moq/signals";
 
 /** Who hears participants come and go: the room's text-to-speech. */
@@ -22,11 +22,8 @@ export class Presence {
 		this.count = this.#count;
 	}
 
-	/** Track the broadcast at `path`, whose user name is `name`; a path naming no participant is ignored. */
-	add(path: Moq.Path.Valid, name: Getter<string | undefined>) {
-		const parsed = parse(path);
-		if (!parsed) return;
-
+	/** Track the broadcast at `path`, published by `parsed.identity` under the user name `name`. */
+	add(path: Moq.Path.Valid, parsed: Parsed, name: Getter<string | undefined>) {
 		let participant = this.#participants.get(parsed.identity);
 		if (!participant) {
 			participant = new Participant(this.#announcer);
@@ -38,10 +35,7 @@ export class Presence {
 	}
 
 	/** Stop tracking the broadcast at `path`, announcing a leave once its participant has none left. */
-	remove(path: Moq.Path.Valid) {
-		const parsed = parse(path);
-		if (!parsed) return;
-
+	remove(path: Moq.Path.Valid, parsed: Parsed) {
 		const participant = this.#participants.get(parsed.identity);
 		if (!participant?.remove(path)) return;
 

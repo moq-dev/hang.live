@@ -1,7 +1,9 @@
 import * as Clock from "@moq/clock";
+import * as Moq from "@moq/net";
 import { Effect, Signal } from "@moq/signals";
 import type { Canvas } from "./canvas";
 import type { Position, User } from "./metadata";
+import { Presence } from "./presence";
 import { Sound } from "./sound";
 import { Space } from "./space";
 
@@ -165,10 +167,13 @@ export class FakeBroadcast {
 export class FakeRoom {
 	space: Space;
 	sound: Sound;
+	// Announces the demo's characters, each its own participant.
+	#presence: Presence;
 
 	constructor(canvas: Canvas) {
 		this.sound = new Sound(); // muted by default
 		this.space = new Space(canvas, this.sound);
+		this.#presence = new Presence(this.sound.tts);
 	}
 
 	create(props?: FakeBroadcastProps): FakeBroadcast {
@@ -177,13 +182,18 @@ export class FakeRoom {
 
 	add(path: string, broadcast: FakeBroadcast) {
 		this.space.add(path, broadcast);
+		const valid = Moq.Path.from(path);
+		this.#presence.add(valid, { identity: valid, kind: "camera" }, broadcast.user.name);
 	}
 
 	remove(path: string) {
+		const valid = Moq.Path.from(path);
+		this.#presence.remove(valid, { identity: valid, kind: "camera" });
 		void this.space.remove(path).then((source) => source?.close());
 	}
 
 	close() {
+		this.#presence.clear();
 		this.space.close();
 	}
 }
