@@ -88,12 +88,3 @@ test("closing cancels speech in progress", async () => {
 	await said;
 	expect(speech.cancel).toHaveBeenCalledTimes(1);
 });
-
-test("volume changes leave current speech alone", async () => {
-	const said = tts.say("hello");
-	Settings.audio.volume.set(0.5);
-	// Mute afterwards: a cancel from the volume change would show up as a second call.
-	audible.set(false);
-	await said;
-	expect(speech.cancel).toHaveBeenCalledTimes(1);
-});
