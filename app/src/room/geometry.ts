@@ -85,3 +85,11 @@ export class Vector {
 		return this.x * this.y;
 	}
 }
+
+/**
+ * The pixel area of a tile's backing buffer, which the simulcast target should match.
+ * `scale` and `zoom` stretch both axes, so the area grows with their square, and `ratio` is the user's render scale.
+ */
+export function targetPixels(display: { width: number; height: number }, scale: number, zoom: number, ratio: number) {
+	return display.width * display.height * (scale * zoom * ratio) ** 2;
+}
