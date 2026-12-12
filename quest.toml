@@ -8,9 +8,10 @@
 # Tests run at once, so only setup steps write shared build output; the tests run the read-only
 # halves of the package scripts, which `just build` and standalone `bun run` still use whole.
 
-# Writes node_modules/ from the lockfile.
+# Writes node_modules/ from the lockfile. Its inputs key every test after it, so they include the
+# root configs Biome and TypeScript read (Biome skips what .gitignore lists).
 [setup.install]
-inputs = ["package.json", "bun.lock", "tsconfig.json", "biome.jsonc"]
+inputs = ["package.json", "bun.lock", "tsconfig.json", "biome.jsonc", ".gitignore"]
 run = "bun install --frozen-lockfile"
 
 # Emits the API's and its MoQ dependencies' declarations, which the API's test config and the app
@@ -25,10 +26,11 @@ run = "bun run --cwd app deps"
 tier = "pr"
 run = "quest check"
 
-# Whole-repository dead-code analysis, so every file is an input.
+# Whole-repository dead-code analysis, so every file is an input. It resolves @moq/* through the
+# declarations deps emits.
 [tests.fallow]
 tier = "pr"
-after = ["install"]
+after = ["deps"]
 run = "bun fallow dead-code"
 
 [tests.export-docs]
