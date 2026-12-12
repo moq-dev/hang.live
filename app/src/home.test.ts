@@ -12,6 +12,15 @@ let favorites = [
 	{ room: "room", created_at: 0 },
 	{ room: "roommate", created_at: 0 },
 ];
+// The next API calls fail when set: a thrown network error or a non-OK response.
+type Failure = "throw" | "status";
+let failAll: Failure | undefined;
+let failRemove: Failure | undefined;
+function respond(failure: Failure | undefined) {
+	if (failure === "throw") throw new TypeError("Failed to fetch");
+	if (failure === "status") return { ok: false, statusText: "Service Unavailable" };
+	return undefined;
+}
 const badgeCounts: (number | "clear" | "flag")[] = [];
 Object.defineProperty(navigator, "setAppBadge", {
 	configurable: true,
@@ -32,10 +41,14 @@ mock.module("./api", () => ({
 		authenticated,
 		routes: {
 			fave: {
-				all: { $get: async () => ({ ok: true, json: async () => ({ favorites }) }) },
+				all: {
+					$get: async () => respond(failAll) ?? { ok: true, json: async () => ({ favorites }) },
+				},
 				":room": {
 					remove: {
 						$post: async ({ param }: { param: { room: string } }) => {
+							const failed = respond(failRemove);
+							if (failed) return failed;
 							favorites = favorites.filter((favorite) => favorite.room !== param.room);
 							return { ok: true };
 						},
@@ -98,6 +111,8 @@ function announce(path: string): Moq.Origin.Route {
 }
 let dispose: (() => void) | undefined;
 afterEach(async () => {
+	failAll = undefined;
+	failRemove = undefined;
 	dispose?.();
 	dispose = undefined;
 	for (const catalog of catalogs) catalog.finish();
@@ -155,3 +170,63 @@ test("favorites scope sibling rooms and balance the badge through joins, leaves,
 	await flush();
 	expect(badgeCounts.at(-1)).toBe("clear");
 });
+
+function mount() {
+	const element = document.createElement("div");
+	document.body.append(element);
+	dispose = render(Home, element);
+	return element;
+}
+const cardsOf = (element: HTMLElement) =>
+	[...element.querySelectorAll("a[href^='/@']")].map((link) => link.textContent);
+function button(element: HTMLElement, text: string): HTMLButtonElement {
+	const found = [...element.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
+	if (!found) throw new Error(`Missing ${text} button`);
+	return found;
+}
+
+for (const failure of ["throw", "status"] as const) {
+	test(`a failed favorites load (${failure}) shows Retry instead of a skeleton, and Retry recovers`, async () => {
+		favorites = [{ room: "room", created_at: 0 }];
+		failAll = failure;
+		const element = mount();
+		await flush();
+		expect(element.querySelector(".animate-pulse")).toBeNull();
+		expect(element.textContent).toContain("Couldn't load your favorites");
+		expect(cardsOf(element)).toEqual([]);
+
+		failAll = undefined;
+		button(element, "Retry").click();
+		await flush();
+		expect(element.textContent).not.toContain("Couldn't load your favorites");
+		expect(cardsOf(element)).toEqual(["room"]);
+	});
+
+	test(`a failed favorite removal (${failure}) re-enables the card with an error, and a retry removes it`, async () => {
+		favorites = [
+			{ room: "room", created_at: 0 },
+			{ room: "roommate", created_at: 0 },
+		];
+		const element = mount();
+		await flush();
+		const card = () => element.querySelector("a[href='/@roommate']")?.parentElement?.parentElement;
+		const remove = () => {
+			const found = card()?.querySelector<HTMLButtonElement>("button[title='Remove from favorites']");
+			if (!found) throw new Error("Missing remove button");
+			return found;
+		};
+
+		failRemove = failure;
+		remove().click();
+		await flush();
+		expect(cardsOf(element)).toEqual(["room", "roommate"]);
+		expect(card()?.classList.contains("pointer-events-none")).toBe(false);
+		expect(card()?.textContent).toContain("Couldn't remove this favorite");
+
+		failRemove = undefined;
+		remove().click();
+		await flush();
+		expect(cardsOf(element)).toEqual(["room"]);
+		expect(element.textContent).not.toContain("Couldn't remove this favorite");
+	});
+}

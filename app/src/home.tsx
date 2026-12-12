@@ -32,16 +32,17 @@ export function Home(): JSX.Element {
 
 	const authenticated = solid(Api.client.authenticated);
 
-	// Undefined while loading, and null when signed out.
-	const [favorites, setFavorites] = createSignal<Api.FaveInfo[] | null>();
+	const [favorites, setFavorites] = createSignal<Favorites>({ status: "loading" });
 	const [reload, setReload] = createSignal(0);
 
 	createEffect(() => {
 		reload();
 		if (!authenticated()) {
-			setFavorites(null);
+			setFavorites({ status: "signed-out" });
 			return;
 		}
+		// Keep a loaded list up while refetching; otherwise show the skeleton, as after signing in or Retry.
+		setFavorites((prev) => (prev.status === "ready" ? prev : { status: "loading" }));
 
 		const abort = new AbortController();
 		onCleanup(() => abort.abort());
@@ -60,26 +61,36 @@ export function Home(): JSX.Element {
 				// An API rolled back past renewal returns only `url`, with the token in its query.
 				const url = data.preview?.relay ?? data.url;
 				connection.url.set(url ? new URL(url) : undefined);
-				setFavorites(data.favorites);
+				setFavorites({ status: "ready", favorites: data.favorites });
 			}
 		};
 
+		// Only the first fetch throws; later renewals retry on their own and keep the shown list.
 		load().catch((err: unknown) => {
-			if (!abort.signal.aborted) console.error("Failed to fetch favorites", err);
+			if (abort.signal.aborted) return;
+			console.error("Failed to fetch favorites", err);
+			setFavorites({ status: "error" });
 		});
 	});
 
+	// Throws when the API refuses, so the card can show the failure.
 	const handleRemove = async (room: string) => {
-		try {
-			const response = await Api.client.routes.fave[":room"].remove.$post({
-				param: { room },
-			});
-			if (response.ok) {
-				setReload((n) => n + 1);
-			}
-		} catch (error) {
-			console.error("Failed to remove favorite:", error);
-		}
+		const response = await Api.client.routes.fave[":room"].remove.$post({
+			param: { room },
+		});
+		if (!response.ok) throw new Error(`Failed to remove favorite: ${response.statusText}`);
+
+		// The held preview token still covers the remaining rooms, and its next renewal narrows it.
+		setFavorites((prev) =>
+			prev.status === "ready"
+				? { status: "ready", favorites: prev.favorites.filter((f) => f.room !== room) }
+				: prev,
+		);
+	};
+
+	const loaded = () => {
+		const state = favorites();
+		return state.status === "ready" ? state.favorites : undefined;
 	};
 
 	return (
@@ -110,7 +121,7 @@ export function Home(): JSX.Element {
 							}
 						>
 							<Switch>
-								<Match when={favorites() === undefined}>
+								<Match when={favorites().status === "loading"}>
 									<div class="space-y-3">
 										<For each={[1, 2, 3]}>
 											{() => (
@@ -122,7 +133,20 @@ export function Home(): JSX.Element {
 										</For>
 									</div>
 								</Match>
-								<Match when={favorites()?.length === 0}>
+								<Match when={favorites().status === "error"}>
+									<div class="text-center py-8">
+										<span class="icon-[mdi--alert-circle-outline] w-12 h-12 text-red-400 mx-auto mb-4" />
+										<h3 class="text-lg font-semibold mb-4">Couldn't load your favorites</h3>
+										<button
+											type="button"
+											onClick={() => setReload((n) => n + 1)}
+											class="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-xl font-medium transition-all cursor-pointer"
+										>
+											Retry
+										</button>
+									</div>
+								</Match>
+								<Match when={loaded()?.length === 0}>
 									<div class="text-center py-8">
 										<span class="icon-[mdi--heart-outline] w-12 h-12 text-gray-500 mx-auto mb-4" />
 										<h3 class="text-lg font-semibold mb-2">No favorites yet</h3>
@@ -132,7 +156,7 @@ export function Home(): JSX.Element {
 										</p>
 									</div>
 								</Match>
-								<Match when={favorites()}>
+								<Match when={loaded()}>
 									{(favs) => (
 										<>
 											<div class="space-y-3">
@@ -189,14 +213,22 @@ export function Home(): JSX.Element {
 	);
 }
 
+// The favorites list's load state.
+type Favorites =
+	| { status: "signed-out" }
+	| { status: "loading" }
+	| { status: "error" }
+	| { status: "ready"; favorites: Api.FaveInfo[] };
+
 function FavoriteRoom(props: {
 	hidden: boolean;
 	room: string;
-	onRemove: (room: string) => void;
+	onRemove: (room: string) => Promise<void>;
 	connection: Moq.Connection;
 	badge: Badge;
 }): JSX.Element {
 	const [removing, setRemoving] = createSignal(false);
+	const [removeFailed, setRemoveFailed] = createSignal(false);
 	const [memberCount, setMemberCount] = createSignal(0);
 	let contribution = 0;
 
@@ -214,7 +246,15 @@ function FavoriteRoom(props: {
 		e.preventDefault();
 		e.stopPropagation();
 		setRemoving(true);
-		props.onRemove(props.room);
+		setRemoveFailed(false);
+		try {
+			await props.onRemove(props.room);
+		} catch (err) {
+			console.error("Failed to remove favorite", err);
+			setRemoveFailed(true);
+		} finally {
+			setRemoving(false);
+		}
 	};
 
 	return (
@@ -251,6 +291,9 @@ function FavoriteRoom(props: {
 					</button>
 				</div>
 			</div>
+			<Show when={removeFailed()}>
+				<p class="text-sm text-red-400">Couldn't remove this favorite. Try again?</p>
+			</Show>
 			<PreviewRoomCompact connection={props.connection} path={props.room} setMemberCount={setMemberCount} />
 		</div>
 	);
