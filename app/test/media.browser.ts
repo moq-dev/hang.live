@@ -409,7 +409,7 @@ Test.test("a lazy chunk failing to load reloads once per entry bundle", async ()
 		// A guard left by another entry bundle, as from the deploy before, must not block this page's reload.
 		await page.addInitScript(() => {
 			if ((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type !== "reload") {
-				sessionStorage.setItem("hang-reload", "https://hang.live/assets/index-previous.js");
+				sessionStorage.setItem("hang-reload", JSON.stringify(["https://hang.live/assets/index-previous.js"]));
 			}
 		});
 		await page.goto(base.href);
