@@ -171,6 +171,16 @@ export class TTS {
 
 			this.#worker = tts;
 		});
+
+		// Browser speech bypasses the room's audio graph, so cut it off once muted, disabled, or switched away.
+		// Some WebViews lack the Web Speech API, where there is nothing to cancel.
+		if ("speechSynthesis" in globalThis) {
+			this.#signals.run((effect) => {
+				if (!effect.get(this.enabled) || !effect.get(this.#audible) || effect.get(Settings.audio.tts) !== "low")
+					return;
+				effect.cleanup(() => speechSynthesis.cancel());
+			});
+		}
 	}
 
 	async say(text: string) {
@@ -185,6 +195,8 @@ export class TTS {
 			return new Promise<void>((resolve) => {
 				const utterance = new SpeechSynthesisUtterance(text);
 				utterance.rate = 1.1;
+				// Match the room gain: the speaker slider spans 0-200% and notifications play at half of it.
+				utterance.volume = Settings.audio.volume.peek() / 2;
 
 				utterance.onend = () => resolve();
 				utterance.onerror = () => resolve();
