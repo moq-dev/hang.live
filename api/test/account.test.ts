@@ -1,10 +1,9 @@
 import { Database as Sqlite } from "bun:sqlite";
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
 import { Hono } from "hono";
 import type RootContext from "../src/context";
 import * as Fave from "../src/fave";
-import { harness } from "./harness";
+import { harness, migrations } from "./harness";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
@@ -24,17 +23,13 @@ test("accounts without a provider avatar get a working random avatar URL", async
 
 test("the repair migration turns stored random avatars into URLs and leaves uploads alone", () => {
 	const sqlite = new Sqlite(":memory:");
-	const dir = new URL("../migrations/", import.meta.url).pathname;
-	const files = readdirSync(dir)
-		.filter((file) => file.endsWith(".sql"))
-		.sort();
-	const run = (file: string) => sqlite.exec(readFileSync(`${dir}${file}`, "utf8"));
-	for (const file of files.filter((file) => file < "0005")) run(file);
+	const files = migrations();
+	for (const { name, sql } of files) if (name < "0005") sqlite.exec(sql);
 
 	sqlite.exec(`INSERT INTO accounts (id, email, name, avatar, avatar_type) VALUES
 		('random', 'a@example.com', 'Alice', '/avatar/3.svg', 'r2'),
 		('upload', 'b@example.com', 'Bobby', 'f00.png', 'r2')`);
-	for (const file of files.filter((file) => file >= "0005")) run(file);
+	for (const { name, sql } of files) if (name >= "0005") sqlite.exec(sql);
 
 	expect(sqlite.query("SELECT id, avatar_type FROM accounts ORDER BY id").all()).toEqual([
 		{ id: "random", avatar_type: "url" },

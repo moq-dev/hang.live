@@ -1,5 +1,7 @@
 import { Database as Sqlite } from "bun:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/bun-sqlite";
 import { Hono } from "hono";
 import * as Account from "../src/account";
@@ -43,17 +45,22 @@ export const env = {
 	APPLE_TEAM_ID: "apple-team",
 };
 
+// Every SQL migration in apply order, so tests can stop partway to seed legacy rows.
+// `.href` because the Workers `URL` type is not assignable to Node's `fileURLToPath` parameter.
+export function migrations(): { name: string; sql: string }[] {
+	const dir = fileURLToPath(new URL("../migrations/", import.meta.url).href);
+	return readdirSync(dir)
+		.filter((file) => file.endsWith(".sql"))
+		.sort()
+		.map((name) => ({ name, sql: readFileSync(join(dir, name), "utf8") }));
+}
+
 // The real routers over a fresh database with every migration applied.
 export function harness(overrides: Partial<typeof env> = {}) {
 	const sqlite = new Sqlite(":memory:");
 	// D1 enforces foreign keys, so cascades behave as in production.
 	sqlite.exec("PRAGMA foreign_keys = ON;");
-	const dir = new URL("../migrations/", import.meta.url).pathname;
-	for (const file of readdirSync(dir)
-		.filter((file) => file.endsWith(".sql"))
-		.sort()) {
-		sqlite.exec(readFileSync(`${dir}${file}`, "utf8"));
-	}
+	for (const { sql } of migrations()) sqlite.exec(sql);
 
 	// The query builder matches D1's; only the driver differs.
 	const db = drizzle(sqlite) as unknown as Database.Context;
