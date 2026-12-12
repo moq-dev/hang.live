@@ -54,6 +54,20 @@
       {
         devShells.default = pkgs.mkShell {
           inherit PLAYWRIGHT_BROWSERS_PATH;
+          # Names the checkout's root, the nearest directory up holding flake.nix, so `quest test` runs
+          # its tasks here instead of entering the shell again, whose nested TMPDIR gives Chromium a
+          # socket path too long to bind.
+          shellHook = ''
+            QUEST_DEV_SHELL=$PWD
+            while [ ! -f "$QUEST_DEV_SHELL/flake.nix" ] && [ "$QUEST_DEV_SHELL" != / ]; do
+              QUEST_DEV_SHELL=$(dirname "$QUEST_DEV_SHELL")
+            done
+            if [ -f "$QUEST_DEV_SHELL/flake.nix" ]; then
+              export QUEST_DEV_SHELL
+            else
+              unset QUEST_DEV_SHELL
+            fi
+          '';
           nativeBuildInputs = with pkgs; [
             bun
             # Wrangler's local dev server refuses to run under Bun, whose fetch()
