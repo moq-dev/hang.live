@@ -1,0 +1,87 @@
+# `just check` runs the pr tier and `just ci` the gate tier through `quest test --all`, which skips
+# each test whose inputs match a pass this user recorded on this host (~/.cache/quest/tasks).
+# A test's digest is the dev shell's derivation, its `run`, and the files its `paths` and `inputs`
+# name, plus those of the steps it runs after, so each lists every source it compiles, reads, or
+# imports (moq/ counts by its submodule commit). The app reads only api/src/ and the API's build
+# config, so an edit to api/test/ reruns only the API's own tests and the whole-repository checks.
+#
+# Tests run at once, so only setup steps write shared build output; the tests run the read-only
+# halves of the package scripts, which `just build` and standalone `bun run` still use whole.
+
+# Writes node_modules/ from the lockfile. Its inputs key every test after it, so they include the
+# root configs Biome and TypeScript read (Biome skips what .gitignore lists).
+[setup.install]
+inputs = ["package.json", "bun.lock", "tsconfig.json", "biome.jsonc", ".gitignore"]
+run = "bun install --frozen-lockfile"
+
+# Emits the API's and its MoQ dependencies' declarations, which the API's test config and the app
+# type-check against, and copies the decoder into moq/js/libav/dist/, which the app serves.
+[setup.deps]
+after = ["install"]
+inputs = ["api/src/", "api/package.json", "api/tsconfig.json", "api/worker-configuration.d.ts", "moq/"]
+run = "bun run --cwd app deps"
+
+# Reads the quest tree and root files.
+[tests.quest-check]
+tier = "pr"
+run = "quest check"
+
+# Whole-repository dead-code analysis, so every file is an input. It resolves @moq/* through the
+# declarations deps emits.
+[tests.fallow]
+tier = "pr"
+after = ["deps"]
+run = "bun fallow dead-code"
+
+[tests.export-docs]
+tier = "pr"
+paths = ["scripts/check-export-docs.ts", "api/src/", "app/src/"]
+run = "bun scripts/check-export-docs.ts"
+
+[tests.api-check]
+tier = "pr"
+after = ["deps"]
+paths = ["api/"]
+run = """
+cd api
+bun run tsc --project tsconfig.test.json
+bun run biome check
+"""
+
+[tests.api-test]
+tier = "pr"
+after = ["install"]
+paths = ["api/", "moq/"]
+run = "bun run --cwd api test"
+
+[tests.app-check]
+tier = "pr"
+after = ["deps"]
+paths = ["app/"]
+run = """
+cd app
+bun run tsc --noEmit
+bun run biome check
+"""
+
+[tests.app-test]
+tier = "pr"
+after = ["deps"]
+paths = ["app/"]
+run = "bun run --cwd app test"
+
+[tests.app-test-media]
+tier = "pr"
+after = ["deps"]
+paths = ["app/"]
+run = """
+cd app
+bun run tsc --project test/tsconfig.json
+bun test ./test/media.browser.ts
+"""
+
+[tests.build]
+tier = "gate"
+after = ["deps"]
+paths = ["app/"]
+run = "cd app && bunx --bun vite build --mode live"
