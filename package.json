@@ -30,11 +30,11 @@
 		"deploy": "just deploy"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.7",
-		"concurrently": "^10.0.7",
-		"fallow": "3.49.0",
+		"@biomejs/biome": "^2.6.10",
+		"concurrently": "^10.1.0",
+		"fallow": "3.53.0",
 		"typescript": "7.0.2",
-		"wrangler": "^4.168.0"
+		"wrangler": "^4.171.0"
 	},
 	"packageManager": "bun@1.4.2"
 }
