@@ -115,6 +115,13 @@ const Settings = {
 	},
 };
 
+// Signing out or deleting the account in another tab removes the shared token. Reload to retire a session
+// still signed in here, while a guest tab carries on; other settings stay per tab.
+window.addEventListener("storage", (event) => {
+	if (event.storageArea !== localStorage || event.key !== "settings.oauth.token" || event.newValue !== null) return;
+	if (Settings.oauth.token.peek() !== undefined) window.location.reload();
+});
+
 // The user's settings, persisted in localStorage.
 export default Settings;
 

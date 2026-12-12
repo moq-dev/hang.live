@@ -127,7 +127,7 @@ export class Context {
 	}
 }
 
-// Rejects a request without a valid session token, and sets `account_id` from one.
+// Rejects a request without a valid session token for an existing account, and sets `account_id` from one.
 export const required = createMiddleware<{
 	Bindings: Env;
 	Variables: {
@@ -140,12 +140,15 @@ export const required = createMiddleware<{
 
 	const user = await c.var.ctx.auth.verify(token);
 	if (!user) return c.text("Unauthorized", 401);
+	// Session tokens outlive a deleted account, so each use checks the account still exists.
+	if (!(await c.var.ctx.account.exists(user.sub))) return c.text("Unauthorized", 401);
 
 	c.set("account_id", user.sub);
 	return await next();
 });
 
-// Sets `account_id` when the request carries a valid session token, and lets it through either way.
+// Sets `account_id` when the request carries a valid session token, and lets a request without one through as a guest.
+// A token for a deleted account is unauthorized.
 export const optional = createMiddleware<{
 	Bindings: Env;
 	Variables: {
@@ -158,6 +161,8 @@ export const optional = createMiddleware<{
 
 	const user = await c.var.ctx.auth.verify(token);
 	if (!user) return await next();
+	// Unlike a bad token, a deleted account's is refused, so the client drops it before rejoining as a guest.
+	if (!(await c.var.ctx.account.exists(user.sub))) return c.text("Unauthorized", 401);
 
 	c.set("account_id", user.sub);
 	return await next();

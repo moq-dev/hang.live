@@ -113,6 +113,7 @@ test("favorites add idempotently, list newest first, and remove", async () => {
 	// Skip auth and relay signing; only the favorites queries are under test.
 	const ctx = {
 		db: root.db,
+		account: root.account,
 		auth: { verify: async () => ({ sub: id }) },
 		room: {
 			signPreview: async (rooms: string[]) =>
@@ -151,4 +152,16 @@ test("favorites add idempotently, list newest first, and remove", async () => {
 	sqlite.exec("INSERT INTO favorites (account_id, room) VALUES ('other', 'secret')");
 	const mine = (await (await call("GET", "/fave/all")).json()) as All;
 	expect(mine.favorites.map((f) => f.room)).toEqual(["new"]);
+});
+
+test("deleting an account stops its session token on authenticated routes", async () => {
+	const { app, ctx } = harness();
+	const { id } = await ctx.account.create({ name: "Alice", email: "alice@example.com" });
+	const headers = { Authorization: `Bearer ${await ctx.auth.create(id)}` };
+
+	expect((await app.request("/account/info", { headers })).status).toBe(200);
+	expect((await app.request("/account/info", { method: "DELETE", headers })).status).toBe(200);
+	// The app drops its token on 401, so a deleted account's tab stops acting signed in.
+	expect((await app.request("/account/info", { headers })).status).toBe(401);
+	expect((await app.request("/account/info", { method: "DELETE", headers })).status).toBe(401);
 });

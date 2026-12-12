@@ -58,12 +58,21 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 		const sign = async () => {
 			// Read on every renewal, since the first join of a new guest stores its credential.
 			const guest = signedIn ? undefined : Settings.account.guest.peek();
+			const token = signedIn ? Settings.oauth.token.peek() : undefined;
 			const response = await Api.client.routes.room[":room"].join.$post(
 				{ param: { room }, json: { guest } },
 				{ init: { signal: abort.signal } },
 			);
 			// The API no longer accepts this credential, so the next attempt joins as a new guest.
 			if (response.status === 401 && guest) Settings.account.guest.set(undefined);
+			if (response.status === 401 && token !== undefined) {
+				// The account was deleted, maybe from another browser. Reload to retire the session that published
+				// as it, signing out first unless another tab already stored a newer login for the reload to use.
+				if (localStorage.getItem("settings.oauth.token") === token) Settings.logout();
+				else window.location.reload();
+				// Never settle, so the preview shows no join error before the reload.
+				return await new Promise<never>(() => {});
+			}
 			if (!response.ok) throw new Error(response.statusText || `HTTP ${response.status}`);
 			return await response.json();
 		};
