@@ -37,6 +37,11 @@ export type Position = {
 	s?: number;
 };
 
+/** Keep a scale within the local zoom limits. */
+export function clampScale(scale: number): number {
+	return Math.max(Math.min(scale, 4), 0.25);
+}
+
 /** A move asked of a peer, with the ID it echoes back once applied. Older peers send no ID. */
 export type Request = Position & { id?: string };
 
@@ -77,12 +82,12 @@ type ChatValue = {
 	typing?: boolean;
 };
 
-// A remote publisher's values are untrusted, so each is validated before it reaches the UI.
+// A remote publisher's values are untrusted, so each is validated before it reaches the UI. The stacking
+// order stays local, so a peer's `z` is dropped, and its scale is held to our own zoom limits.
 const PositionShape = {
 	x: z.optional(z.number()),
 	y: z.optional(z.number()),
-	z: z.optional(z.number()),
-	s: z.optional(z.number()),
+	s: z.optional(z.pipe(z.number(), z.transform(clampScale))),
 };
 
 const PositionSchema: z.ZodMiniType<Position> = z.object(PositionShape);

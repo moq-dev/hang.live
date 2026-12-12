@@ -144,6 +144,20 @@ test("a rejected move puts the tile back home, under whatever the peer published
 	expect(r.moves.peek()).toBeUndefined();
 });
 
+test("a rejected move keeps the tile's current stacking order", () => {
+	const peer = remote("a", 0, 0, place(-0.4, -0.4));
+	const r = room(peer);
+
+	r.gesture.down(at(100, 100));
+	r.gesture.move(at(750, 750));
+	r.gesture.up();
+
+	// The tile was raised locally after its home was remembered.
+	peer.position.update((prev) => ({ ...prev, z: 9 }));
+	lock(r, peer);
+	expect(peer.position.peek()).toEqual({ ...place(-0.4, -0.4), z: 9 });
+});
+
 test("a lock with no move pending leaves the tile alone", () => {
 	const peer = remote("a", 0, 0);
 	const r = room(peer);
