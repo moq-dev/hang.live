@@ -231,6 +231,7 @@ function AccountLoaded(props: { info: Api.AccountInfo }): JSX.Element {
 		setMessage(undefined);
 
 		const submitted = name();
+		const submittedAvatar = avatar();
 		try {
 			// Make single request to the unified endpoint
 			const response = await Api.client.routes.account.info.$put({
@@ -247,8 +248,8 @@ function AccountLoaded(props: { info: Api.AccountInfo }): JSX.Element {
 
 			const updatedInfo = await response.json();
 			setInfo(updatedInfo);
-			setAvatar(updatedInfo.avatar);
-			// Show the name as the API stored it (trimmed), unless it was edited mid-save.
+			// Show the saved avatar and the name as the API stored it (trimmed), unless either was edited mid-save.
+			if (avatar() === submittedAvatar) setAvatar(updatedInfo.avatar);
 			if (name() === submitted) setName(updatedInfo.name);
 
 			// Update the global SettingsStore after successful save
