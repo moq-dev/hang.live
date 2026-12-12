@@ -2,9 +2,13 @@
   description = "hang.live development environment";
 
   nixConfig = {
-    extra-substituters = [ "https://nix.moq.dev" ];
+    extra-substituters = [
+      "https://nix.moq.dev"
+      "https://nix.kixel.quest"
+    ];
     extra-trusted-public-keys = [
       "nix.moq.dev-1:BZ0DtCypDFv1ESX3hxuB42yc0vitSA1YHojSmVwB5bk="
+      "nix.kixel.quest-2:VxG5pPqlpBKsAoH+pudaBvTehL5DRBbkMtblKZnK8qY="
     ];
     fallback = true;
   };

@@ -24,8 +24,12 @@ watches API source changes so RPC types stay current during development.
 `just check` runs Quest validation, a check for unused files, exports, types,
 and dependencies (`fallow`), a check that every export in `app/src` and
 `api/src` has a comment above it, TypeScript, Biome, and API, app, and media tests.
+`just check` and `just ci` run them as the tests in `quest.toml`, through
+`quest test`, which gates each one and skips any whose inputs match a pass
+recorded on this host. When a check reads a new file, add it to that test's
+`paths`, or a stale pass can hide its failure; `just ci --no-cache` reruns them all.
 
-Run expensive checks with `quest gate just check` and `quest gate just build`.
+Run `quest gate just build` for a standalone build.
 `just fix` applies formatting and lint fixes. `just dev` starts the API,
 frontend, local relay, and auth service.
 App builds also refresh the pinned decoder assets, including through `just deploy`.

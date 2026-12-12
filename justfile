@@ -15,20 +15,13 @@ install:
 	bun install --frozen-lockfile
 	bun run --cwd app deps
 
-# Run every check but the build; no CI runs on pull requests into main, so run `just ci` before pushing.
-check:
-	#!/usr/bin/env bash
-	set -euo pipefail
-	bun install --frozen-lockfile
-	quest check
-	bun fallow dead-code
-	bun run check
-	bun run --cwd api test
-	bun run --cwd app test
-	bun run --cwd app test:media
+# Run every check but the build, skipping those whose inputs match a pass recorded on this host (quest.toml).
+check *args:
+	quest test --tier pr --all {{args}}
 
-# Run what CI runs: the checks, then the build.
-ci: check build
+# Run what CI runs: the checks, then the build. No CI runs on pull requests into main, so run it before pushing.
+ci *args:
+	quest test --tier gate --all {{args}}
 
 # Automatically fix some issues.
 fix:
