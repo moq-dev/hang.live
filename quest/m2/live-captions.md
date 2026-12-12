@@ -23,7 +23,22 @@ Decided 2026-11-26 (maintainer, `/quest-run`):
   off by default per viewer; no captions in encrypted rooms (rejected: a
   per-room opt-in; holding captions until translation lands).
 
-Upstream `moq-transcribe` (pinned `moq/quest/m3/transcribe/`) consumes a
+Decided 2026-12-12 (maintainer, `/quest-run`):
+
+- ✅ (a) Re-root room tokens at `RELAY_PREFIX`, granting subscribe on `<room>`
+  plus wherever moq.pro announces that room's transcripts, and publish on
+  `<room>/<identity>` (rejected: (b) have moq.pro announce transcripts beneath
+  the room root; (c) a second subscribe-only connection for transcripts).
+  Why: one connection and one token can grant several prefixes, so Hang does
+  not depend on where moq.pro names the derivative, and it changes only
+  `api/src/room.ts` and the paths the app joins. Version the join contract so
+  a tab already in a call keeps receiving grants under the old room root at
+  renewal (a changed `grant.path` reloads it, `app/src/sup.tsx`), and only
+  updated clients opt into the new root. If upstream names the derivative
+  beneath its source, as `moq-transcode` does with `<source>/transcode.hang`,
+  today's tokens already cover it and no re-root is needed.
+
+Upstream `moq-transcribe` (now run by moq.pro) consumes a
 `.hang` broadcast and publishes a derivative broadcast whose catalog lists the
 source's renditions plus a `transcript` text rendition (`role: "caption"`,
 one group per utterance, interim then final revisions). moq.pro runs it as a
@@ -63,7 +78,7 @@ starts and stops the work.
 - Hide the CC toggle in encrypted rooms ([E2EE rooms](/quest/m2/e2ee-rooms.md)):
   a transcriber cannot read ciphertext.
 - Name moq.pro, and the speech-to-text backend it uses at launch (Deepgram
-  Nova-3, per pinned `moq/quest/m3/transcribe/README.md`), as transcription
+  Nova-3, per [moq-dev/moq#9566](https://github.com/moq-dev/moq/pull/9566)), as transcription
   processors on the privacy page (`app/src/privacy.tsx`): a participant's
   audio is sent to them while anyone in the room shows captions.
 - Captions trail the audio by the transcriber's lag, since Hang plays at low
@@ -80,32 +95,16 @@ starts and stops the work.
 
 ## Waiting
 
-- moq-dev/moq: land the `transcript` text format and its `@moq/watch`
-  rendering ([format](https://github.com/moq-dev/moq/blob/main/quest/m3/transcribe/format.md)),
-  then `moq-transcribe` ([crate](https://github.com/moq-dev/moq/blob/main/quest/m3/transcribe/crate.md)),
-  and a `moq/` pin that includes both. Check: both quest files are gone from
-  upstream `main` and Hang's `moq/` gitlink is at or past the merge.
+- moq-dev/moq: a `moq/` pin that includes the `transcript` text format and
+  its `@moq/watch` rendering, which landed upstream (`js/watch/src/text/transcript.ts`)
+  after Hang's current pin; [bump-moq-022](/quest/m0/bump-moq-022.md) is
+  expected to bring it. `moq-transcribe` itself landed and then moved to
+  moq.pro ([moq-dev/moq#11334](https://github.com/moq-dev/moq/pull/11334)),
+  so the moq.pro item below covers it. Check:
+  `moq/js/watch/src/text/transcript.ts` exists at Hang's `moq/` gitlink.
 - moq.pro: run hosted transcription with a rule matching Hang's broadcasts.
   The maintainer advances it. Check: subscribing to a Hang broadcast's
   derivative catalog on the production relay lists a transcript rendition.
-- Maintainer: decide how a Hang session reaches transcripts. Room tokens are
-  rooted at `RELAY_PREFIX/<room>` (`api/src/room.ts`), but a transcript and its
-  derivative catalog may be announced outside that root. (If upstream names
-  the derivative beneath its source, as `moq-transcode` does with
-  `<source>/transcode.hang`, today's tokens already cover it and this item
-  clears.) Options: (a) re-root room tokens at `RELAY_PREFIX`, with subscribe
-  `<room>` plus wherever moq.pro announces that room's transcripts, and
-  publish `<room>/<identity>`; version the join contract so a tab already
-  in a call keeps receiving grants under the old room root at renewal (a
-  changed `grant.path` reloads it, `app/src/sup.tsx`), and only updated
-  clients opt into the new root;
-  (b) have moq.pro announce transcripts beneath the room root, so today's
-  tokens cover them unchanged; (c) a second subscribe-only connection for
-  transcripts. Recommendation: (a), since one connection and one token can
-  grant several prefixes, so Hang does not depend on where moq.pro names the
-  derivative, and it changes only `api/src/room.ts` and the paths the app
-  joins. An agent cannot take this: the maintainer said nothing is decided
-  yet. Check: this item is replaced by a decision in the Plan.
 
 ## Related
 
