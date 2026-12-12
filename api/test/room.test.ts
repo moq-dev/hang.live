@@ -6,7 +6,7 @@ import * as Auth from "../src/auth";
 import { guestSchema } from "../src/client";
 import type RootContext from "../src/context";
 import * as Room from "../src/room";
-import { env } from "./harness";
+import { harness } from "./harness";
 
 // @moq/clock's host clock reads wall time from Date, so pinning it pins token times.
 const START = 1_735_689_600;
@@ -27,10 +27,11 @@ async function context() {
 // The room routes over a real signer and guest issuer.
 async function join() {
 	const { key, room } = await context();
-	const auth = new Auth.Context(env);
+	const { ctx } = harness();
+	const { auth, account } = ctx;
 	const app = new Hono<{ Variables: { ctx: RootContext } }>()
 		.use(async (c, next) => {
-			c.set("ctx", { auth, room } as RootContext);
+			c.set("ctx", { ...ctx, room } as RootContext);
 			await next();
 		})
 		.route("/room", Room.router);
@@ -45,7 +46,7 @@ async function join() {
 		expect(response.status).toBe(200);
 		return (await response.json()) as External;
 	};
-	return { key, auth, call, external };
+	return { key, auth, account, call, external };
 }
 
 type Joined = { url: string; relay: string; token: string; lifetime: number; path: string; guest?: string };
@@ -134,11 +135,23 @@ test("a forged or borrowed guest credential is refused", async () => {
 });
 
 test("a signed-in account joins as itself and gets no guest credential", async () => {
-	const { auth, call } = await join();
+	const { auth, account, call } = await join();
+	const { id } = await account.create({ name: "Alice", email: "alice@example.com" });
 	const issued = await auth.createGuest();
-	const joined = (await (await call({ guest: issued.credential }, await auth.create("account-1"))).json()) as Joined;
-	expect(joined.path).toBe("account-1");
+	const joined = (await (await call({ guest: issued.credential }, await auth.create(id))).json()) as Joined;
+	expect(joined.path).toBe(id);
 	expect(joined.guest).toBeUndefined();
+});
+
+test("a deleted account's token mints no more relay grants", async () => {
+	const { auth, account, call } = await join();
+	const { id } = await account.create({ name: "Alice", email: "alice@example.com" });
+	const token = await auth.create(id);
+	expect((await call({}, token)).status).toBe(200);
+
+	await account.delete(id);
+	// Unauthorized rather than a guest grant, so the app drops the token instead of resending it each renewal.
+	expect((await call({}, token)).status).toBe(401);
 });
 
 test("an external publisher streams only as its fresh identity, until it expires", async () => {

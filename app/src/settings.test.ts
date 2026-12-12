@@ -27,3 +27,33 @@ test("logout forgets the identity but keeps preferences", () => {
 	expect(localStorage.getItem("settings.camera.device")).toBe("cam");
 	expect(localStorage.getItem("settings.meme.tab")).toBe("video");
 });
+
+test("signing out in another tab reloads only a tab still signed in", () => {
+	const reload = mock(() => {});
+	Object.defineProperty(window.location, "reload", { configurable: true, value: reload });
+	// What another tab's logout fires here, as that tab's own removal never notifies itself.
+	const removed = (key: string) =>
+		window.dispatchEvent(
+			new StorageEvent("storage", { key, oldValue: "x", newValue: null, storageArea: localStorage }),
+		);
+
+	Settings.oauth.token.set("jwt");
+	removed("settings.camera.device");
+	expect(reload).not.toHaveBeenCalled();
+	window.dispatchEvent(
+		new StorageEvent("storage", {
+			key: "settings.oauth.token",
+			oldValue: "old",
+			newValue: "new",
+			storageArea: localStorage,
+		}),
+	);
+	expect(reload).not.toHaveBeenCalled();
+	removed("settings.oauth.token");
+	expect(reload).toHaveBeenCalledTimes(1);
+
+	// A guest room has no session to retire, so it carries on.
+	Settings.oauth.token.set(undefined);
+	removed("settings.oauth.token");
+	expect(reload).toHaveBeenCalledTimes(1);
+});

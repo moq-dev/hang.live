@@ -42,9 +42,8 @@ export const router = rpc
 	.router()
 	.get("/info", Auth.required, async (c) => {
 		const info = await c.var.ctx.account.get(c.var.account_id);
-		if (!info) {
-			return c.json({ error: "Account not found" }, 404);
-		}
+		// Deleted since the auth check: unauthorized like any deleted account's token, so the client drops it.
+		if (!info) return c.text("Unauthorized", 401);
 
 		return c.json(info, 200);
 	})
@@ -91,6 +90,12 @@ export class Context {
 	async get(id: Id): Promise<Info | undefined> {
 		const result = await this.db.select().from(table).where(eq(table.id, id)).limit(1);
 		return this.#rowToInfo(result.at(0));
+	}
+
+	// Whether the account still exists, as a session token outlives a deleted one.
+	async exists(id: Id): Promise<boolean> {
+		const rows = await this.db.select({ id: table.id }).from(table).where(eq(table.id, id)).limit(1);
+		return rows.length > 0;
 	}
 
 	async getByEmail(email: string): Promise<Info | undefined> {

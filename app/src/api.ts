@@ -45,7 +45,7 @@ class Client {
 				// Auth middleware's 401 is missing from the RPC's inferred statuses.
 				const status: number = response.status;
 				if (status === 401) {
-					// The token expired or was revoked: drop it rather than keep sending it.
+					// The token expired, was revoked, or its account was deleted: drop it rather than keep sending it.
 					Settings.oauth.token.set(undefined);
 					return;
 				}
