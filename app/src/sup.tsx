@@ -8,10 +8,10 @@ import Gradient from "./components/gradient";
 import Login from "./components/login";
 import Profile from "./components/profile";
 import { Controls } from "./controls";
+import { Join, type State } from "./join";
 import AppLayout from "./layout/app";
 import WebLayout from "./layout/web";
 import { PreviewRoom } from "./preview";
-import * as Relay from "./relay";
 import { Room } from "./room";
 import type { Canvas } from "./room/canvas";
 import { Local } from "./room/local";
@@ -43,7 +43,8 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 
 	const authenticated = solid(Api.client.authenticated);
 
-	const [joinError, setJoinError] = createSignal<string | undefined>(undefined);
+	const join = new Join({ connection, tokens, identity: local.identity });
+	onCleanup(() => join.close());
 	const [attempt, setAttempt] = createSignal(0);
 
 	// Rejoin whenever the room or sign-in changes, abandoning any request still in flight.
@@ -53,7 +54,6 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 		const signedIn = authenticated();
 		const abort = new AbortController();
 		onCleanup(() => abort.abort());
-		setJoinError(undefined);
 
 		const sign = async () => {
 			// Read on every renewal, since the first join of a new guest stores its credential.
@@ -68,42 +68,23 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 			return await response.json();
 		};
 
-		const join = async () => {
-			let path: string | undefined;
-			for await (const grant of Relay.renew(sign, abort.signal)) {
-				// A renewal for another identity means the API dropped our session or guest credential, and a
-				// session that takes tokens only when dialing cannot publish as the new one: reload to dial afresh.
-				if (path !== undefined && grant.path !== path) return window.location.reload();
-				path = grant.path;
-
-				// The token first, so the dial the URL starts presents it. An API rolled back past renewal
-				// returns only `url`, with the token in its query.
-				tokens.set(grant.token ? [grant.token] : []);
-				connection.url.set(new URL(grant.relay ?? grant.url));
-				local.identity.set(Moq.Path.from(grant.path));
-				Settings.account.guest.set(grant.guest);
-			}
-		};
-
-		join().catch((err: unknown) => {
-			if (abort.signal.aborted) return;
-			console.error("Failed to join room", err);
-			setJoinError(err instanceof Error ? err.message : String(err));
-		});
+		join.start(sign, abort.signal);
 	});
 
+	const state = solid(join.state);
+	// Create and Favorites set `Local.join` before the grant, so the room opens only once one is held.
 	const publish = solid(local.camera.enabled);
 
 	return (
 		<Show
-			when={publish()}
+			when={publish() && state().kind === "granted"}
 			fallback={
 				<Preview
 					room={props.room}
 					local={local}
 					sound={sound}
 					connection={connection}
-					error={joinError()}
+					state={state()}
 					retry={() => setAttempt((n) => n + 1)}
 				/>
 			}
@@ -164,11 +145,13 @@ function Preview(props: {
 	local: Local;
 	sound: Sound;
 	connection: Moq.Connection;
-	error?: string;
+	state: State;
 	retry: () => void;
 }): JSX.Element {
 	const status = createSelector(solid(props.connection.status));
 	const authenticated = solid(Api.client.authenticated);
+	const error = () => (props.state.kind === "failed" ? props.state.error.message : undefined);
+	const ready = () => !!error() || (props.state.kind === "granted" && status("connected"));
 
 	return (
 		<WebLayout>
@@ -183,26 +166,26 @@ function Preview(props: {
 					type="button"
 					class="min-w-64 px-6 py-4 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer text-lg"
 					classList={{
-						"opacity-50 cursor-not-allowed": !props.error && !status("connected"),
+						"opacity-50 cursor-not-allowed": !ready(),
 					}}
-					disabled={!props.error && !status("connected")}
-					onClick={() => (props.error ? props.retry() : Local.join.set(true))}
+					disabled={!ready()}
+					onClick={() => (error() ? props.retry() : Local.join.set(true))}
 					style={{
 						background: Gradient(),
 						"text-shadow": "0 0 2px rgba(0, 0, 0, 0.8)",
 					}}
 				>
-					<span class={`${props.error ? "icon-[mdi--refresh]" : "icon-[mdi--play]"} inline mr-2`} />
+					<span class={`${error() ? "icon-[mdi--refresh]" : "icon-[mdi--play]"} inline mr-2`} />
 					<Switch>
-						<Match when={props.error}>Retry</Match>
-						<Match when={status("connecting")}>Connecting...</Match>
+						<Match when={error()}>Retry</Match>
+						<Match when={props.state.kind === "pending" || status("connecting")}>Connecting...</Match>
 						<Match when={status("disconnected")}>Disconnected</Match>
 						<Match when={authenticated()}>Join</Match>
 						<Match when={!authenticated()}>Join as Guest</Match>
 					</Switch>
 				</button>
 			</div>
-			<Show when={props.error}>
+			<Show when={error()}>
 				{(error) => (
 					<div role="alert" class="-mt-8 mb-12 text-center text-red-400">
 						Couldn't join this hang: {error()}

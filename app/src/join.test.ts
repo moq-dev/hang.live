@@ -1,0 +1,122 @@
+import { afterEach, expect, test } from "bun:test";
+import * as Moq from "@moq/net";
+import { Signal } from "@moq/signals";
+import { type Grant, Join } from "./join";
+
+const opened: Join[] = [];
+afterEach(() => {
+	for (const join of opened.splice(0)) join.close();
+});
+
+// A join over a stand-in connection whose dial failure the test sets, recording every URL it is pointed at.
+function harness() {
+	const connection = { url: new Signal<URL | undefined>(undefined), error: new Signal<Error | undefined>(undefined) };
+	const tokens = new Signal<readonly string[]>([]);
+	const identity = new Signal(Moq.Path.from("pending"));
+	const join = new Join({ connection, tokens, identity });
+	opened.push(join);
+	const urls: (string | undefined)[] = [];
+	connection.url.subscribe((url) => urls.push(url?.href));
+	return { connection, tokens, identity, join, urls };
+}
+
+// A single grant (no `lifetime`, so no renewals) for `room`, as the given identity.
+const grant = (room: string, path = "alice"): Grant => ({
+	path,
+	url: `https://relay.test/${room}`,
+	token: `${room}-token`,
+});
+
+// A sign the test settles, standing in for `/room/:room/join`.
+function pending() {
+	const { promise, resolve, reject } = Promise.withResolvers<Grant>();
+	return { sign: () => promise, resolve, reject };
+}
+
+// Let the join loop take what the settled sign returned, and the state recompute.
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("a failed join reports its error and never points the connection anywhere", async () => {
+	const { connection, join } = harness();
+	const room = pending();
+	join.start(room.sign, new AbortController().signal);
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "pending" });
+
+	room.reject(new Error("Not Found"));
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "failed", error: new Error("Not Found") });
+	expect(connection.url.peek()).toBeUndefined();
+});
+
+test("switching rooms leaves the previous one before the new grant arrives, even if it never does", async () => {
+	const { connection, tokens, identity, join } = harness();
+	const first = new AbortController();
+	join.start(async () => grant("a"), first.signal);
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "granted" });
+	expect(connection.url.peek()?.href).toBe("https://relay.test/a");
+	expect(tokens.peek()).toEqual(["a-token"]);
+	expect(identity.peek()).toBe(Moq.Path.from("alice"));
+
+	first.abort();
+	const next = pending();
+	join.start(next.sign, new AbortController().signal);
+	// Synchronously, so nothing more is published to the old room as us.
+	expect(connection.url.peek()).toBeUndefined();
+	expect(tokens.peek()).toEqual([]);
+	expect(identity.peek()).toBe(Moq.Path.from("pending"));
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "pending" });
+
+	next.reject(new Error("Forbidden"));
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "failed", error: new Error("Forbidden") });
+	expect(connection.url.peek()).toBeUndefined();
+});
+
+test("an abandoned attempt's late answer changes nothing", async () => {
+	const { connection, join } = harness();
+	const stale = pending();
+	const first = new AbortController();
+	join.start(stale.sign, first.signal);
+	first.abort();
+	join.start(async () => grant("b"), new AbortController().signal);
+	await settle();
+
+	stale.reject(new Error("aborted"));
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "granted" });
+	expect(connection.url.peek()?.href).toBe("https://relay.test/b");
+});
+
+test("a dial failure after the grant fails the join, and retrying redials the same relay", async () => {
+	const { connection, join, urls } = harness();
+	const first = new AbortController();
+	join.start(async () => grant("a"), first.signal);
+	await settle();
+
+	const refused = new Error("connection closed");
+	connection.error.set(refused);
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "failed", error: refused });
+
+	// Retry: the connection still holds the old error until it starts dialing the new grant.
+	first.abort();
+	const retry = pending();
+	join.start(retry.sign, new AbortController().signal);
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "pending" });
+	retry.resolve(grant("a"));
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "granted" });
+	// Cleared in between, so the connection dials the same URL afresh instead of staying given up.
+	expect(urls).toEqual(["https://relay.test/a", undefined, "https://relay.test/a"]);
+
+	// That dial failing is this attempt's failure.
+	connection.error.set(undefined);
+	const again = new Error("connection closed");
+	connection.error.set(again);
+	await settle();
+	expect(join.state.peek()).toEqual({ kind: "failed", error: again });
+});
