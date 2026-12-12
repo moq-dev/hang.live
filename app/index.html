@@ -30,6 +30,35 @@
 	<meta name="description" content="A free, fun, and weird place to hang out with your friends LIVE. Powered by the latest (open source) web technologies." />
 	<meta name="keywords" content="hang, chat, live, video conferencing, WebTransport, QUIC, real-time communication, low latency, web conferencing" />
 
+	<script>
+		// While a deploy spreads, Cloudflare serves the old and new app versions side by side, each with only its
+		// own hashed assets/, and answers a missing file with this page, so the entry bundle or a lazy chunk can
+		// fail to load. Reload once, as a best effort: the guard remembers which entry bundle already reloaded, so
+		// the same page failing again shows its error instead of looping, while a page from a later deploy (another
+		// entry bundle) may reload again. Workers are not covered: `just ship` keeps the previous release's assets,
+		// so only a page whose entry came from a new machine and its worker from an old one can miss one.
+		(() => {
+			const reload = () => {
+				// Vite injects the entry bundle, and in development its client, as module scripts.
+				const entry = [...document.scripts].filter((script) => script.type === "module" && script.src).map((script) => script.src).join(" ");
+				try {
+					if (!entry || sessionStorage.getItem("hang-reload") === entry) return false;
+					sessionStorage.setItem("hang-reload", entry);
+				} catch {
+					return false; // Without storage there is no guard, so never risk a loop.
+				}
+				location.reload();
+				return true;
+			};
+			addEventListener("error", (event) => {
+				if (event.target instanceof HTMLScriptElement) reload();
+			}, true);
+			addEventListener("vite:preloadError", (event) => {
+				if (reload()) event.preventDefault();
+			});
+		})();
+	</script>
+
 	<link rel="stylesheet" href="index.css">
 </head>
 
