@@ -35,8 +35,9 @@ App builds also refresh the pinned decoder assets, including through `just deplo
 `main` is the trunk and `release` is what ships. Every merge to `main` deploys
 staging (`new.hang.live`), and every change to `release` deploys production
 (`hang.live`): D1 migrations, the API Worker, then the app Worker. Each deploy
-then checks the API's `/health`, that the site serves the exact build it
-shipped, and `just smoke` joins a room from two browsers. Any failure fails
+then waits until the API's `/health` reports the Worker version it just
+deployed and the site serves the exact build it shipped, and `just smoke`
+joins a room from two browsers. Any failure fails
 the run: a failed deploy or site check prints the `wrangler rollback`
 commands, and a failed join, which may be the relay's, says so. Staging has
 its own D1, R2, auth secret, and relay key, which can only sign tokens for
