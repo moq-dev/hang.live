@@ -1,10 +1,9 @@
 import { Database as Sqlite } from "bun:sqlite";
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
 import * as jose from "jose";
 import { oauthChallenge, oauthVerifier } from "../src/client";
 import * as OAuth from "../src/oauth";
-import { env, harness, mockFetch } from "./harness";
+import { env, harness, migrations, mockFetch } from "./harness";
 
 let restore: (() => void) | undefined;
 afterEach(() => {
@@ -337,12 +336,8 @@ test("a legacy account with an unverified link cannot absorb its email's verifie
 
 test("the migration leaves every legacy link unverified", () => {
 	const sqlite = new Sqlite(":memory:");
-	const dir = new URL("../migrations/", import.meta.url).pathname;
-	const files = readdirSync(dir)
-		.filter((file) => file.endsWith(".sql"))
-		.sort();
-	const run = (file: string) => sqlite.exec(readFileSync(`${dir}${file}`, "utf8"));
-	for (const file of files.filter((file) => file < "0004")) run(file);
+	const files = migrations();
+	for (const { name, sql } of files) if (name < "0004") sqlite.exec(sql);
 
 	sqlite.exec(
 		"INSERT INTO accounts (id, email, name, avatar) VALUES ('a', 'a@example.com', 'Some One', '/avatar/1.svg')",
@@ -352,7 +347,7 @@ test("the migration leaves every legacy link unverified", () => {
 			`INSERT INTO accounts_linked (account_id, provider_id, provider_user) VALUES ('a', '${provider}', 'u')`,
 		);
 	}
-	for (const file of files.filter((file) => file >= "0004")) run(file);
+	for (const { name, sql } of files) if (name >= "0004") sqlite.exec(sql);
 
 	// Nothing recorded which addresses were verified, so no provider is trusted on its name alone.
 	expect(sqlite.query("SELECT DISTINCT email_verified FROM accounts_linked").all()).toEqual([{ email_verified: 0 }]);
