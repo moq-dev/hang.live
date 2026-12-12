@@ -2,7 +2,7 @@
 
 ## Goal
 
-Run the `instructions` audit: `quest audit instructions` prints what it checks, what each finding becomes, and how to plan its next run.
+Every file agents load from this repository (`AGENTS.md` at all depths, `CONTRIBUTING.md`, `REVIEW.md`, skills, hook context) is concise, consistent, current with harness and model guidance, and effective against the evidence in PRs, reviews, and session transcripts since the baseline below. Cut and consolidate before adding rules, and replace enforceable prose with checks. Report quest-shipped stubs and user-level files as follow-ups. Record the new baseline here for the next run.
 
 ## Plan
 
@@ -23,9 +23,9 @@ Check first:
 - Claude sessions load `app/AGENTS.md` and `api/AGENTS.md` after a Read tool call on a file there (not `rg` or `git diff`); they appear as PostToolUse hook context in transcripts. No `CLAUDE.md` has come back.
 - No repository SessionStart hook has come back: #60 deleted the direnv one, since the user-level dev-shell hook loads the dev shell.
 
-## Audit
+## Role
 
-- instructions
+- advice
 
 ## Scheduled
 
