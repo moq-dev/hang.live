@@ -124,6 +124,8 @@ verify env api_version="":
 			fi
 			sleep 0.5
 		done
+		# A slow API must not use up the app Worker's window, or its delay would blame the app.
+		deadline=$((SECONDS + 30))
 	fi
 	serves() {
 		until curl -fsS "$VITE_APP_URL$1" | cmp -s - "app/dist$2"; do
