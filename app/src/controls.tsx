@@ -197,6 +197,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 									: "none",
 						}}
 					>
+						<Inspect />
 						<Volume />
 						<StreamButton name={props.name} room={props.room} />
 						<Advanced />
@@ -960,6 +961,33 @@ function Volume(): JSX.Element {
 // 		</Tooltip>
 // 	);
 // }
+
+// Toggles the MoQ telemetry overlay: live tracks, renditions, simulcast switches, and the connection's PROBE.
+function Inspect(): JSX.Element {
+	const enabled = solid(Settings.debug.tracks);
+	return (
+		<Tooltip
+			content={enabled() ? "Hide MoQ telemetry" : "Show live MoQ tracks and simulcast switches"}
+			position="top"
+		>
+			<button
+				type="button"
+				role="switch"
+				aria-checked={enabled()}
+				aria-label="Inspect MoQ"
+				onClick={() => Settings.debug.tracks.update((prev) => !prev)}
+				class="flex items-center gap-2 border hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded text-base"
+				classList={{
+					"border-link-hue text-link-hue": enabled(),
+					"border-white/30": !enabled(),
+				}}
+			>
+				<span class="icon-[mdi--magnify-scan] text-xl" />
+				Inspect MoQ
+			</button>
+		</Tooltip>
+	);
+}
 
 function Advanced(): JSX.Element {
 	const [showSettings, setShowSettings] = createSignal(false);

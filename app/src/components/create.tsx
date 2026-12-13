@@ -6,7 +6,7 @@ import * as Random from "../util/random";
 import Dialog from "./dialog";
 import Gradient from "./gradient";
 
-// A form to start or join a hang by name, suggesting a random one.
+// A form to join a room by name, or start one under a random name.
 export default function Create(): JSX.Element {
 	const navigate = useNavigate();
 	const [roomInput, setRoomInput] = createSignal("");
@@ -64,6 +64,7 @@ export default function Create(): JSX.Element {
 							value={roomInput()}
 							onInput={(e) => setRoomInput(e.currentTarget.value)}
 							placeholder={placeholder()}
+							aria-label="Room name"
 							class="flex-1 px-2 py-2 bg-transparent focus:outline-none"
 							autocomplete="off"
 							autocorrect="off"
@@ -84,13 +85,16 @@ export default function Create(): JSX.Element {
 						disabled={!!roomNameError()}
 					>
 						<span class="icon-[mdi--play]" />
+						{roomInput().trim() ? "Join" : "Start a room"}
 					</button>
 				</div>
 			</form>
 
 			<Switch
 				fallback={
-					<div class="text-gray-400 text-sm text-center">choose a name for the hang, or use a random one</div>
+					<div class="text-gray-400 text-sm text-center">
+						type a room name to join it, or start a random one
+					</div>
 				}
 			>
 				<Match when={roomNameError()}>

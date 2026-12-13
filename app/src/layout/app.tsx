@@ -1,4 +1,5 @@
 import type * as Moq from "@moq/net";
+import { useLocation } from "@solidjs/router";
 import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import Tooltip from "../components/tooltip";
 import { isMobile } from "../util/mobile";
@@ -102,6 +103,7 @@ function Header(props: { connection: Moq.Connection }) {
 }
 
 function RoomNav() {
+	const location = useLocation();
 	const [copied, setCopied] = createSignal<"copied" | "failed" | undefined>(undefined);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	onCleanup(() => clearTimeout(timer));
@@ -122,6 +124,17 @@ function RoomNav() {
 
 	return (
 		<>
+			<Tooltip content="Join again from a new tab, as another peer" position="bottom">
+				<a
+					href={location.pathname}
+					target="_blank"
+					rel="noopener"
+					class="flex items-center gap-2 p-2 text-white hover:text-link-hue hover:bg-gray-700 rounded-lg transition-all cursor-pointer text-base"
+				>
+					<span class="icon-[mdi--tab-plus] text-xl" />
+					Open 2nd tab
+				</a>
+			</Tooltip>
 			<Tooltip content="Leave" position="bottom">
 				<a
 					href="/"
@@ -144,6 +157,7 @@ function RoomNav() {
 				<button
 					type="button"
 					onClick={share}
+					aria-label="Copy room link"
 					class="p-2 text-white hover:text-blue-400 hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
 					classList={{
 						"animate-pulse": copied() === "copied",

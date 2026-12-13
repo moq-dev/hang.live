@@ -28,7 +28,3 @@ promote the legacy accounts/FakeRoom site first).
 - Keep Hang's own landing links pointing to `https://moq.dev` and
   `https://github.com/moq-dev/moq` so visitors can move cleanly between both
   sites.
-
-## Required
-
-- [Clean start/join landing page and room-level Inspect MoQ](/quest/m1/start-join-landing-page.md) - ships the simplified showcase before updating `moq.dev` links
