@@ -3,7 +3,6 @@ import { createResource, createSignal, type JSX, onCleanup, Show } from "solid-j
 import * as Api from "../api";
 import Login from "../components/login";
 import Tooltip from "../components/tooltip";
-import Settings from "../settings";
 import { isMobile } from "../util/mobile";
 import { solid } from "../util/solid";
 import { Logo } from "./logo";
@@ -21,16 +20,9 @@ export default function App(props: { children: JSX.Element; connection: Moq.Conn
 function Header(props: { connection: Moq.Connection; room: string }) {
 	const mobile = isMobile();
 	const [showMobileNav, setShowMobileNav] = createSignal(false);
-	const activeStep = solid(Settings.tutorial.step);
 
 	return (
-		<header
-			class="flex items-center justify-between leading-none text-xl relative transition-all duration-300"
-			classList={{
-				"z-auto": activeStep() !== 3,
-				"z-[1001]": activeStep() === 3,
-			}}
-		>
+		<header class="flex items-center justify-between leading-none text-xl relative transition-all duration-300">
 			<div
 				class="transition-opacity duration-300"
 				classList={{

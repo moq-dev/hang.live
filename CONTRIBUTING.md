@@ -42,6 +42,15 @@ commands, and a failed join, which may be the relay's, says so. Staging has
 its own D1, R2, auth secret, and relay key, which can only sign tokens for
 `staging/` rooms.
 
+Cloudflare serves the old and new app versions side by side for seconds after
+a deploy, each with only its own hashed `assets/`. So `just package` lists the
+build's assets in `release.txt`, and `just ship` downloads the files the live
+site's `release.txt` names into `app/dist/assets/` before deploying, keeping
+one previous release beside the new one. A page whose entry bundle or a lazy
+chunk still fails to load, such as new HTML reaching a machine on the old
+version, reloads once, as a best effort (the inline script in
+`app/index.html`).
+
 - Cut a release in two PRs, each merged with a merge commit. First merge
   `release` into `main` through a PR into `main`, since `release` must be up
   to date to merge and each release leaves a merge commit `main` lacks; its

@@ -11,10 +11,9 @@ export type FakeBroadcastProps = {
 	user?: User;
 };
 
-// A demo tile for the landing page, showing images and clips it is handed instead of a broadcast from the relay.
+// A demo tile for the landing page, showing images it is handed instead of a broadcast from the relay.
 export class FakeBroadcast {
 	readonly role = "fake" as const;
-	sound: Sound;
 
 	location = {
 		window: {
@@ -51,9 +50,7 @@ export class FakeBroadcast {
 
 	signals = new Effect();
 
-	constructor(sound: Sound, props?: FakeBroadcastProps) {
-		this.sound = sound;
-
+	constructor(props?: FakeBroadcastProps) {
 		this.user.id.set(props?.user?.id);
 		this.user.name.set(props?.user?.name);
 		this.user.avatar.set(props?.user?.avatar);
@@ -74,60 +71,6 @@ export class FakeBroadcast {
 			const message = effect.get(this.chat.message.latest);
 			if (message) this.chat.typing.active.set(false);
 		});
-	}
-
-	// Plays a video file.
-	play(src: URL) {
-		const video = document.createElement("video");
-		video.crossOrigin = "anonymous";
-		video.src = src.toString();
-		video.muted = this.sound.enabled.peek();
-		video.playsInline = true;
-		video.autoplay = true;
-		//video.load();
-
-		const onFrame = () => {
-			this.video.frame.update((prev) => {
-				prev?.close();
-				return new VideoFrame(video);
-			});
-			video.requestVideoFrameCallback(onFrame);
-		};
-
-		video.requestVideoFrameCallback(onFrame);
-
-		video.onloadedmetadata = () => {
-			this.video.display.set({
-				width: video.videoWidth,
-				height: video.videoHeight,
-			});
-		};
-
-		// TODO Ideally we visualize the audio even when muted, but not suspended.
-		// But I can't figure out why it works for memes but not here.
-		this.sound.enabled.watch((enabled) => {
-			video.muted = !enabled;
-		});
-
-		const node = this.sound.media(video);
-		this.audio.root.set(node);
-
-		// Called after the media element is connected to the audio context.
-		video.play();
-
-		video.onpause = () => {
-			this.video.frame.update((prev) => {
-				prev?.close();
-				return undefined;
-			});
-
-			this.audio.root.update((prev) => {
-				prev?.disconnect();
-				return undefined;
-			});
-
-			this.video.display.set(undefined);
-		};
 	}
 
 	// "plays" an image file.
@@ -172,7 +115,7 @@ export class FakeRoom {
 	}
 
 	create(props?: FakeBroadcastProps): FakeBroadcast {
-		return new FakeBroadcast(this.sound, props);
+		return new FakeBroadcast(props);
 	}
 
 	add(path: string, broadcast: FakeBroadcast) {

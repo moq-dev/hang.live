@@ -235,7 +235,7 @@ test("a late joiner applies only the newest retained chat message", async () => 
 	);
 	try {
 		await flush();
-		for (const text of ["hi", "/huh", "bye"]) {
+		for (const text of ["hi", "huh", "bye"]) {
 			local.message.latest.set(text, true);
 			await flush();
 		}
@@ -246,7 +246,7 @@ test("a late joiner applies only the newest retained chat message", async () => 
 			},
 			new Signal(true),
 		);
-		// Watch it the way the meme effect does, so a superseded `/huh` would play here.
+		// Watch it the way the chat bubble does, so a superseded `huh` would show here.
 		const seen: string[] = [];
 		const watcher = new Effect();
 		watcher.run((effect) => {
@@ -270,7 +270,7 @@ test("a late joiner applies only the newest retained chat message", async () => 
 	}
 });
 
-test("a watcher recovers every chat message a delivery gap skipped", async () => {
+test("a watcher shows only the newest chat message after a delivery gap", async () => {
 	const net = new Net.Broadcast.Producer();
 	const catalog = new Signal<ExtendedCatalog>({ hang: { messages: { track: Chat.TRACK } } });
 	const track = net.createTrack(Chat.TRACK, Chat.info());
@@ -291,7 +291,7 @@ test("a watcher recovers every chat message a delivery gap skipped", async () =>
 		},
 		new Signal(true),
 	);
-	// Watch it the way the meme effect does, so a dropped `/huh` would never play here.
+	// Watch it the way the chat bubble does, so a superseded `huh` would show here.
 	const seen: string[] = [];
 	const watcher = new Effect();
 	watcher.run((effect) => {
@@ -302,15 +302,11 @@ test("a watcher recovers every chat message a delivery gap skipped", async () =>
 		await flush();
 		expect(seen).toEqual(["hi"]);
 
-		// The group carrying `/huh` never arrives; the next one restates it beside `bye`.
+		// The group carrying `huh` never arrives; the next one restates it beside `bye`.
 		group.abort();
-		write(2, ["hi", "/huh", "bye"]);
-		// One event-loop turn per recovered record, the yield the reader takes between them.
-		for (let i = 0; i < 3; i++) {
-			await Clock.yieldNow();
-			await flush();
-		}
-		expect(seen).toEqual(["hi", "/huh", "bye"]);
+		write(2, ["hi", "huh", "bye"]);
+		await flush();
+		expect(seen).toEqual(["hi", "bye"]);
 	} finally {
 		watcher.close();
 		extras.close();
