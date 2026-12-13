@@ -7,7 +7,7 @@ captions on that participant's tile, trailing their audio by no more than
 the transcriber's measured lag. The text comes
 from the transcript rendition moq.pro publishes for each Hang broadcast, not
 from anything running in the speaker's browser. Captions are off by default
-for every viewer, and encrypted rooms have none.
+for every viewer.
 
 ## Plan
 
@@ -75,8 +75,6 @@ starts and stops the work.
     room audio is off.
 - Drop #65's publish half (worklet, segmenter, Whisper worker, model download,
   WebGPU-only gate) and delete the unused `Settings.captions.capture` key.
-- Hide the CC toggle in encrypted rooms ([E2EE rooms](/quest/m2/e2ee-rooms.md)):
-  a transcriber cannot read ciphertext.
 - Name moq.pro, and the speech-to-text backend it uses at launch (Deepgram
   Nova-3, per [moq-dev/moq#9566](https://github.com/moq-dev/moq/pull/9566)), as transcription
   processors on the privacy page (`app/src/privacy.tsx`): a participant's
@@ -108,5 +106,4 @@ starts and stops the work.
 
 ## Related
 
-- [E2EE rooms](/quest/m2/e2ee-rooms.md) - encrypted rooms show no captions
 - [AI voice agent](/quest/m2/ai-voice-agent.md) - its broadcast is transcribed like any other

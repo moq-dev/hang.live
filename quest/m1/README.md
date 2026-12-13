@@ -1,14 +1,12 @@
-# m1: Modernization and bugfixes
+# m1: Modernization, simplification, and bugfixes
 
 ## Goal
 
-Bring Hang's repository workflow, linting, tests, and relay configuration up to
-`moq/` standards, retire self-hosted relay infrastructure in favor of `moq.pro`,
-fix remaining WebGL/physics/UI/API bugs, and remove the Tauri native app.
+Simplify Hang into a lean, stateless MoQ showcase (removing accounts, D1, R2,
+favorites, memes, TTS, markdown chat, and `FakeRoom` in favor of per-tab guest
+identity and a clean start/join landing page), bring repository checks up to
+`moq/` standards, and fix remaining WebGL/UI/API bugs.
 
 ## Plan
-
-Decided 2026-11-25 (maintainer): adopt `moq/`'s agent and review workflow,
-delete `infra/` for `moq.pro`, and delete the Tauri app; all three have landed.
 
 Each child quest is independently shippable.
