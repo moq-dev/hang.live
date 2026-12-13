@@ -10,6 +10,18 @@ export function level(previous: number, magnitudes: ArrayLike<number>): number {
 	return previous * 0.7 + (Math.sqrt(sum) / magnitudes.length) * 0.3;
 }
 
+/**
+ * Drop `source`'s edge into `node`, so the analyser stops processing.
+ * Capture teardown may have disconnected the source's outputs already, and disconnecting a missing edge throws.
+ */
+export function detach(source: AudioNode, node: AudioNode) {
+	try {
+		source.disconnect(node);
+	} catch (err) {
+		if (!(err instanceof DOMException && err.name === "InvalidAccessError")) throw err;
+	}
+}
+
 /** A tile's audio and notification sounds, panned toward the tile, with the volume its ring draws. */
 export class Audio {
 	broadcast: Broadcast;
@@ -46,7 +58,7 @@ export class Audio {
 			root.connect(analyser);
 
 			effect.cleanup(() => {
-				analyser.disconnect();
+				detach(root, analyser);
 				this.#analyser = undefined;
 			});
 		});
