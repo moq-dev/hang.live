@@ -174,7 +174,7 @@ function Details(props: {
 		const choices: Choice[] = [];
 		for (const broadcast of effect.get(props.room.space.ordered)) {
 			const source = broadcast.source;
-			if (source.role === "fake" || !Stream.pasteable(broadcast.path)) continue;
+			if (!Stream.pasteable(broadcast.path)) continue;
 
 			const media =
 				source.role === "watch"

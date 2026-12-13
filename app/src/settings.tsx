@@ -74,7 +74,7 @@ const Settings = {
 		}),
 	},
 
-	// Debug settings
+	// Whether the room shows the Inspect MoQ telemetry overlay.
 	debug: {
 		tracks: persisted("settings.debug.tracks", (stored) => stored === "true"),
 	},
@@ -86,7 +86,6 @@ export default Settings;
 // The settings dialog.
 export function Modal(): JSX.Element {
 	const draggable = solid(Settings.draggable);
-	const debugTracks = solid(Settings.debug.tracks);
 	const devicePixelRatio = solid(Settings.render.scale);
 	const maxDevicePixelRatio = window.devicePixelRatio;
 
@@ -143,23 +142,6 @@ export function Modal(): JSX.Element {
 					aria-label="Remote Control"
 					checked={draggable()}
 					onChange={() => Settings.draggable.update((p) => !p)}
-					class="cursor-pointer accent-blue-500 group-hover:accent-blue-400 transition-colors w-18"
-				/>
-			</div>
-			<div class="h-px bg-white/10" />
-			<div class="flex flex-wrap gap-4">
-				<div class="flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 flex-shrink-0 self-start">
-					<span class="icon-[mdi--bug] text-lg text-white/70" />
-				</div>
-				<div class="flex flex-col gap-0.5 flex-grow">
-					<span class="text-white/90 font-medium">Debug</span>
-					<span class="text-xs text-white/50">Show the super cool debug stats</span>
-				</div>
-				<input
-					type="checkbox"
-					aria-label="Debug"
-					checked={debugTracks()}
-					onChange={() => Settings.debug.tracks.update((p) => !p)}
 					class="cursor-pointer accent-blue-500 group-hover:accent-blue-400 transition-colors w-18"
 				/>
 			</div>
