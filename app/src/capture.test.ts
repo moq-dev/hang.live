@@ -145,3 +145,12 @@ Test.test("a later pick or toggle supersedes a pending selection", async () => {
 		}
 	}
 });
+
+Test.test("a refused permission and a capture error both fail, a stopped or live capture does not", () => {
+	const error = new Error("Device busy");
+	Test.expect(Capture.failure({ kind: "ended", reason: "error", error })).toBe(error);
+	Test.expect(Capture.failure({ kind: "ended", reason: "dismissed" })?.message).toBe("Permission was refused.");
+	Test.expect(Capture.failure({ kind: "ended", reason: "stopped" })).toBeUndefined();
+	Test.expect(Capture.failure({ kind: "off" })).toBeUndefined();
+	Test.expect(Capture.failure({ kind: "prompting" })).toBeUndefined();
+});
