@@ -23,7 +23,7 @@ reimplementing raw `origin.announced()` capture parsing.
 
 ## Waiting
 
-- moq-dev/moq: headless room roster (`quest/0.22.x/room-roster.md` in `moq-dev/moq`) lands and is bumped into Hang's `moq/` pin. Check: `moq/js/room/src/` exports a headless roster that discovers participants without constructing `Watch.Player`.
+- moq-dev/moq: headless room roster ([moq-dev/moq `quest/0.22.x/room-roster.md`](https://github.com/moq-dev/moq/blob/main/quest/0.22.x/room-roster.md) on `moq-dev/moq` `main`) lands and is bumped into Hang's `moq/` pin. Check: `quest/0.22.x/room-roster.md` is deleted on `moq-dev/moq` `main` and the bumped `moq/js/room/src/` exports a headless roster that discovers participants without constructing `Watch.Player`.
 
 ## Related
 

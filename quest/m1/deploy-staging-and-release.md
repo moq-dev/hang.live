@@ -2,7 +2,10 @@
 
 ## Goal
 
-Staging at `new.hang.live` passes its whole post-deploy check, and the first release from `release` deploys production at `hang.live` through the Deploy workflow, so no quest waits on a manual `just deploy` anymore.
+Staging at `new.hang.live` passes its whole post-deploy check (including sign-in
+until [delete-accounts-and-persistence](/quest/m1/delete-accounts-and-persistence.md)
+ships), and the first release from `release` deploys production at `hang.live`
+through the Deploy workflow, so no quest waits on a manual `just deploy` anymore.
 
 ## Plan
 

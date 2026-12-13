@@ -47,6 +47,11 @@ Implementation:
 - Verify `just ci` passes (including `fallow` dead-code/unused-dependency check)
   and `bun audit --prod` no longer reports `kokoro-js` / `sharp` advisories.
 
+## Closes
+
+- [#123](https://github.com/moq-dev/hang.live/issues/123)
+- [#134](https://github.com/moq-dev/hang.live/issues/134)
+
 ## Related
 
 - [Derive room badge count from participant identities](/quest/m1/room-identity-presence.md) - scoped to participant badge count without TTS announcements
