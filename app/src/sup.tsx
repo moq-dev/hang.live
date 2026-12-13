@@ -7,10 +7,10 @@ import { Badge } from "./components/badge";
 import Gradient from "./components/gradient";
 import Profile from "./components/profile";
 import { Controls } from "./controls";
+import { Join, type State } from "./join";
 import AppLayout from "./layout/app";
 import WebLayout from "./layout/web";
 import { PreviewRoom } from "./preview";
-import * as Relay from "./relay";
 import { Room } from "./room";
 import type { Canvas } from "./room/canvas";
 import { Local } from "./room/local";
@@ -40,7 +40,8 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	// Leave the room when the component is unmounted for whatever reason
 	onCleanup(() => Local.join.set(false));
 
-	const [joinError, setJoinError] = createSignal<string | undefined>(undefined);
+	const join = new Join({ connection, tokens, identity: local.identity });
+	onCleanup(() => join.close());
 	const [attempt, setAttempt] = createSignal(0);
 
 	// Rejoin whenever the room changes, abandoning any request still in flight.
@@ -49,38 +50,25 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 		const room = props.room;
 		const abort = new AbortController();
 		onCleanup(() => abort.abort());
-		setJoinError(undefined);
 
-		const join = async () => {
-			// Every renewal names the same identity, as this tab's secret derives it.
-			for await (const grant of Relay.renew(() => Api.join(room, abort.signal), abort.signal)) {
-				// The token first, so the dial the URL starts presents it. An API rolled back past renewal
-				// returns only `url`, with the token in its query.
-				tokens.set(grant.token ? [grant.token] : []);
-				connection.url.set(new URL(grant.relay ?? grant.url));
-				local.identity.set(Moq.Path.from(grant.path));
-			}
-		};
-
-		join().catch((err: unknown) => {
-			if (abort.signal.aborted) return;
-			console.error("Failed to join room", err);
-			setJoinError(err instanceof Error ? err.message : String(err));
-		});
+		// Every renewal names the same identity, as this tab's secret derives it.
+		join.start(() => Api.join(room, abort.signal), abort.signal);
 	});
 
+	const state = solid(join.state);
+	// Create sets `Local.join` before the grant, so the room opens only once one is held.
 	const publish = solid(local.camera.enabled);
 
 	return (
 		<Show
-			when={publish()}
+			when={publish() && state().kind === "granted"}
 			fallback={
 				<Preview
 					room={props.room}
 					local={local}
 					sound={sound}
 					connection={connection}
-					error={joinError()}
+					state={state()}
 					retry={() => setAttempt((n) => n + 1)}
 				/>
 			}
@@ -141,10 +129,14 @@ function Preview(props: {
 	local: Local;
 	sound: Sound;
 	connection: Moq.Connection;
-	error?: string;
+	state: State;
 	retry: () => void;
 }): JSX.Element {
 	const status = createSelector(solid(props.connection.status));
+	// A terminal error may carry no message, as a WebTransport session dropped during setup can.
+	const error = () =>
+		props.state.kind === "failed" ? props.state.error.message || "the connection failed" : undefined;
+	const ready = () => props.state.kind === "failed" || (props.state.kind === "granted" && status("connected"));
 
 	return (
 		<WebLayout>
@@ -159,24 +151,24 @@ function Preview(props: {
 					type="button"
 					class="min-w-64 px-6 py-4 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer text-lg"
 					classList={{
-						"opacity-50 cursor-not-allowed": !props.error && !status("connected"),
+						"opacity-50 cursor-not-allowed": !ready(),
 					}}
-					disabled={!props.error && !status("connected")}
-					onClick={() => (props.error ? props.retry() : Local.join.set(true))}
+					disabled={!ready()}
+					onClick={() => (error() ? props.retry() : Local.join.set(true))}
 					style={{
 						background: Gradient(),
 						"text-shadow": "0 0 2px rgba(0, 0, 0, 0.8)",
 					}}
 				>
-					<span class={`${props.error ? "icon-[mdi--refresh]" : "icon-[mdi--play]"} inline mr-2`} />
+					<span class={`${error() ? "icon-[mdi--refresh]" : "icon-[mdi--play]"} inline mr-2`} />
 					<Switch fallback="Join">
-						<Match when={props.error}>Retry</Match>
-						<Match when={status("connecting")}>Connecting...</Match>
+						<Match when={error()}>Retry</Match>
+						<Match when={props.state.kind === "pending" || status("connecting")}>Connecting...</Match>
 						<Match when={status("disconnected")}>Disconnected</Match>
 					</Switch>
 				</button>
 			</div>
-			<Show when={props.error}>
+			<Show when={error()}>
 				{(error) => (
 					<div role="alert" class="-mt-8 mb-12 text-center text-red-400">
 						Couldn't join this hang: {error()}
