@@ -5,6 +5,7 @@
 		"outDir": "./dist",
 		"types": ["./worker-configuration.d.ts"],
 		"paths": {
+			"@moq/net/prefix": ["../moq/js/net/dist/prefix.d.ts"],
 			"@moq/*": ["../moq/js/*/dist/index.d.ts"]
 		}
 	},

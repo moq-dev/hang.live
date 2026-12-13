@@ -7,7 +7,7 @@ captions on that participant's tile, trailing their audio by no more than
 the transcriber's measured lag. The text comes
 from the transcript rendition moq.pro publishes for each Hang broadcast, not
 from anything running in the speaker's browser. Captions are off by default
-for every viewer, and encrypted rooms have none.
+for every viewer.
 
 ## Plan
 
@@ -75,8 +75,6 @@ starts and stops the work.
     room audio is off.
 - Drop #65's publish half (worklet, segmenter, Whisper worker, model download,
   WebGPU-only gate) and delete the unused `Settings.captions.capture` key.
-- Hide the CC toggle in encrypted rooms ([E2EE rooms](/quest/m2/e2ee-rooms.md)):
-  a transcriber cannot read ciphertext.
 - Name moq.pro, and the speech-to-text backend it uses at launch (Deepgram
   Nova-3, per [moq-dev/moq#9566](https://github.com/moq-dev/moq/pull/9566)), as transcription
   processors on the privacy page (`app/src/privacy.tsx`): a participant's
@@ -95,18 +93,10 @@ starts and stops the work.
 
 ## Waiting
 
-- moq-dev/moq: a `moq/` pin that includes the `transcript` text format and
-  its `@moq/watch` rendering, which landed upstream (`js/watch/src/text/transcript.ts`)
-  after Hang's current pin; [bump-moq-022](/quest/m0/bump-moq-022.md) is
-  expected to bring it. `moq-transcribe` itself landed and then moved to
-  moq.pro ([moq-dev/moq#11334](https://github.com/moq-dev/moq/pull/11334)),
-  so the moq.pro item below covers it. Check:
-  `moq/js/watch/src/text/transcript.ts` exists at Hang's `moq/` gitlink.
 - moq.pro: run hosted transcription with a rule matching Hang's broadcasts.
   The maintainer advances it. Check: subscribing to a Hang broadcast's
   derivative catalog on the production relay lists a transcript rendition.
 
 ## Related
 
-- [E2EE rooms](/quest/m2/e2ee-rooms.md) - encrypted rooms show no captions
 - [AI voice agent](/quest/m2/ai-voice-agent.md) - its broadcast is transcribed like any other
