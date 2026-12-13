@@ -7,6 +7,7 @@ declare namespace Cloudflare {
 		RELAY_URL: "http://localhost:4443" | "https://cdn.moq.dev";
 		RELAY_PREFIX: "demo" | "staging" | "hang";
 		RELAY_SECRET: string;
+		VERSION: WorkerVersionMetadata;
 	}
 }
 interface Env extends Cloudflare.Env {}
