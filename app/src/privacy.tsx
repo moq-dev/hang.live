@@ -6,7 +6,7 @@ export default function Privacy() {
 		<Layout>
 			<div class="max-w-4xl mx-auto px-6 py-12">
 				<h1 class="text-3xl font-bold mb-8">Privacy Policy</h1>
-				<p class="text-sm text-gray-600 mb-8">Last Updated: November 27, 2026</p>
+				<p class="text-sm text-gray-600 mb-8">Last Updated: December 12, 2026</p>
 
 				<section class="mb-8">
 					<h2 class="text-2xl font-semibold mb-4 underline decoration-link-hue underline-offset-2">

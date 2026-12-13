@@ -21,7 +21,7 @@ Decided 2026-12-12 (maintainer, `/quest-plan`):
 Implementation:
 
 - **Landing page (`app/src/about.tsx` / `/`)**:
-  - Delete `app/src/room/fake.ts` and the 115-step `FakeRoom` simulation.
+  - Delete `app/src/room/fake.ts` and the `FakeRoom` simulation.
   - Keep a crisp, playful hero explaining Hang in one sentence ("Video
     conferencing over Media over QUIC. Every camera, microphone, screen share,
     chat message, and cursor travels through MoQ. No WebRTC."), primary actions
