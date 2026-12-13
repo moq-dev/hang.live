@@ -14,9 +14,13 @@ cite https://github.com/moq-dev/hang.live/pull/85 under `## Caused by`: it set
 out to name every third party handling user data and kept "We do not... collect
 analytics" while the beacon was on.
 
-Decided 2026-12-13 (maintainer, /quest-run): disclose Cloudflare Web Analytics in
+Decided 2026-12-13 (maintainer, /quest-run): ✅ disclose Cloudflare Web Analytics in
 the privacy policy (rejected: turn the beacon off).
 
 - Disclose: list Cloudflare Web Analytics under "Service Providers" (cookieless,
-  aggregate page-view and performance metrics, per Cloudflare's docs), drop
-  "collect analytics" from "What We Don't Collect", and update the date.
+  aggregate page-view and performance metrics, per Cloudflare's docs), and
+  reword the "We do not... track your activity or collect analytics" bullet in
+  "What We Don't Collect" so it no longer denies either.
+- Reword the Service Providers intro ("so hang.live can work") and the Data
+  Sharing line ("only to run hang.live") to cover measuring traffic, then
+  update the date.
