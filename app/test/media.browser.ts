@@ -337,11 +337,11 @@ Test.test(
 
 			const before = await alice.evaluate(() => window.roomTest.state().remotes[0].textures);
 			await alice.evaluate(() => window.roomTest.lose());
-			await alice.waitForFunction(() => !window.roomTest.state().context);
+			await alice.waitForFunction(() => !window.roomTest.state().context, undefined, { timeout: 5_000 });
 			await alice.evaluate(() => window.roomTest.restore());
 			// Restoration finishes in an async event, so sample bob's encoder only once it has, or a frame
 			// encoded in between could seed the new textures and pass.
-			await alice.waitForFunction(() => window.roomTest.state().context);
+			await alice.waitForFunction(() => window.roomTest.state().context, undefined, { timeout: 5_000 });
 			await drawn(alice, bob, before);
 
 			for (const page of pages) {
@@ -350,19 +350,22 @@ Test.test(
 			}
 			Test.expect(errors).toEqual([]);
 		} catch (error) {
-			// A timed out wait names no failing condition, so report what each page last saw.
+			// A timed out wait names no failing condition, so report what each page last saw. The logs
+			// go first, since a page whose main thread is stuck never answers the state probe.
+			console.error("page errors:", JSON.stringify(errors));
+			console.error(relayLog);
 			for (const [index, page] of pages.entries()) {
 				const state = await page.evaluate(() => window.roomTest?.state()).catch(String);
 				console.error(`room page ${index} state:`, JSON.stringify(state));
 			}
-			console.error("page errors:", JSON.stringify(errors));
-			console.error(relayLog);
 			throw error;
 		} finally {
 			await browser.close();
 		}
 	},
-	30_000,
+	// Above the waits' own timeouts (10 + 5 + 5 + 10 s, plus launch and page loads), so a stuck
+	// wait fails inside the test and the catch prints its diagnostics before bun's limit.
+	60_000,
 );
 
 // The budget includes launching Chromium, which a loaded host can stretch past bun's 5 s default.
