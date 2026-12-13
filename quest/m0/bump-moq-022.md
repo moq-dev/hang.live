@@ -20,7 +20,3 @@ Decided 2026-12-06 (maintainer, /quest-run triage): ✅ pin the 0.22 release com
 ## Closes
 
 - [#143](https://github.com/moq-dev/hang.live/issues/143)
-
-## Related
-
-- [Prepare shared dependencies once per just ci run](/quest/m1/dedupe-just-ci-deps.md) - lists `moq/js/pattern` in `api/package.json`'s `types` loop, which this bump removes
