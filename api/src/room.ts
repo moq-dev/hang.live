@@ -5,8 +5,8 @@ import * as Auth from "./auth";
 import { guestSchema, guestTokenSchema, isValidRoom, ROOM_NAME_ERROR } from "./client";
 import * as rpc from "./rpc";
 
-// Parses a room name: 1 to 100 URL-safe characters.
-export const nameSchema = z.string().check(z.minLength(1), z.maxLength(100)).refine(isValidRoom, ROOM_NAME_ERROR);
+// Parses a room name by the same rule the create form applies.
+export const nameSchema = z.string().refine(isValidRoom, ROOM_NAME_ERROR);
 // A room name that passed `nameSchema`.
 export type Name = z.infer<typeof nameSchema>;
 

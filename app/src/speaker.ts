@@ -23,8 +23,8 @@ export function load(
 	);
 	const volume = new Signals.Signal(initial === VOLUME_RANGE.min ? 1 : initial);
 
-	effect.subscribe(volume, (value) => storage.setItem("settings.audio.volume", value.toString()));
-	effect.subscribe(enabled, (value) => storage.setItem("settings.audio.enabled", value.toString()));
+	effect.watch(volume, (value) => storage.setItem("settings.audio.volume", value.toString()));
+	effect.watch(enabled, (value) => storage.setItem("settings.audio.enabled", value.toString()));
 
 	return {
 		enabled,

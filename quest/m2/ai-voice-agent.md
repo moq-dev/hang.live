@@ -51,9 +51,9 @@ Split from the captions quest on 2026-11-26 (maintainer, `/quest-run`), when
   speech with no work here.
 - Keep heavy AI assets lazy-loaded and out of the initial room bundle.
 
-## Parked
+## Waiting
 
-- until the core MoQ showcase and upstream SDK quests finish - parked by maintainer on 2026-12-12 when dropping local TTS
+- Maintainer (action): resume this quest once the core MoQ showcase and upstream SDK quests finish, by deleting this item (set aside by the maintainer on 2026-12-12 when dropping local TTS)
 
 ## Related
 

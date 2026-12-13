@@ -55,4 +55,4 @@ Implementation:
 ## Related
 
 - [Derive room badge count from participant identities](/quest/m1/room-identity-presence.md) - scoped to participant badge count without TTS announcements
-- [AI voice agent showcase](/quest/m2/ai-voice-agent.md) - parked after dropping local TTS
+- [AI voice agent showcase](/quest/m2/ai-voice-agent.md) - waits on the maintainer to resume it after dropping local TTS
