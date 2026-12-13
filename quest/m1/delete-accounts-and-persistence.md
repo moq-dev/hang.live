@@ -80,4 +80,3 @@ Implementation:
 ## Related
 
 - [Retire unused account Cloudflare resources](/quest/m1/retire-account-cloud-resources.md) - maintainer teardown of D1, R2, and OAuth secrets after deploy
-- [Drop the pre-renewal join fields](/quest/m1/drop-legacy-join-url.md) - touches the same join route; supersede any remaining `fave`/`guest` fields here if this lands first

@@ -57,9 +57,7 @@ export function Home(): JSX.Element {
 		const load = async () => {
 			for await (const data of Relay.renew(sign, abort.signal)) {
 				tokens.set(data.preview ? [data.preview.token] : []);
-				// An API rolled back past renewal returns only `url`, with the token in its query.
-				const url = data.preview?.relay ?? data.url;
-				connection.url.set(url ? new URL(url) : undefined);
+				connection.url.set(data.preview ? new URL(data.preview.relay) : undefined);
 				setFavorites(data.favorites);
 			}
 		};
