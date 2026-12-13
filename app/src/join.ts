@@ -6,9 +6,8 @@ import Settings from "./settings";
 /** The relay grant `/room/:room/join` returns. */
 export interface Grant {
 	path: string;
-	url: string;
-	relay?: string;
-	token?: string;
+	relay: string;
+	token: string;
 	guest?: string;
 	lifetime?: number;
 }
@@ -17,7 +16,7 @@ export interface Grant {
 export type State = { kind: "pending" } | { kind: "granted" } | { kind: "failed"; error: Error };
 
 /** What a join drives: the room connection, the tokens it presents, and the identity we publish as. */
-export interface JoinProps {
+interface JoinProps {
 	connection: { url: Signal<URL | undefined>; readonly error: Getter<Error | undefined> };
 	tokens: Signal<readonly string[]>;
 	identity: Signal<Moq.Path.Valid>;
@@ -78,11 +77,10 @@ export class Join {
 			if (path !== undefined && grant.path !== path) return window.location.reload();
 
 			// The identity before the URL, so the new room never sees us as the previous one. The token
-			// before the URL too, so the dial the URL starts presents it. An API rolled back past renewal
-			// returns only `url`, with the token in its query.
+			// before the URL too, so the dial the URL starts presents it.
 			identity.set(Moq.Path.from(grant.path));
-			tokens.set(grant.token ? [grant.token] : []);
-			connection.url.set(new URL(grant.relay ?? grant.url));
+			tokens.set([grant.token]);
+			connection.url.set(new URL(grant.relay));
 			Settings.account.guest.set(grant.guest);
 
 			if (path === undefined) this.#attempt.set({ kind: "granted", stale: connection.error.peek() });

@@ -24,8 +24,12 @@ watches API source changes so RPC types stay current during development.
 `just check` runs Quest validation, a check for unused files, exports, types,
 and dependencies (`fallow`), a check that every export in `app/src` and
 `api/src` has a comment above it, TypeScript, Biome, and API, app, and media tests.
+`just check` and `just ci` run them as the tests in `quest.toml`, through
+`quest test`, which gates each one and skips any whose inputs match a pass
+recorded on this host. When a check reads a new file, add it to that test's
+`paths`, or a stale pass can hide its failure; `just ci --no-cache` reruns them all.
 
-Run expensive checks with `quest gate just check` and `quest gate just build`.
+Run `quest gate just build` for a standalone build.
 `just fix` applies formatting and lint fixes. `just dev` starts the API,
 frontend, local relay, and auth service.
 App builds also refresh the pinned decoder assets, including through `just deploy`.
@@ -35,12 +39,22 @@ App builds also refresh the pinned decoder assets, including through `just deplo
 `main` is the trunk and `release` is what ships. Every merge to `main` deploys
 staging (`new.hang.live`), and every change to `release` deploys production
 (`hang.live`): D1 migrations, the API Worker, then the app Worker. Each deploy
-then checks the API's `/health`, that the site serves the exact build it
-shipped, and `just smoke` joins a room from two browsers. Any failure fails
+then waits until the API's `/health` reports the Worker version it just
+deployed and the site serves the exact build it shipped, and `just smoke`
+joins a room from two browsers. Any failure fails
 the run: a failed deploy or site check prints the `wrangler rollback`
 commands, and a failed join, which may be the relay's, says so. Staging has
 its own D1, R2, auth secret, and relay key, which can only sign tokens for
 `staging/` rooms.
+
+Cloudflare serves the old and new app versions side by side for seconds after
+a deploy, each with only its own hashed `assets/`. So `just package` lists the
+build's assets in `release.txt`, and `just ship` downloads the files the live
+site's `release.txt` names into `app/dist/assets/` before deploying, keeping
+one previous release beside the new one. A page whose entry bundle or a lazy
+chunk still fails to load, such as new HTML reaching a machine on the old
+version, reloads once, as a best effort (the inline script in
+`app/index.html`).
 
 - Cut a release in two PRs, each merged with a merge commit. First merge
   `release` into `main` through a PR into `main`, since `release` must be up
@@ -90,8 +104,8 @@ with Problem, Approach, Impact, Alternatives, Follow-ups, and Validation.
 Report public API and wire impact, including when there is none. Mark a
 breaking change with `!` and explain migration.
 
-No CI runs on pull requests into `main`: `just ci` (`just check` then `just
-build`) is the check, so run it locally before every push. Only release PRs run
+No CI runs on pull requests into `main`: `just ci` (`quest.toml`'s checks and
+the build) is the check, so run it locally before every push. Only release PRs run
 `Check` and `Release gate`, which the `release` ruleset requires. Nobody pushes
 a bot's PR (Dependabot, the quest lock bump), so whoever merges one runs `just
 ci` on its head first.

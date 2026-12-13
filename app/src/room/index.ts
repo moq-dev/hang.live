@@ -13,7 +13,7 @@ import { Space } from "./space";
 import { WatchBroadcast } from "./watch";
 
 // What a room needs: the relay connection, canvas, sound, and our own broadcasts.
-export interface RoomProps {
+interface RoomProps {
 	connection: Moq.Connection;
 	canvas: Canvas;
 	sound: Sound;
@@ -103,10 +103,6 @@ export class Room {
 				}
 			});
 		});
-
-		this.#signals.timer(() => {
-			this.space.sound.tts.enabled.set(true);
-		}, Clock.Duration.millis(1000));
 
 		this.#signals.run((effect) => {
 			if (effect.get(this.local.webcam.out.source) || effect.get(this.local.microphone.out.source)) {

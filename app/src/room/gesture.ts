@@ -55,7 +55,7 @@ export class Stack {
 }
 
 /** What a gesture reads from the room. */
-export type GestureProps<T extends Tile> = {
+type GestureProps<T extends Tile> = {
 	/** Every tile in stacking order, bottom first. */
 	ordered: Signal<T[]>;
 	/** Every tile in the order it joined. */
