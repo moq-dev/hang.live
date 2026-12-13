@@ -262,7 +262,7 @@ function Demo(): JSX.Element {
 		() => one.chat.message.latest.set("there's a lot more, but it's hard to demo"),
 		() => {},
 		() => one.chat.typing.active.set(true),
-		() => one.chat.message.latest.set("[start a hang](https://hang.live/home)"),
+		() => one.chat.message.latest.set("[start a hang](https://hang.live/)"),
 		() => two.chat.typing.active.set(true),
 		() => two.chat.message.latest.set("bye!"),
 		() => room.remove("2"),

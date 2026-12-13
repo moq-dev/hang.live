@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import * as MoqAuth from "@moq/auth";
-import { guestSchema, secret } from "../src/client";
+import { secret } from "../src/client";
 import * as Room from "../src/room";
 
 // @moq/clock's host clock reads wall time from Date, so pinning it pins token times.
@@ -90,7 +90,8 @@ test("a tab's secret keeps its guest identity in a room, and only there", async 
 	const tab = secret();
 
 	const first = await join({ secret: tab });
-	expect(guestSchema.safeParse(first.path).success).toBe(true);
+	// One literal segment beneath guest/, which can never be a wildcard grant.
+	expect(first.path).toMatch(/^guest\/[\w-]{43}$/);
 	expect(first.path).toBe(await Room.guest(tab, "friends"));
 
 	// Renewing, even long after the first token expired, keeps the identity.
@@ -156,13 +157,6 @@ test("an external publisher streams only as its fresh identity, until it expires
 	setSystemTime((START + Room.EXTERNAL_LIFETIME) * 1000);
 	await expect(MoqAuth.Key.verify(key, mint.publish)).rejects.toThrow("expired");
 	await expect(MoqAuth.Key.verify(key, mint.subscribe)).rejects.toThrow("expired");
-});
-
-test("guest identities cannot become wildcard grants", () => {
-	expect(guestSchema.safeParse("guest/alice").success).toBe(true);
-	for (const path of ["guest/", "guest/*", "guest/**", "guest/al*ice", "guest//alice", "account/alice"]) {
-		expect(guestSchema.safeParse(path).success).toBe(false);
-	}
 });
 
 test("signing rejects a wildcard identity even outside the join route", async () => {

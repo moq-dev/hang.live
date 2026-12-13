@@ -14,8 +14,10 @@ kept joining while the deploy rolled out:
   its `jwt` query (`legacyUrl` in `api/src/room.ts`).
 - The app falls back to `url` when a response has no `relay` or `token`
   (`app/src/sup.tsx`), so a rollback of the API alone keeps rooms joinable.
+- CORS allows the `Authorization` header (`api/src/rpc.ts`), which tabs signed
+  in on a build with accounts still send.
 
-Delete both and their test in `api/test/room.test.ts`. A tab from the earlier build that is still open
+Delete all three and the `url` test in `api/test/room.test.ts`. A tab from the earlier build that is still open
 then fails to join until it is reloaded. Its token expires within `LIFETIME`
 (two hours) anyway, and it has no renewal.
 

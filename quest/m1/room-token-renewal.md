@@ -3,12 +3,12 @@
 ## Goal
 
 A participant who stays in a room keeps an unbroken session as their room
-token is renewed, so room and preview tokens can expire within minutes.
+token is renewed, so room tokens can expire within minutes.
 
 ## Plan
 
-Room and preview tokens expire after `LIFETIME` (two hours) in
-`api/src/room.ts`. `app/src/relay.ts` renews each one when a tenth of its
+Room tokens expire after `LIFETIME` (two hours) in `api/src/room.ts`.
+`app/src/relay.ts` renews each one when a tenth of its
 lifetime remains, and the app sets the new token on the `tokens` signal of its
 `Moq.Connection`. Only moq-lite 07 presents a renewed token over AUTH on the
 live session. The default versions (lite-06 and older) carry the token only

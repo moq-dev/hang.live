@@ -13,9 +13,6 @@ export const isValidRoom = (name: string): boolean => {
 	return ROOM_NAME_REGEX.test(name);
 };
 
-// One literal path segment beneath guest/, never a wildcard permission.
-export const guestSchema = z.string().regex(/^guest\/[^/*]+$/, "Invalid guest identity");
-
 // A tab's guest secret: 32 random bytes, base64url without padding.
 export const secretSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/, "Expected 32 base64url bytes");
 
