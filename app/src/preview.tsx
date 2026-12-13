@@ -1,84 +1,9 @@
-import * as Moq from "@moq/net";
+import type * as Moq from "@moq/net";
 import * as MoqRoom from "@moq/room";
-import { createEffect, For, onCleanup, type Setter, Show } from "solid-js";
+import { For, onCleanup, Show } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Sanitize from "./room/sanitize";
 import { solid } from "./util/solid";
-
-// A favorite hang's card on the home page, showing who is in it and reporting how many.
-export function PreviewRoomCompact(props: {
-	connection: Moq.Connection;
-	path?: string;
-	setMemberCount: Setter<number>;
-}): JSX.Element {
-	const room = new MoqRoom.Room({
-		connection: props.connection,
-		prefix: props.path ? Moq.Path.from(props.path) : undefined,
-	});
-	onCleanup(() => room.close());
-
-	const members = solid(room.remotes);
-	createEffect(() => {
-		props.setMemberCount(members().size);
-	});
-
-	// Only show if there are members
-	return (
-		<Show when={members().size > 0}>
-			<div class="flex flex-wrap gap-2">
-				<For each={members().values().toArray()}>
-					{(member) => <Show when={member}>{(member) => <PreviewMemberCompact member={member()} />}</Show>}
-				</For>
-			</div>
-		</Show>
-	);
-}
-
-function PreviewMemberCompact(props: { member: MoqRoom.Remote }): JSX.Element {
-	const info = solid(props.member.preview);
-
-	return (
-		<Show when={info()}>
-			{(info) => (
-				<div
-					class="relative flex items-center gap-2 p-2 rounded-lg flex-1 hover:scale-[1.05] transition-all duration-500 bg-gray-800/30"
-					style={{ "flex-basis": "calc(50% - 0.25rem)", "min-width": "140px" }}
-				>
-					<div class="relative">
-						<Show
-							when={Sanitize.peerAvatar(info().avatar)}
-							fallback={<div class="w-8 h-8 bg-gray-500 rounded-lg" />}
-						>
-							{(avatar) => (
-								<img src={avatar()} alt={info().name} class="w-8 h-8 rounded-lg object-cover" />
-							)}
-						</Show>
-					</div>
-					<div class="flex-1 min-w-0">
-						<div class="text-xs font-medium text-white truncate">{info().name}</div>
-						<div class="flex items-center gap-1">
-							<Show when={info().audio}>
-								<span class="icon-[mdi--microphone] w-3 h-3 text-green-400" />
-							</Show>
-							<Show when={info().video}>
-								<span class="icon-[mdi--video] w-3 h-3 text-blue-400" />
-							</Show>
-							<Show when={info().chat || info().typing}>
-								<span
-									class="w-3 h-3 text-purple-400"
-									classList={{
-										"icon-[mdi--chat-typing] animate-pulse": info().typing,
-										"icon-[mdi--chat]": !info().typing,
-									}}
-								/>
-							</Show>
-						</div>
-					</div>
-				</div>
-			)}
-		</Show>
-	);
-}
 
 // The list of who is already in a room, shown before joining it.
 export function PreviewRoom(props: { connection: Moq.Connection }): JSX.Element {

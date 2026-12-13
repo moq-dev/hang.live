@@ -23,7 +23,7 @@ const minting = new Map<string, Promise<Minted>>();
 async function mint(room: string): Promise<Minted> {
 	// Counted from before the request, so the tokens are retired no later than the API's signed expiry.
 	const sent = Date.now();
-	const response = await Api.client.routes.room[":room"].external.$post({ param: { room } });
+	const response = await Api.routes.room[":room"].external.$post({ param: { room } });
 	if (!response.ok) throw new Error(response.statusText || `HTTP ${response.status}`);
 	const external = await response.json();
 	return { external, expires: new Date(sent + external.lifetime * 1000) };

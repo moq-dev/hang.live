@@ -3,7 +3,7 @@ import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import { solid } from "../util/solid";
 
 // The hang.live logo, which shows whether the connection is live.
-export function Logo(props: { connection?: Moq.Connection; link?: string }) {
+export function Logo(props: { connection?: Moq.Connection }) {
 	const status = props.connection ? solid(props.connection.status) : () => "connected";
 
 	const text = createMemo(() => {
@@ -57,7 +57,7 @@ export function Logo(props: { connection?: Moq.Connection; link?: string }) {
 
 	return (
 		<a
-			href={props.link || "/home"}
+			href="/"
 			class="rounded bg-black/80 backdrop-blur-sm px-4 py-2 text-2xl text-white hover:bg-gray-700 hover:text-gray-100 transition-all cursor-pointer flex gap-4"
 			onmouseover={() => setHover(true)}
 			onmouseleave={() => setHover(false)}

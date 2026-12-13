@@ -5,7 +5,6 @@ import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
 import { Badge } from "./components/badge";
 import Gradient from "./components/gradient";
-import Login from "./components/login";
 import Profile from "./components/profile";
 import { Controls } from "./controls";
 import AppLayout from "./layout/app";
@@ -41,47 +40,25 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	// Leave the room when the component is unmounted for whatever reason
 	onCleanup(() => Local.join.set(false));
 
-	const authenticated = solid(Api.client.authenticated);
-
 	const [joinError, setJoinError] = createSignal<string | undefined>(undefined);
 	const [attempt, setAttempt] = createSignal(0);
 
-	// Rejoin whenever the room or sign-in changes, abandoning any request still in flight.
+	// Rejoin whenever the room changes, abandoning any request still in flight.
 	createEffect(() => {
 		attempt();
 		const room = props.room;
-		const signedIn = authenticated();
 		const abort = new AbortController();
 		onCleanup(() => abort.abort());
 		setJoinError(undefined);
 
-		const sign = async () => {
-			// Read on every renewal, since the first join of a new guest stores its credential.
-			const guest = signedIn ? undefined : Settings.account.guest.peek();
-			const response = await Api.client.routes.room[":room"].join.$post(
-				{ param: { room }, json: { guest } },
-				{ init: { signal: abort.signal } },
-			);
-			// The API no longer accepts this credential, so the next attempt joins as a new guest.
-			if (response.status === 401 && guest) Settings.account.guest.set(undefined);
-			if (!response.ok) throw new Error(response.statusText || `HTTP ${response.status}`);
-			return await response.json();
-		};
-
 		const join = async () => {
-			let path: string | undefined;
-			for await (const grant of Relay.renew(sign, abort.signal)) {
-				// A renewal for another identity means the API dropped our session or guest credential, and a
-				// session that takes tokens only when dialing cannot publish as the new one: reload to dial afresh.
-				if (path !== undefined && grant.path !== path) return window.location.reload();
-				path = grant.path;
-
+			// Every renewal names the same identity, as this tab's secret derives it.
+			for await (const grant of Relay.renew(() => Api.join(room, abort.signal), abort.signal)) {
 				// The token first, so the dial the URL starts presents it. An API rolled back past renewal
 				// returns only `url`, with the token in its query.
 				tokens.set(grant.token ? [grant.token] : []);
 				connection.url.set(new URL(grant.relay ?? grant.url));
 				local.identity.set(Moq.Path.from(grant.path));
-				Settings.account.guest.set(grant.guest);
 			}
 		};
 
@@ -153,7 +130,7 @@ function App(props: {
 	onCleanup(() => badge.close());
 
 	return (
-		<AppLayout connection={room.connection} room={props.room}>
+		<AppLayout connection={room.connection}>
 			<Controls name={props.room} room={room} local={props.local} canvas={props.canvas} />
 		</AppLayout>
 	);
@@ -168,7 +145,6 @@ function Preview(props: {
 	retry: () => void;
 }): JSX.Element {
 	const status = createSelector(solid(props.connection.status));
-	const authenticated = solid(Api.client.authenticated);
 
 	return (
 		<WebLayout>
@@ -193,12 +169,10 @@ function Preview(props: {
 					}}
 				>
 					<span class={`${props.error ? "icon-[mdi--refresh]" : "icon-[mdi--play]"} inline mr-2`} />
-					<Switch>
+					<Switch fallback="Join">
 						<Match when={props.error}>Retry</Match>
 						<Match when={status("connecting")}>Connecting...</Match>
 						<Match when={status("disconnected")}>Disconnected</Match>
-						<Match when={authenticated()}>Join</Match>
-						<Match when={!authenticated()}>Join as Guest</Match>
 					</Switch>
 				</button>
 			</div>
@@ -222,12 +196,6 @@ function Preview(props: {
 					<Show when={status("connected")} fallback={<div class="text-center text-gray-400">Loading...</div>}>
 						<div class="rounded-2xl border border-gray-800 p-6">
 							<Profile local={props.local} sound={props.sound} />
-							<Show when={!authenticated()}>
-								<div class="text-center text-gray-400 my-4">
-									...or sign in to customize your profile
-								</div>
-								<Login small />
-							</Show>
 						</div>
 					</Show>
 				</div>

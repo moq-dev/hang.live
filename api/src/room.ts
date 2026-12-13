@@ -1,16 +1,15 @@
 import * as MoqAuth from "@moq/auth";
 import { wall } from "@moq/clock";
 import { z } from "zod";
-import * as Auth from "./auth";
-import { guestSchema, guestTokenSchema, isValidRoom, ROOM_NAME_ERROR } from "./client";
+import { base64url, isValidRoom, ROOM_NAME_ERROR, secretSchema } from "./client";
 import * as rpc from "./rpc";
 
 // Parses a room name: 1 to 100 URL-safe characters.
-export const nameSchema = z.string().check(z.minLength(1), z.maxLength(100)).refine(isValidRoom, ROOM_NAME_ERROR);
+const nameSchema = z.string().check(z.minLength(1), z.maxLength(100)).refine(isValidRoom, ROOM_NAME_ERROR);
 // A room name that passed `nameSchema`.
-export type Name = z.infer<typeof nameSchema>;
+type Name = z.infer<typeof nameSchema>;
 
-// Seconds a room or preview token admits its holder; the app renews it before then.
+// Seconds a room token admits its holder; the app renews it before then.
 // Long, because a session on moq-lite before 07 can only take a renewed token by redialing.
 export const LIFETIME = 2 * 60 * 60;
 
@@ -35,13 +34,21 @@ export interface External {
 }
 
 // The relay URL carrying its token, which tabs open from before renewal dial as is; remove once they are gone.
-export function legacyUrl(grant: Grant): URL {
+function legacyUrl(grant: Grant): URL {
 	const url = new URL(grant.relay);
 	url.searchParams.set("jwt", grant.token);
 	return url;
 }
 
 type Relay = Record<"RELAY_SECRET" | "RELAY_PREFIX" | "RELAY_URL", string>;
+
+// The guest identity a tab's secret holds in `room`: stable for that tab, unlinkable across rooms, and unguessable
+// from the path, which the whole room sees.
+export async function guest(secret: string, room: Name): Promise<string> {
+	// The secret's fixed length keeps the concatenation unambiguous.
+	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secret + room));
+	return `guest/${base64url(new Uint8Array(digest))}`;
+}
 
 // Signs relay tokens scoped to rooms with the relay's secret key.
 export class Context {
@@ -57,12 +64,6 @@ export class Context {
 	async sign(room: Name, identity: string): Promise<Grant> {
 		// Each grant is a prefix covering its path and everything beneath; "" is the whole room.
 		return await this.#grant(this.#room(room), { subscribe: [""], publish: [identity] }, LIFETIME);
-	}
-
-	// Grants watching the listed rooms without publishing, or undefined for none.
-	async signPreview(rooms: Name[]): Promise<Grant | undefined> {
-		if (rooms.length === 0) return undefined;
-		return await this.#grant(this.#env.RELAY_PREFIX, { subscribe: rooms }, LIFETIME);
 	}
 
 	// Mints an identity no participant holds, so the publish token can never stream as anyone else.
@@ -103,37 +104,18 @@ export const router = rpc
 	.post(
 		"/:room/join",
 		rpc.withParam(z.object({ room: nameSchema })),
-		rpc.withJson(
-			z.object({
-				// A tab open from before credentials sends its bare guest path, which proves nothing, so it joins as a new guest.
-				guest: z.union([guestTokenSchema, guestSchema.transform(() => undefined)]).optional(),
-			}),
-		),
-		Auth.optional,
+		// Unknown fields, such as the `guest` credential older builds send, are ignored.
+		rpc.withJson(z.object({ secret: secretSchema.optional() })),
 		async (c) => {
-			const ctx = c.var.ctx;
 			const room = c.req.valid("param").room;
-			const credential = c.req.valid("json").guest;
-
-			let path: string;
-			let guest: string | undefined;
-			if (c.var.account_id) {
-				path = c.var.account_id;
-			} else if (credential) {
-				// Guest paths are public to the room, so only the credential the API issued proves one.
-				const verified = await ctx.auth.verifyGuest(credential);
-				if (!verified) return c.text("Invalid guest credential", 401);
-				path = verified;
-				guest = credential;
-			} else {
-				({ path, credential: guest } = await ctx.auth.createGuest());
-			}
-
-			const grant = await ctx.room.sign(room, path);
-			return c.json({ ...grant, url: legacyUrl(grant), path, guest });
+			const { secret } = c.req.valid("json");
+			// Without a secret the identity is fresh, so it widens no one's grant.
+			const path = secret ? await guest(secret, room) : `guest/${crypto.randomUUID()}`;
+			const grant = await new Context(c.env).sign(room, path);
+			return c.json({ ...grant, url: legacyUrl(grant), path });
 		},
 	)
 	// Open to anyone, as joining as a fresh guest is: the identity is new, so it widens no one's grant.
 	.post("/:room/external", rpc.withParam(z.object({ room: nameSchema })), async (c) => {
-		return c.json(await c.var.ctx.room.signExternal(c.req.valid("param").room));
+		return c.json(await new Context(c.env).signExternal(c.req.valid("param").room));
 	});

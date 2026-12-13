@@ -1,7 +1,7 @@
 {
 	"name": "@hang/api",
 	"version": "0.0.1",
-	"description": "Hang API on Cloudflare Workers, using Hono and Drizzle",
+	"description": "Hang API on Cloudflare Workers, using Hono",
 	"private": true,
 	"type": "module",
 	"exports": {
@@ -24,10 +24,7 @@
 		"@hono/zod-validator": "^0.9.1",
 		"@moq/auth": "workspace:*",
 		"@moq/clock": "workspace:*",
-		"drizzle-orm": "^0.45.4",
 		"hono": "^4.13.23",
-		"jose": "^6.0.13",
-		"unique-names-generator": "^4.7.1",
 		"zod": "^4.1.3"
 	},
 	"devDependencies": {

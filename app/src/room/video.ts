@@ -1,5 +1,5 @@
 import { type Effect, Signal } from "@moq/signals";
-import * as Api from "../api";
+import { randomAvatar } from "../random";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
 import { fade, timestamp } from "./canvas";
@@ -119,14 +119,11 @@ export class Video {
 		const safe = Sanitize.peerAvatar(effect.get(this.broadcast.source.user.avatar));
 
 		// Keep the last avatar while the user details are missing, and pick a random one only for a tile that never had one.
-		const avatar = safe || this.#avatar || Api.randomAvatar();
+		const avatar = safe || this.#avatar || randomAvatar();
 		this.#avatar = avatar;
 
 		// TODO only set the avatar if it successfully loads
 		const newAvatar = new Image();
-
-		// The public bucket is another origin, and drawing it to a canvas for upload needs CORS.
-		newAvatar.crossOrigin = "anonymous";
 
 		// An SVG may have no intrinsic size, so give it the largest size we render at.
 		if (avatar.endsWith(".svg")) {

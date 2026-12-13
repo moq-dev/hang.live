@@ -60,7 +60,7 @@ package env:
 	just app lfs
 	just app build "{{env}}"
 
-# Apply D1 migrations, deploy the API and the packaged app to an environment, then check the deployed site.
+# Deploy the API and the packaged app to an environment, then check the deployed site.
 ship env:
 	#!/usr/bin/env bash
 	set -euo pipefail
@@ -75,8 +75,6 @@ ship env:
 	fi
 	api="(cd api && bun wrangler rollback --env {{env}})"
 	app="(cd app && bun wrangler rollback --env {{env}})"
-	trap 'echo "error: deploying {{env}} failed before any Worker changed" >&2' ERR
-	(cd api && bun wrangler d1 migrations apply DB --env "{{env}}" --remote)
 	# A Worker's version changes only once its upload succeeds, after which only its trigger update can still fail.
 	trap 'echo "error: deploying {{env}} failed; roll back the API Worker with: $api only if the output above shows it uploaded a version" >&2' ERR
 	(cd api && bun wrangler deploy --env "{{env}}")

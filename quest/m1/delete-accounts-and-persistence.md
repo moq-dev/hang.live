@@ -21,6 +21,17 @@ Decided 2026-12-12 (maintainer, `/quest-plan`):
   which Duplicate Tab and `window.open` without `noopener` copy and cause two
   tabs to collide on one `guest/<id>`; keep `AUTH_SECRET` HMAC guest credentials;
   drop renewal identity continuity).
+- Decided 2026-12-13 (maintainer, /quest-run): ✅ identify a tab by a random
+  32-byte secret it holds in module-scope memory only and sends on every join
+  and renewal; the API derives `guest/<base64url(sha256(secret || room))>`, or
+  mints `guest/<uuid>` without one, refuses a malformed secret with 400, and
+  only signs (no JWT verification), so identity survives token expiry, sleep,
+  and API blips and the path-change reload in `app/src/sup.tsx` and
+  `Settings.account.guest` go away (rejected: verify the tab's previous relay
+  JWT with `RELAY_SECRET` on renewal, which couples identity to token lifetime,
+  forces a reload after expiry that a shorter renewal `LIFETIME` would make
+  routine, and needs security-sensitive claim parsing). Supersedes the renewal
+  decision above.
 - ✅ Direct single-step cutover without keeping legacy account/favorites routes
   or `AUTH_SECRET` alive for a two-phase deploy (rejected: two-phase API cutover
   preserving legacy `guest` credentials and `/account/info` + `/fave/all`).

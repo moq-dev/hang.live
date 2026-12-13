@@ -1,12 +1,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import * as MoqAuth from "@moq/auth";
-import { Hono } from "hono";
-import { decodeJwt } from "jose";
-import * as Auth from "../src/auth";
-import { guestSchema } from "../src/client";
-import type RootContext from "../src/context";
+import { guestSchema, secret } from "../src/client";
 import * as Room from "../src/room";
-import { env } from "./harness";
 
 // @moq/clock's host clock reads wall time from Date, so pinning it pins token times.
 const START = 1_735_689_600;
@@ -14,41 +9,50 @@ const START = 1_735_689_600;
 beforeEach(() => setSystemTime(START * 1000));
 afterEach(() => setSystemTime());
 
+// The claims a token carries as written, without verifying it.
+function decode(token: string): Record<string, unknown> {
+	const payload = token.split(".")[1] ?? "";
+	return JSON.parse(atob(payload.replaceAll("-", "+").replaceAll("_", "/")));
+}
+
 async function context() {
 	const key = await MoqAuth.Key.generate("HS256");
-	const room = new Room.Context({
+	const env = {
 		RELAY_SECRET: JSON.stringify(key),
 		RELAY_PREFIX: "hang",
 		RELAY_URL: "https://relay.example",
-	});
-	return { key, room };
+	};
+	return { key, env, room: new Room.Context(env) };
 }
 
-// The room routes over a real signer and guest issuer.
-async function join() {
-	const { key, room } = await context();
-	const auth = new Auth.Context(env);
-	const app = new Hono<{ Variables: { ctx: RootContext } }>()
-		.use(async (c, next) => {
-			c.set("ctx", { auth, room } as RootContext);
-			await next();
-		})
-		.route("/room", Room.router);
-	const call = (body: object, token?: string) =>
-		app.request("/room/friends/join", {
-			method: "POST",
-			headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
-			body: JSON.stringify(body),
-		});
+// The room routes over a real signer.
+async function routes() {
+	const { key, env } = await context();
+	const call = (body: object, room = "friends") =>
+		Room.router.request(
+			`/${room}/join`,
+			{ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+			env,
+		);
+	const join = async (body: object, room = "friends") => {
+		const response = await call(body, room);
+		expect(response.status).toBe(200);
+		const joined = (await response.json()) as Joined;
+		// Every join may publish only beneath the path it was given, in the room it asked for.
+		const permissions = MoqAuth.Claims.authorize(await MoqAuth.Key.verify(key, joined.token), `hang/${room}`);
+		expect(permissions.publish.matches(`${joined.path}/camera`)).toBe(true);
+		expect(decode(joined.token).publish).toEqual([`${joined.path}/**`]);
+		return joined;
+	};
 	const external = async () => {
-		const response = await app.request("/room/friends/external", { method: "POST" });
+		const response = await Room.router.request("/friends/external", { method: "POST" }, env);
 		expect(response.status).toBe(200);
 		return (await response.json()) as External;
 	};
-	return { key, auth, call, external };
+	return { key, call, join, external };
 }
 
-type Joined = { url: string; relay: string; token: string; lifetime: number; path: string; guest?: string };
+type Joined = { url: string; relay: string; token: string; lifetime: number; path: string };
 type External = { relay: string; path: string; publish: string; subscribe: string; lifetime: number };
 
 test("join grants publishing only beneath the participant identity", async () => {
@@ -62,88 +66,68 @@ test("join grants publishing only beneath the participant identity", async () =>
 	expect(MoqAuth.Claims.authorize(claims, "hang/friends").publish.matches("guest/bob/camera")).toBe(false);
 	expect(MoqAuth.Claims.authorize(claims, "hang/friends").subscribe.matches("guest/bob/camera")).toBe(true);
 	// Prefixes are written as subtree patterns so released relays read the same grants.
-	expect(decodeJwt(grant.token)).toMatchObject({
+	expect(decode(grant.token)).toMatchObject({
 		root: "hang/friends",
 		publish: ["guest/alice/**"],
 		subscribe: ["**"],
 	});
 });
 
-test("room and preview tokens stop working once their lifetime passes", async () => {
+test("room tokens stop working once their lifetime passes", async () => {
 	const { key, room } = await context();
-	for (const grant of [await room.sign("friends", "guest/alice"), await room.signPreview(["friends"])]) {
-		if (!grant) throw new Error("expected a grant");
-		expect(grant.lifetime).toBe(Room.LIFETIME);
-		expect(decodeJwt(grant.token).exp).toBe(START + Room.LIFETIME);
-	}
-
 	const grant = await room.sign("friends", "guest/alice");
+	expect(grant.lifetime).toBe(Room.LIFETIME);
+	expect(decode(grant.token).exp).toBe(START + Room.LIFETIME);
+
 	setSystemTime((START + Room.LIFETIME - 1) * 1000);
 	await MoqAuth.Key.verify(key, grant.token);
 	setSystemTime((START + Room.LIFETIME) * 1000);
 	await expect(MoqAuth.Key.verify(key, grant.token)).rejects.toThrow("expired");
 });
 
-test("previews subscribe only to the requested rooms and cannot publish", async () => {
-	const { key, room } = await context();
-	const grant = await room.signPreview(["friends", "work"]);
-	if (!grant) throw new Error("expected a grant");
-	expect(grant.relay.href).toBe("https://relay.example/hang");
-	const permissions = MoqAuth.Claims.authorize(await MoqAuth.Key.verify(key, grant.token), "hang");
-	expect(permissions.subscribe.matches("friends/guest/alice/camera")).toBe(true);
-	expect(permissions.subscribe.matches("work/guest/bob/camera")).toBe(true);
-	expect(permissions.subscribe.matches("other/guest/alice/camera")).toBe(false);
-	expect(permissions.publish.matches("friends/guest/alice/camera")).toBe(false);
-});
+test("a tab's secret keeps its guest identity in a room, and only there", async () => {
+	const { join } = await routes();
+	const tab = secret();
 
-test("no favorites needs no preview grant or relay connection", async () => {
-	const { room } = await context();
-	expect(await room.signPreview([])).toBeUndefined();
-});
-
-test("a guest rejoins as itself only with the credential it was issued", async () => {
-	const { key, call } = await join();
-
-	const first = (await (await call({})).json()) as Joined;
+	const first = await join({ secret: tab });
 	expect(guestSchema.safeParse(first.path).success).toBe(true);
-	if (!first.guest) throw new Error("expected a guest credential");
-	const claims = await MoqAuth.Key.verify(key, first.token);
-	expect(MoqAuth.Claims.authorize(claims, "hang/friends").publish.matches(`${first.path}/camera`)).toBe(true);
+	expect(first.path).toBe(await Room.guest(tab, "friends"));
 
-	const again = (await (await call({ guest: first.guest })).json()) as Joined;
-	expect(again.path).toBe(first.path);
-	expect(again.guest).toBe(first.guest);
+	// Renewing, even long after the first token expired, keeps the identity.
+	setSystemTime((START + 10 * Room.LIFETIME) * 1000);
+	expect((await join({ secret: tab })).path).toBe(first.path);
 
-	// Another guest's path is visible to the whole room, so naming it proves nothing: it joins as a new guest.
-	const named = (await (await call({ guest: first.path })).json()) as Joined;
-	expect(named.path).not.toBe(first.path);
-	expect(guestSchema.safeParse(named.path).success).toBe(true);
+	// Another tab, or the same tab in another room, is someone else.
+	expect((await join({ secret: secret() })).path).not.toBe(first.path);
+	expect((await join({ secret: tab }, "work")).path).not.toBe(first.path);
 
 	// Tabs open from before renewal dial the token-carrying URL as is.
 	expect(first.relay).toBe("https://relay.example/hang/friends");
 	expect(first.url).toBe(`https://relay.example/hang/friends?jwt=${first.token}`);
 });
 
-test("a forged or borrowed guest credential is refused", async () => {
-	const { auth, call } = await join();
-	const forged = await new Auth.Context({ AUTH_SECRET: "other-secret" }).createGuest();
-	expect((await call({ guest: forged.credential })).status).toBe(401);
-
-	// A session token is signed with the same secret but is no guest credential.
-	expect((await call({ guest: await auth.create("guest/alice") })).status).toBe(401);
+test("a join without a secret is a fresh guest, ignoring an older build's credential", async () => {
+	const { join } = await routes();
+	const paths = new Set<string>();
+	for (const body of [{}, {}, { guest: "a.b.c" }, { guest: "guest/alice" }]) {
+		const joined = await join(body);
+		expect(joined.path).toMatch(/^guest\/[0-9a-f-]{36}$/);
+		paths.add(joined.path);
+	}
+	expect(paths.size).toBe(4);
 });
 
-test("a signed-in account joins as itself and gets no guest credential", async () => {
-	const { auth, call } = await join();
-	const issued = await auth.createGuest();
-	const joined = (await (await call({ guest: issued.credential }, await auth.create("account-1"))).json()) as Joined;
-	expect(joined.path).toBe("account-1");
-	expect(joined.guest).toBeUndefined();
+test("a malformed secret is refused", async () => {
+	const { call } = await routes();
+	const tab = secret();
+	for (const bad of ["", "short", `${tab}A`, `${tab.slice(0, 42)}=`, `${tab.slice(0, 42)}/`, 42, null]) {
+		expect((await call({ secret: bad })).status).toBe(400);
+	}
 });
 
 test("an external publisher streams only as its fresh identity, until it expires", async () => {
-	const { key, call, external } = await join();
-	const participant = ((await (await call({})).json()) as Joined).path;
+	const { key, join, external } = await routes();
+	const participant = (await join({})).path;
 
 	const mint = await external();
 	expect(mint.relay).toBe("https://relay.example/hang/friends");
@@ -156,7 +140,7 @@ test("an external publisher streams only as its fresh identity, until it expires
 	expect(permissions.publish.matches(`${participant}/camera.hang`)).toBe(false);
 	expect(permissions.publish.matches("external/other/camera.hang")).toBe(false);
 	expect(permissions.subscribe.size).toBe(0);
-	expect(decodeJwt(mint.publish)).toMatchObject({
+	expect(decode(mint.publish)).toMatchObject({
 		publish: [`${mint.path}/**`],
 		exp: START + Room.EXTERNAL_LIFETIME,
 	});
@@ -164,7 +148,7 @@ test("an external publisher streams only as its fresh identity, until it expires
 	const egress = MoqAuth.Claims.authorize(await MoqAuth.Key.verify(key, mint.subscribe), "hang/friends");
 	expect(egress.subscribe.matches(`${participant}/camera.hang`)).toBe(true);
 	expect(egress.publish.size).toBe(0);
-	expect(decodeJwt(mint.subscribe).exp).toBe(START + Room.EXTERNAL_LIFETIME);
+	expect(decode(mint.subscribe).exp).toBe(START + Room.EXTERNAL_LIFETIME);
 
 	// Each mint is a new identity, so one tool can never stream as another.
 	expect((await external()).path).not.toBe(mint.path);
