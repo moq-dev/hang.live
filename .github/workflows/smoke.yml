@@ -6,6 +6,10 @@ on:
   schedule:
     - cron: "17 * * * *"
   workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag, or SHA whose smoke to run against production
+        default: release
 
 permissions:
   contents: read
@@ -33,8 +37,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The smoke that shipped with production, since main's may already expect unreleased UI.
-          ref: release
+          # The smoke that shipped with production, since main's may already expect unreleased UI;
+          # a dispatch may name a branch to try its smoke on this runner.
+          ref: ${{ inputs.ref || 'release' }}
           # Bun's workspaces include the moq/ packages.
           submodules: recursive
           persist-credentials: false
@@ -49,8 +54,9 @@ jobs:
           set -o pipefail
           nix develop .#smoke --command bash -c 'bun install --frozen-lockfile && just smoke https://hang.live' 2>&1 | tee "$RUNNER_TEMP/smoke.log"
 
+      # Only production's smoke speaks for production, not a dispatch naming another ref.
       - name: File or update the tracking issue
-        if: failure() && github.ref == 'refs/heads/main'
+        if: failure() && github.ref == 'refs/heads/main' && (inputs.ref || 'release') == 'release'
         # Only the issue steps hold the token, so no dependency `bun install` runs can use it.
         env:
           GH_TOKEN: ${{ github.token }}
@@ -77,7 +83,7 @@ jobs:
           fi
 
       - name: Close the tracking issue
-        if: success() && github.ref == 'refs/heads/main'
+        if: success() && github.ref == 'refs/heads/main' && (inputs.ref || 'release') == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
