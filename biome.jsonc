@@ -1,7 +1,7 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"files": {
-		"includes": ["**", "!**/worker-configuration.d.ts", "!**/models/tts", "!**/*.svg", "!moq"]
+		"includes": ["**", "!**/worker-configuration.d.ts", "!**/*.svg", "!moq"]
 	},
 	"vcs": {
 		"enabled": true,
@@ -16,10 +16,6 @@
 	},
 	"linter": {
 		"rules": {
-			"a11y": {
-				// Meme clips and sound bites ship without caption tracks.
-				"useMediaCaption": "off"
-			},
 			"suspicious": {
 				// Type-only cycles are erased at compile time, so only runtime cycles fail.
 				"noImportCycles": {

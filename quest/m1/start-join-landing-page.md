@@ -21,7 +21,7 @@ Decided 2026-12-12 (maintainer, `/quest-plan`):
 Implementation:
 
 - **Landing page (`app/src/about.tsx` / `/`)**:
-  - Delete `app/src/room/fake.ts` and the 115-step `FakeRoom` simulation.
+  - Delete `app/src/room/fake.ts` and the `FakeRoom` simulation.
   - Keep a crisp, playful hero explaining Hang in one sentence ("Video
     conferencing over Media over QUIC. Every camera, microphone, screen share,
     chat message, and cursor travels through MoQ. No WebRTC."), primary actions
@@ -42,10 +42,6 @@ Implementation:
   without WebGL errors, starting a room opens `/@<room>`, "Open 2nd tab" joins
   as a distinct peer, and toggling **Inspect MoQ** shows live tracks and
   rendition switches.
-
-## Required
-
-- [Delete memes, TTS, onboarding tutorial, and markdown chat](/quest/m1/delete-memes-tts-and-markdown-chat.md) - removes `FakeRoom` meme/TTS callers and modal onboarding
 
 ## Related
 

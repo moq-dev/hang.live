@@ -46,6 +46,11 @@ export type Position = {
 	s?: number;
 };
 
+/** Keep a scale within the local zoom limits. */
+export function clampScale(scale: number): number {
+	return Math.max(Math.min(scale, 4), 0.25);
+}
+
 /** A move asked of a peer, with the ID it echoes back once applied. Older peers send no ID. */
 export type Request = Position & { id?: string };
 
@@ -86,12 +91,12 @@ type ChatValue = {
 	typing?: boolean;
 };
 
-// A remote publisher's values are untrusted, so each is validated before it reaches the UI.
+// A remote publisher's values are untrusted, so each is validated before it reaches the UI. The stacking
+// order stays local, so a peer's `z` is dropped, and its scale is held to our own zoom limits.
 const PositionShape = {
 	x: z.optional(z.number()),
 	y: z.optional(z.number()),
-	z: z.optional(z.number()),
-	s: z.optional(z.number()),
+	s: z.optional(z.pipe(z.number(), z.transform(clampScale))),
 };
 
 const PositionSchema: z.ZodMiniType<Position> = z.object(PositionShape);
@@ -542,15 +547,12 @@ const WINDOW_GAPS: Moq.StreamCode[] = [
 	Moq.StreamCode.GroupTooLarge,
 ];
 
-// Resolves once the event loop has run every microtask queued so far.
-const nextTask = () => Clock.yieldNow().then(() => true as const);
-
 /**
- * Show each message the window on `name` pushes, in order, clearing it once it leaves.
+ * Show the newest message the window on `name` pushes, clearing it once it leaves.
  *
  * Reads frames rather than `Chat.Consumer` events: a late joiner's first frame restates up to ten
- * seconds of history, and only its newest record may run, or a superseded meme command would play.
- * A later frame that restates several unseen records, after a delivery gap, runs every one of them.
+ * seconds of history, as does a frame after a delivery gap, and only its newest record may show,
+ * or superseded messages would flash and chime again.
  */
 function subscribeMessages(
 	broadcast: Moq.Broadcast.Consumer,
@@ -563,8 +565,6 @@ function subscribeMessages(
 	effect.spawn(async () => {
 		const decoder = new Json.Window.Decoder<unknown>();
 		let shown: number | undefined;
-		// Only the first frame restates history this viewer never watched live.
-		let joined = false;
 		try {
 			// Start at the newest window instead of replaying older ones.
 			const largest = await effect.race([track.largest()]);
@@ -600,13 +600,8 @@ function subscribeMessages(
 							}
 						}
 					}
-					if (!joined) pushed.splice(0, pushed.length - 1);
-					joined = true;
-
-					for (const [i, record] of pushed.entries()) {
-						// Signals coalesce writes, so let readers see each command before the next one,
-						// as they would had each arrived in its own packet.
-						if (i > 0 && !(await effect.race([nextTask()]))) return;
+					const record = pushed.at(-1);
+					if (record) {
 						shown = record.index;
 						// Forced, so the same text sent twice still shows twice.
 						latest.set(record.value, true);

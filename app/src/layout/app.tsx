@@ -1,9 +1,7 @@
 import type * as Moq from "@moq/net";
 import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import Tooltip from "../components/tooltip";
-import Settings from "../settings";
 import { isMobile } from "../util/mobile";
-import { solid } from "../util/solid";
 import { Logo } from "./logo";
 
 // The layout inside a room, under its header.
@@ -19,16 +17,9 @@ export default function App(props: { children: JSX.Element; connection: Moq.Conn
 function Header(props: { connection: Moq.Connection }) {
 	const mobile = isMobile();
 	const [showMobileNav, setShowMobileNav] = createSignal(false);
-	const activeStep = solid(Settings.tutorial.step);
 
 	return (
-		<header
-			class="flex items-center justify-between leading-none text-xl relative transition-all duration-300"
-			classList={{
-				"z-auto": activeStep() !== 3,
-				"z-[1001]": activeStep() === 3,
-			}}
-		>
+		<header class="flex items-center justify-between leading-none text-xl relative transition-all duration-300">
 			<div
 				class="transition-opacity duration-300"
 				classList={{

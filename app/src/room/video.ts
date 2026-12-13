@@ -3,9 +3,8 @@ import { randomAvatar } from "../random";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
 import { fade, timestamp } from "./canvas";
-import { Bounds, Vector } from "./geometry";
+import { Vector } from "./geometry";
 import type { GLContext } from "./gl/context";
-import type * as Meme from "./meme";
 import * as Sanitize from "./sanitize";
 
 /** One tile's textures on a live GL context. */
@@ -15,19 +14,16 @@ export class Textures {
 	frame: WebGLTexture;
 	/** The avatar shown without video. */
 	avatar: WebGLTexture;
-	/** The meme video or emoji drawn on top. */
-	meme: WebGLTexture;
 
 	constructor(context: GLContext) {
 		const gl = context.gl;
 		this.gl = gl;
 		this.frame = gl.createTexture();
 		this.avatar = gl.createTexture();
-		this.meme = gl.createTexture();
 
 		// Start each as a transparent pixel so it is renderable before its first upload.
 		const empty = new Uint8Array([0, 0, 0, 0]);
-		for (const texture of [this.frame, this.avatar, this.meme]) {
+		for (const texture of [this.frame, this.avatar]) {
 			gl.bindTexture(gl.TEXTURE_2D, texture);
 			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, empty);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -49,11 +45,10 @@ export class Textures {
 	close() {
 		this.gl.deleteTexture(this.frame);
 		this.gl.deleteTexture(this.avatar);
-		this.gl.deleteTexture(this.meme);
 	}
 }
 
-/** A tile's video: the latest frame, or the avatar without one, plus any meme on top. */
+/** A tile's video: the latest frame, or the avatar without one. */
 export class Video {
 	// We don't use the Video renderer that comes with hang because it assumes a single video source.
 	// So we use the Video class directly to get individual frames.
@@ -69,24 +64,16 @@ export class Video {
 	targetSize = new Signal<Vector>(Vector.create(128, 128));
 
 	// Time-based transition tracking (in milliseconds)
-	#memeTransition: DOMHighResTimeStamp = 0; // When meme started appearing/disappearing
 	#frameTransition: DOMHighResTimeStamp = 0;
 	frameActive: boolean = false;
 
 	// Computed opacity values (calculated once per frame instead of per pixel)
 	frameOpacity: number = 0;
-	memeOpacity: number = 0;
-
-	// Cached meme bounds (x_offset, y_offset, width_scale, height_scale)
-	#memeSize = new Signal<Vector | undefined>(undefined);
-	memeBounds = new Signal<Bounds | undefined>(undefined);
-	memeActive: Signal<boolean> = new Signal<boolean>(false);
-	memeChroma = false; // whether to use chroma key for greenscreen removal
 
 	/** This tile's textures on the live GL context, unset while it is lost. */
 	textures = new Signal<Textures | undefined>(undefined);
 
-	// Render avatars and emojis at this size
+	// Render avatars at this size
 	#renderSize = new Signal<number>(128);
 
 	constructor(broadcast: Broadcast) {
@@ -95,11 +82,8 @@ export class Video {
 		// Set up texture upload effects
 		this.broadcast.signals.run(this.#runTextures.bind(this));
 		this.broadcast.signals.run(this.#runFrame.bind(this));
-		this.broadcast.signals.run(this.#runMeme.bind(this));
-		this.broadcast.signals.run(this.#runMemeBounds.bind(this));
 		this.broadcast.signals.run(this.#runAvatar.bind(this));
 		this.broadcast.signals.run(this.#runTargetSize.bind(this));
-		this.broadcast.signals.run(this.#runMemeTransition.bind(this));
 
 		this.broadcast.signals.run(this.#runRenderSize.bind(this));
 	}
@@ -187,190 +171,6 @@ export class Video {
 		if (frame && textures) textures.upload(textures.frame, frame);
 	}
 
-	#runMeme(effect: Effect) {
-		const meme = effect.get(this.broadcast.meme);
-		if (!meme) return;
-
-		if ("element" in meme) {
-			this.#runMemeVideo(effect, meme);
-		} else {
-			this.#runMemeEmoji(effect, meme);
-		}
-	}
-
-	#runMemeVideo(effect: Effect, meme: Meme.Video) {
-		const element = meme.element;
-
-		// Monitor when the meme finishes playing, either by pausing (canceled) or ending.
-		// NOTE: iOS will pause on the second <video> tag.
-		// NOTE: The audio module calls play() only after connecting the the audio node.
-		const paused = new Signal(element.paused);
-		effect.event(element, "play", () => paused.set(false));
-		effect.event(element, "pause", () => {
-			if (this.broadcast.meme.peek() === meme) {
-				this.broadcast.meme.set(undefined); // Signal done
-			}
-		});
-
-		effect.cleanup(() => this.memeActive.set(false));
-
-		effect.run((effect) => {
-			if (effect.get(paused)) return; // Gate everything on the pause state
-
-			let first = true;
-
-			let cancel: number;
-			const onFrame = () => {
-				if (first) {
-					first = false;
-
-					// Check if the video has an alpha channel
-					// This only fails on Safari currently; no support for VP9+alpha
-					const frame = new VideoFrame(element);
-					if (frame.format?.endsWith("A")) {
-						this.memeChroma = false;
-					} else {
-						this.memeChroma = true;
-					}
-					frame.close();
-				}
-
-				// Don't render the frame until we start playing
-				if (element.currentTime > 0 && element.readyState > HTMLMediaElement.HAVE_CURRENT_DATA) {
-					this.memeActive.set(true);
-
-					const textures = this.textures.peek();
-					textures?.upload(textures.meme, element);
-				}
-
-				if (!element.paused && !element.ended) {
-					cancel = element.requestVideoFrameCallback(onFrame);
-				}
-			};
-
-			cancel = element.requestVideoFrameCallback(onFrame);
-
-			effect.cleanup(() => {
-				element.cancelVideoFrameCallback(cancel);
-			});
-
-			// Listen for loadedmetadata event to update meme size when dimensions are available
-			const updateSize = () => {
-				if (element.videoWidth && element.videoHeight) {
-					this.#memeSize.set(Vector.create(element.videoWidth, element.videoHeight));
-				}
-			};
-
-			// Check if already loaded
-			if (element.readyState >= 1) {
-				updateSize();
-			}
-
-			// Listen for metadata load
-			effect.event(element, "loadedmetadata", updateSize);
-		});
-	}
-
-	#runMemeBounds(effect: Effect) {
-		const meme = effect.get(this.broadcast.meme);
-		if (!meme) return;
-
-		const memeSize = effect.get(this.#memeSize);
-		if (!memeSize) return;
-
-		// Also react to bounds changes
-		const bounds = effect.get(this.broadcast.bounds);
-
-		const fit = "fit" in meme ? meme.fit : "contain";
-		const position = "position" in meme ? meme.position : "center";
-
-		// Calculate meme bounds based on fit and position
-		const aspectRatio = memeSize.x / memeSize.y;
-		const boundsAspectRatio = bounds.size.x / bounds.size.y;
-		let width: number;
-		let height: number;
-
-		if (fit === "contain") {
-			// Fit entire video within bounds
-			if (aspectRatio > boundsAspectRatio) {
-				width = 1.0;
-				height = boundsAspectRatio / aspectRatio;
-			} else {
-				height = 1.0;
-				width = aspectRatio / boundsAspectRatio;
-			}
-		} else if (fit === "cover") {
-			// cover: fill the bounds (may crop)
-			if (aspectRatio > boundsAspectRatio) {
-				height = 1.0;
-				width = aspectRatio / boundsAspectRatio;
-			} else {
-				width = 1.0;
-				height = boundsAspectRatio / aspectRatio;
-			}
-		} else {
-			throw new Error(`Unsupported fit: ${fit}`);
-		}
-
-		// Parse position string
-		let xPos = 0.5;
-		let yPos = 0.5;
-
-		const positionParts = position.toLowerCase().split(/\s+/);
-		for (const part of positionParts) {
-			if (part === "left") xPos = 0;
-			else if (part === "right") xPos = 1;
-			else if (part === "top") yPos = 0;
-			else if (part === "bottom") yPos = 1;
-		}
-
-		// Calculate offset in texture coordinates (0-1 range)
-		effect.set(
-			this.memeBounds,
-			new Bounds(Vector.create((1.0 - width) * xPos, (1.0 - height) * yPos), Vector.create(width, height)),
-		);
-	}
-
-	#runMemeEmoji(effect: Effect, meme: Meme.Audio) {
-		const emoji = meme.emoji;
-
-		this.memeChroma = false;
-
-		effect.run((effect) => {
-			// Audio meme - render emoji to texture
-			const textures = effect.get(this.textures);
-			if (!textures) return;
-
-			const size = effect.get(this.#renderSize);
-
-			// Create offscreen canvas
-			const canvas = document.createElement("canvas");
-			canvas.width = size;
-			canvas.height = size;
-			const ctx = canvas.getContext("2d");
-			if (!ctx) throw new Error("Failed to get context");
-
-			// Render emoji centered
-			ctx.textAlign = "center";
-			ctx.textBaseline = "middle";
-			ctx.font = `${size * 0.5}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-			// Shift down slightly to compensate for emoji baseline issues
-			ctx.fillText(emoji, size / 2, size * 0.56);
-
-			textures.upload(textures.meme, canvas);
-
-			this.#memeSize.set(Vector.create(size, size));
-		});
-
-		this.memeActive.set(true);
-		effect.cleanup(() => this.memeActive.set(false));
-	}
-
-	#runMemeTransition(effect: Effect) {
-		effect.get(this.memeActive);
-		this.#memeTransition = timestamp();
-	}
-
 	#runRenderSize(effect: Effect) {
 		const scale = effect.get(Settings.render.scale);
 		const target = effect.get(this.broadcast.bounds).size;
@@ -383,6 +183,5 @@ export class Video {
 	// Update opacity values based on current time (called once per frame)
 	tick(now: DOMHighResTimeStamp) {
 		this.frameOpacity = fade(this.frameActive, this.#frameTransition, now);
-		this.memeOpacity = fade(this.memeActive.peek(), this.#memeTransition, now);
 	}
 }

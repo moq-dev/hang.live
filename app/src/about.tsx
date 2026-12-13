@@ -79,7 +79,6 @@ function Demo(): JSX.Element {
 	const audioEnabled = solid(room.sound.enabled);
 	const enableAudio = () => {
 		room.sound.enabled.set(true);
-		room.sound.tts.enabled.set(true);
 	};
 
 	const random = () => (Math.random() > 0.5 ? -0.5 : 0.5) * (Math.random() * Math.random());
@@ -114,10 +113,6 @@ function Demo(): JSX.Element {
 	const six = room.create({
 		position: randomLeft(),
 		user: { name: "Oaf", avatar: "/avatar/39.svg" },
-	});
-
-	const seven = room.create({
-		position: { x: 0.25, y: 0, s: 1.5 },
 	});
 
 	// Every 1.5 seconds, perform the next action in the timeline.
@@ -176,36 +171,10 @@ function Demo(): JSX.Element {
 		() => two.chat.message.latest.set("oops wrong button"),
 		() => two.unshow(),
 		() => three.chat.typing.active.set(true),
-		() => three.chat.message.latest.set("dude"),
-		() => two.play(new URL("/meme/linus.mp4", import.meta.url)),
-		() => three.location.window.position.set(randomLocation()),
-		() => three.chat.typing.active.set(true),
-		() => three.chat.message.latest.set("omg"),
-		() => {},
-		() => {},
-		() => {},
-		() => two.chat.typing.active.set(true),
-		() => two.chat.message.latest.set("on second thought, maybe not"),
-		() => {},
-		() => three.chat.typing.active.set(true),
 		() => three.chat.message.latest.set("gotta run"),
 		() => room.remove("3"),
 		() => one.chat.typing.active.set(true),
 		() => one.chat.message.latest.set("lame"),
-		() => {},
-		() => one.chat.typing.active.set(true),
-		() => one.chat.message.latest.set("try typing /huh"),
-		() => {},
-		() => two.chat.typing.active.set(true),
-		() => two.chat.message.latest.set("/huh"),
-		() => two.location.window.position.set({ x: -0.5, y: 0 }),
-		() => one.chat.typing.active.set(true),
-		() => one.chat.message.latest.set("that's right, I added dumb memes"),
-		() => two.location.window.position.set({ x: 0.5, y: 0 }),
-		() => one.chat.typing.active.set(true),
-		() => one.chat.message.latest.set("and audio panning"),
-		() => two.chat.typing.active.set(true),
-		() => two.chat.message.latest.set("huh?"),
 		() => {},
 		() => one.chat.typing.active.set(true),
 		() => one.chat.message.latest.set("inviting the squad"),
@@ -229,30 +198,6 @@ function Demo(): JSX.Element {
 		() => two.chat.message.latest.set("good lord"),
 		() => {},
 		() => {},
-		() => six.chat.typing.active.set(true),
-		() => six.chat.message.latest.set("let's watch something"),
-		() => {
-			room.add("7", seven);
-			seven.play(new URL("/meme/bing-chilling.webm", import.meta.url));
-		},
-		() => {
-			one.location.window.position.set(randomLeft());
-			four.location.window.position.set(randomLeft());
-			six.location.window.position.set(randomLeft());
-		},
-		() => {
-			five.location.window.position.set(randomLeft());
-			two.chat.typing.active.set(true);
-			two.chat.message.latest.set("this shit again");
-		},
-		() => two.location.window.position.set(randomLeft()),
-		() => {},
-		() => {},
-		() => {},
-		() => {},
-		() => {},
-		() => {},
-		() => room.remove("7"),
 		() => one.chat.typing.active.set(true),
 		() => one.chat.message.latest.set("okay, that's enough of a demo"),
 		() => room.remove("4"),
@@ -262,7 +207,7 @@ function Demo(): JSX.Element {
 		() => one.chat.message.latest.set("there's a lot more, but it's hard to demo"),
 		() => {},
 		() => one.chat.typing.active.set(true),
-		() => one.chat.message.latest.set("[start a hang](https://hang.live/)"),
+		() => one.chat.message.latest.set("start a hang at hang.live"),
 		() => two.chat.typing.active.set(true),
 		() => two.chat.message.latest.set("bye!"),
 		() => room.remove("2"),

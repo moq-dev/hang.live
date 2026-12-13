@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 // Stored values from an older build or a hand-edited profile, loaded before the module reads them.
 localStorage.setItem("settings.microphone.gain", "NaN");
 localStorage.setItem("settings.camera.device", "cam");
+localStorage.setItem("settings.debug.tracks", "true");
 localStorage.setItem("settings.oauth.token", "jwt");
 localStorage.setItem("settings.oauth.verifier", "verifier");
 localStorage.setItem("settings.account.guest", "a.b.c");
@@ -21,6 +22,7 @@ test("credentials from builds with accounts are dropped while the profile and pr
 	}
 	expect(Settings.account.name.peek()).toBe("Alice");
 	expect(localStorage.getItem("settings.camera.device")).toBe("cam");
+	expect(localStorage.getItem("settings.debug.tracks")).toBe("true");
 });
 
 test("an avatar peers would not load becomes a bundled one", () => {
