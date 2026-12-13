@@ -168,8 +168,8 @@ export class Space {
 		}
 	}
 
-	// Cancel a touch only while a gesture holds a tile, so a swipe on no tile scrolls the profile page. The room's canvas
-	// sets `touch-action: none` instead, which keeps its background swipes from the browser.
+	// Cancel a touch only while a gesture holds a tile, so a swipe on no tile scrolls the profile page. The joined room's
+	// canvas sets `touch-action: none` instead (`App` in `sup.tsx`), which keeps its background swipes from the browser.
 	#onTouchStart(e: TouchEvent) {
 		if (this.#gesture.touchStart(this.#fingers(e.touches))) e.preventDefault();
 	}

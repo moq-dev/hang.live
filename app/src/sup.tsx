@@ -104,6 +104,12 @@ function App(props: {
 	});
 	onCleanup(() => room.close());
 
+	// A swipe or pinch on the joined room's background must not reach the browser, where pull-to-refresh or page zoom
+	// would drop or disrupt the call. Before joining, the same fixed canvas shows in the page margins and must scroll.
+	const element = props.canvas.element;
+	element.classList.add("touch-none");
+	onCleanup(() => element.classList.remove("touch-none"));
+
 	// Badge how many others are here, counting each participant once however many tiles they share.
 	const participants = solid(room.presence.count);
 	const badge = new Badge();
