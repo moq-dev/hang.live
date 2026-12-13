@@ -13,7 +13,3 @@ async function version(id: string) {
 test("reports the deployed Worker version ID", async () => {
 	expect(await version("2b9b1f2e-6a0c-4c6e-9a51-0d6f3c1f0b7a")).toBe("2b9b1f2e-6a0c-4c6e-9a51-0d6f3c1f0b7a");
 });
-
-test("reports dev when wrangler dev leaves the version ID empty", async () => {
-	expect(await version("")).toBe("dev");
-});

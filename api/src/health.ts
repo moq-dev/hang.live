@@ -5,7 +5,6 @@ export const router = rpc.router().get("/", async (c) => {
 	return c.json({
 		status: "ok",
 		timestamp: new Date().toISOString(),
-		// `wrangler dev` leaves the version ID empty.
-		version: c.env.VERSION.id || "dev",
+		version: c.env.VERSION.id,
 	});
 });
