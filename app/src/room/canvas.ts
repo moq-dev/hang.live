@@ -11,7 +11,7 @@ export function timestamp(): DOMHighResTimeStamp {
 	return Clock.now().since(Clock.Instant.ZERO).asMillis();
 }
 
-// How long a tile, its video, or its meme takes to fade in or out, in milliseconds.
+// How long a tile or its video takes to fade in or out, in milliseconds.
 const FADE = 300;
 
 /** The opacity at `now` of something fading in while `active`, or out otherwise, since `since`. */

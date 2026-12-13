@@ -58,7 +58,7 @@ export type Request = Position & { id?: string };
 export type Point = { x: number; y: number };
 
 /** A peer's window that a drag holds somewhere, addressed by the handle that peer publishes. */
-export type LivePeer = { handle: string; position: Position };
+type LivePeer = { handle: string; position: Position };
 
 /**
  * One datagram of pointer state, superseded by the next one or by the location snapshot.
@@ -129,7 +129,7 @@ const ChatSchema: z.ZodMiniType<ChatValue> = z.object({
 });
 
 /** The catalog's `hang` section, adding Hang's tracks to `@moq/room`'s. */
-export type HangCatalog = Metadata.HangCatalog & {
+type HangCatalog = Metadata.HangCatalog & {
 	/** A snapshot track of `LocationValue`s. */
 	location?: Metadata.TrackRef;
 	/** A datagram track of `LiveValue`s. A broadcast without it updates its window only on release. */
@@ -346,7 +346,7 @@ function serveLive(
 }
 
 /** The location and chat read from a watched broadcast, which stop updating on `close`. */
-export type ConsumedExtras = {
+type ConsumedExtras = {
 	location: LocationFields;
 	/** Whether the broadcast publishes its location, which a tool outside Hang, such as OBS, does not; true until its catalog says. */
 	located: Getter<boolean>;
@@ -547,15 +547,12 @@ const WINDOW_GAPS: Moq.StreamCode[] = [
 	Moq.StreamCode.GroupTooLarge,
 ];
 
-// Resolves once the event loop has run every microtask queued so far.
-const nextTask = () => Clock.yieldNow().then(() => true as const);
-
 /**
- * Show each message the window on `name` pushes, in order, clearing it once it leaves.
+ * Show the newest message the window on `name` pushes, clearing it once it leaves.
  *
  * Reads frames rather than `Chat.Consumer` events: a late joiner's first frame restates up to ten
- * seconds of history, and only its newest record may run, or a superseded meme command would play.
- * A later frame that restates several unseen records, after a delivery gap, runs every one of them.
+ * seconds of history, as does a frame after a delivery gap, and only its newest record may show,
+ * or superseded messages would flash and chime again.
  */
 function subscribeMessages(
 	broadcast: Moq.Broadcast.Consumer,
@@ -568,8 +565,6 @@ function subscribeMessages(
 	effect.spawn(async () => {
 		const decoder = new Json.Window.Decoder<unknown>();
 		let shown: number | undefined;
-		// Only the first frame restates history this viewer never watched live.
-		let joined = false;
 		try {
 			// Start at the newest window instead of replaying older ones.
 			const largest = await effect.race([track.largest()]);
@@ -605,13 +600,8 @@ function subscribeMessages(
 							}
 						}
 					}
-					if (!joined) pushed.splice(0, pushed.length - 1);
-					joined = true;
-
-					for (const [i, record] of pushed.entries()) {
-						// Signals coalesce writes, so let readers see each command before the next one,
-						// as they would had each arrived in its own packet.
-						if (i > 0 && !(await effect.race([nextTask()]))) return;
+					const record = pushed.at(-1);
+					if (record) {
 						shown = record.index;
 						// Forced, so the same text sent twice still shows twice.
 						latest.set(record.value, true);

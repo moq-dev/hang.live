@@ -20,6 +20,7 @@ declare namespace Cloudflare {
 		RELAY_SECRET: string;
 		PUBLIC: R2Bucket;
 		DB: D1Database;
+		VERSION: WorkerVersionMetadata;
 	}
 }
 interface Env extends Cloudflare.Env {}
