@@ -78,16 +78,17 @@ export default function Privacy() {
 					<h2 class="text-2xl font-semibold mb-4 underline decoration-link-hue underline-offset-2">
 						Service Providers
 					</h2>
-					<p class="mb-4">These services handle data on our behalf so hang.live can work and we can see how it is used:</p>
+					<p class="mb-4">
+						These services handle data on our behalf so hang.live can work and we can see how it is used:
+					</p>
 					<ul class="list-disc pl-6 space-y-2">
 						<li>
 							<strong>Cloudflare</strong> hosts the website and API. Cloudflare processes your requests,
 							including your IP address, and our API keeps operational logs.
 						</li>
 						<li>
-							<strong>Cloudflare Web Analytics</strong> counts page views and measures page performance
-							in aggregate. It sets no cookies and does not track you across sites or build visitor
-							profiles.
+							<strong>Cloudflare Web Analytics</strong> counts page views and measures page performance in
+							aggregate. It sets no cookies and does not track you across sites or build visitor profiles.
 						</li>
 						<li>
 							<strong>MoQ relays</strong> (<code>cdn.moq.dev</code>) carry everything you share in a hang:
