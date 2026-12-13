@@ -10,6 +10,11 @@ import * as Settings from "../src/settings";
 type Kind = "camera" | "microphone";
 type Mode = "live" | "hold" | "deny" | "missing";
 type CodecStage = "support" | "flush";
+/** A viewer milestone past a baseline: newer decoded video or audio, or newly heard sound. */
+export type Progress =
+	| { kind: "video"; since: number; frames: number }
+	| { kind: "audio"; since: number; bytes: number }
+	| { kind: "sound"; loud: number };
 const params = new URLSearchParams(location.search);
 const connection = new Moq.Connection({ url: new URL(params.get("relay") ?? ""), share: false });
 
@@ -96,18 +101,53 @@ if (local) {
 		controls,
 	);
 }
+// Counts render quanta louder than silence on the audio thread. Chromium's fake microphone beeps
+// only briefly, so sampling an analyser between polls misses every beep once polling slows.
+const LOUD = URL.createObjectURL(
+	new Blob(
+		[
+			`registerProcessor("loud", class extends AudioWorkletProcessor {
+				process([input]) {
+					let sum = 0;
+					let count = 0;
+					for (const channel of input) for (const sample of channel) sum += sample * sample, count++;
+					if (count && Math.sqrt(sum / count) > 0.001) this.port.postMessage(null);
+					return true;
+				}
+			});`,
+		],
+		{ type: "text/javascript" },
+	),
+);
 const effects = new Signals.Effect();
-let analyser: AnalyserNode | undefined;
+let loud = 0;
+// Why the loudness counter never started, so a silent timeout names the harness, not playback.
+let loudError: string | undefined;
+let context: BaseAudioContext | undefined;
 if (player)
 	effects.run((effect) => {
 		const root = effect.get(player.audio.out.root);
 		if (!root) return;
-		const node = root.context.createAnalyser();
-		root.connect(node);
-		analyser = node;
+		context = root.context;
 		effect.cleanup(() => {
-			root.disconnect(node);
-			analyser = undefined;
+			context = undefined;
+		});
+		effect.spawn(async () => {
+			const loaded = root.context.audioWorklet.addModule(LOUD).then(
+				() => true,
+				(error: unknown) => {
+					loudError = String(error);
+					return false;
+				},
+			);
+			if (!(await effect.race([loaded]))) return;
+			const node = new AudioWorkletNode(root.context, "loud", { numberOfOutputs: 0 });
+			node.port.onmessage = () => loud++;
+			root.connect(node);
+			effect.cleanup(() => {
+				root.disconnect(node);
+				node.port.close();
+			});
 		});
 	});
 function track(kind: Kind): MediaStreamTrack | undefined {
@@ -142,14 +182,28 @@ const harness = {
 		active?.stop();
 		active?.dispatchEvent(new Event("ended"));
 	},
+	/** Whether each term of `progress` holds yet. */
+	reached(progress: Progress): Record<string, boolean> {
+		switch (progress.kind) {
+			case "video":
+				return {
+					timestamp: (player?.video.out.timestamp.peek()?.asMillis() ?? 0) > progress.since + 100,
+					frames: (player?.video.out.stats.peek()?.frames ?? 0) > progress.frames,
+				};
+			case "audio":
+				return {
+					timestamp: (player?.audio.out.timestamp.peek()?.asMillis() ?? 0) > progress.since + 100,
+					bytes: (player?.audio.out.stats.peek()?.bytes ?? 0) > progress.bytes,
+				};
+			case "sound":
+				return { loud: loud > progress.loud };
+		}
+	},
 	state() {
-		const samples = new Float32Array(analyser?.fftSize ?? 0);
-		analyser?.getFloatTimeDomainData(samples);
-		const rms = samples.length
-			? Math.sqrt(samples.reduce((sum, sample) => sum + sample * sample, 0) / samples.length)
-			: 0;
 		return {
-			rms,
+			loud,
+			loudError,
+			audioContext: context && { state: context.state, time: context.currentTime },
 			encoded: { ...encoded },
 			camera: track("camera")?.id,
 			cameraError: local && Capture.failure(local.webcam.out.state.peek())?.message,
