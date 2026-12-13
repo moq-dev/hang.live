@@ -58,12 +58,6 @@ export class Room {
 			});
 		}
 
-		// Leaving drops every other tile at once; our own fade out as they're removed above.
-		this.#signals.run((effect) => {
-			if (effect.get(Local.join)) return;
-			for (const broadcast of this.space.clear()) broadcast.close();
-		});
-
 		// Discover remote broadcasts ourselves: `@moq/room`'s roster would open a second watch per
 		// broadcast, painting to a canvas Hang does not use.
 		this.#signals.run((effect) => {
@@ -106,13 +100,17 @@ export class Room {
 
 		this.#signals.run((effect) => {
 			if (effect.get(this.local.webcam.out.source) || effect.get(this.local.microphone.out.source)) {
-				void this.space.sound.notification("select");
+				void this.space.sound
+					.notification("select")
+					.catch((err) => console.warn("notification sound failed", err));
 			}
 		});
 
 		this.#signals.run((effect) => {
 			if (effect.get(this.local.screen.out.source)) {
-				void this.space.sound.notification("select");
+				void this.space.sound
+					.notification("select")
+					.catch((err) => console.warn("notification sound failed", err));
 			}
 		});
 	}

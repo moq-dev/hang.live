@@ -158,7 +158,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		if (!msg) return;
 
 		effect.set(this.message, text(msg));
-		void this.audio.sound.notification("chat");
+		void this.audio.sound.notification("chat").catch((err) => console.warn("notification sound failed", err));
 	}
 
 	// Decides the simulcast size to use based on the number of pixels.
