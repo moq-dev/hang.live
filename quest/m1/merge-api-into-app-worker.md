@@ -19,5 +19,4 @@ The app Worker at `hang.live` serves `/room/:room/join` and `/room/:room/externa
 
 ## Related
 
-- [Load the app across a deploy's version skew](/quest/m1/deploy-version-skew.md) - the same deploy path; a single Worker changes what skew remains
 - [Verify which API Worker version answered after deploy](/quest/m1/verify-api-version.md) - becomes moot if the API Worker retires

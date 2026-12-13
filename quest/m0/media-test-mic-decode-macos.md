@@ -1,13 +1,14 @@
-# [S] Fix the macOS "input controls recover capture and remote decoded media" failure
+# [S] Make the "input controls recover capture and remote decoded media" microphone wait fail fast and load-independent
 
 ## Goal
 
-`app/test/media.browser.ts` "input controls recover capture and remote decoded media" passes in `just ci` on every macOS host agents push from, so the pre-push hook stops failing on a clean `main`.
+`app/test/media.browser.ts` "input controls recover capture and remote decoded media" fails within seconds, naming the cause, when the host's Chromium `AudioContext` does not advance, and otherwise passes regardless of host load. No agent spends a 15 s timeout, or a pre-push run, discovering a host that can't play audio, and a busy host no longer fails the microphone decode wait.
 
 ## Plan
 
-- Found by [#178](https://github.com/moq-dev/hang.live/pull/178): on an Apple M4 Mac (macOS 26.6.2), a clean checkout of `main` at `e8d52a2` (after the moq 0.22 bump in [#161](https://github.com/moq-dev/hang.live/pull/161)) fails it, as does [#178](https://github.com/moq-dev/hang.live/pull/178)'s head, both times at the first `decoded("microphone")` wait (`media.browser.ts:172`, `waitForFunction` timing out at 15 s), while [#161](https://github.com/moq-dev/hang.live/pull/161) reported it passing on another Mac.
-- Make the failing wait report which condition never held (`audio` timestamp, `audioBytes`, or `rms`) and the viewer's audio state, then find the root cause, such as the capture `AudioContext` still running slower than real time on this host. Fix it in `moq-dev/moq` when the cause is there, without retries, sleeps, or looser assertions.
+- Evidence from [#178](https://github.com/moq-dev/hang.live/pull/178): on one Mac (Apple M4, macOS 26.6.2), headless Chromium's `AudioContext.currentTime` never advances (rate 0.00) for either the default sink or `sinkId: { type: "none" }`. This is a host audio-output stall, likely its Bluetooth default output, so the test can never pass there whatever the code does. On Linux host `mini` the test passes when idle, but failed once at load average ~10 at the first `decoded("microphone")` wait (`media.browser.ts`, `waitForFunction` timing out at 15 s).
+- Precondition: before the microphone cycles, have each page measure its `AudioContext` clock against `performance.now()` over a short window. If it does not advance, fail with an error naming the host audio-output stall and the measured rate, so it never reads as a decode bug.
+- Load: find which term of the microphone wait races under load: the viewer's `audio` timestamp passing the publisher's `encoded.microphone + 100`, `audioBytes` growth, or the analyser `rms`. Then make the wait depend on the event rather than wall time. For example, wait on the condition's own progress instead of a fixed budget, or compare against what the viewer has already rendered rather than the publisher's clock. Reproduce by slowing only the test's browsers (such as pinning them to one core with `taskset` on Linux), never by loading the host. Have a timeout report which term never held, along with the viewer's `AudioContext` state and `currentTime`. If the cause is in `moq-dev/moq`, fix it there. Use no retries, sleeps, or looser assertions.
 
 ## Related
 
