@@ -94,6 +94,12 @@ export class Sound {
 			const urls: readonly string[] = typeof url === "string" ? [url] : url;
 			load = Promise.all(urls.map((url) => this.load(url)));
 			this.#notifications.set(sound, load);
+
+			// Forget a failed load so the next notification fetches again once the network recovers.
+			const failed = load;
+			failed.catch(() => {
+				if (this.#notifications.get(sound) === failed) this.#notifications.delete(sound);
+			});
 		}
 
 		const buffers = await load;
@@ -111,6 +117,7 @@ export class Sound {
 
 	async load(url: string): Promise<AudioBuffer> {
 		const response = await fetch(url);
+		if (!response.ok) throw new Error(`failed to fetch ${url}: ${response.status}`);
 		const data = await response.arrayBuffer();
 		return await this.context.decodeAudioData(data);
 	}
