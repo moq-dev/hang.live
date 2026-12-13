@@ -28,9 +28,9 @@ export default function Web(props: { children: JSX.Element }) {
 						<span class="icon-[mdi--discord]" />
 					</a>
 				</Tooltip>
-				<Tooltip content="Open Source" position="top">
+				<Tooltip content="Source on GitHub" position="top">
 					<a
-						href="https://moq.dev"
+						href="https://github.com/moq-dev/hang.live"
 						target="_blank"
 						rel="noopener noreferrer"
 						class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"

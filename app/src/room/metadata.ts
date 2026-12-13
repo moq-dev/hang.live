@@ -16,9 +16,6 @@ import { Effect, type Getter, Signal } from "@moq/signals";
 import type * as Watch from "@moq/watch";
 import * as z from "zod/mini";
 
-/** A broadcast's user details, as `@moq/room` publishes them. */
-export type User = Metadata.User;
-
 /** Delivery priority shared with `@moq/room`'s metadata tracks. */
 const PRIORITY = Metadata.PRIORITY;
 

@@ -25,10 +25,6 @@ promote the legacy accounts/FakeRoom site first).
   - [`doc/setup/examples.md`](/moq/doc/setup/examples.md) and [`doc/index.md`](/moq/doc/index.md) (conferencing / `@moq/room` live
     demo)
   - [`demo/web/`](/moq/demo/web/README.md) ("Other demos" links on `moq.dev`)
-- Keep Hang's own landing links pointing to `https://moq.dev` and
-  `https://github.com/moq-dev/moq` so visitors can move cleanly between both
+- Keep Hang's own landing links pointing to `https://moq.dev`,
+  `https://github.com/moq-dev/moq`, and `https://github.com/moq-dev/hang.live` so visitors can move cleanly between both
   sites.
-
-## Required
-
-- [Clean start/join landing page and room-level Inspect MoQ](/quest/m1/start-join-landing-page.md) - ships the simplified showcase before updating `moq.dev` links
