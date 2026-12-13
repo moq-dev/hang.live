@@ -2,7 +2,7 @@
 
 ## Goal
 
-Every file agents load from this repository (`AGENTS.md` at all depths, `CONTRIBUTING.md`, `REVIEW.md`, skills, hook context) is concise, consistent, current with harness and model guidance, and effective against the evidence in PRs, reviews, and session transcripts since the baseline below. Cut and consolidate before adding rules, and replace enforceable prose with checks. Report quest-shipped stubs and user-level files as follow-ups. Record the new baseline here for the next run.
+Every file agents load from this repository (`AGENTS.md` at all depths, `CONTRIBUTING.md`, `REVIEW.md`, skills, hook context) is concise, consistent, current with harness and model guidance, and effective against the evidence in PRs, reviews, and session transcripts since the baseline below. Report session transcript evidence only as counts and paraphrase, never quotes. Cut and consolidate before adding rules, and replace enforceable prose with checks. Report quest-shipped stubs and user-level files as follow-ups. Record the new baseline here for the next run. When done, keep this quest: update the baseline in `## Plan` and move `## Required` and `## Scheduled` to the next milestone.
 
 ## Plan
 
