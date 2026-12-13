@@ -17,8 +17,7 @@ Split from the captions quest on 2026-11-26 (maintainer, `/quest-run`), when
   (rejected: hosted LLM now; leave it open). Scripted replies need no service
   or key and are enough to show `lookahead` and barge-in.
 - Decided 2026-12-12 (maintainer, `/quest-plan`): ✅ park this quest and drop
-  local TTS (`tts-phonon.md` deleted, `kokoro-js` and `speechSynthesis` removed
-  in [delete-memes-tts-and-markdown-chat](/quest/m1/delete-memes-tts-and-markdown-chat.md))
+  local TTS (`tts-phonon.md` deleted, `kokoro-js` and `speechSynthesis` removed)
   (rejected: keep `tts-phonon.md` active in `m2`). When resumed, generate bursts
   from pre-recorded audio or a lightweight service instead of shipping a local
   TTS model.
