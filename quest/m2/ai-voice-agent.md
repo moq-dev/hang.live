@@ -16,6 +16,12 @@ Split from the captions quest on 2026-11-26 (maintainer, `/quest-run`), when
   with local Phonon TTS now, a hosted LLM later if the demo earns it
   (rejected: hosted LLM now; leave it open). Scripted replies need no service
   or key and are enough to show `lookahead` and barge-in.
+- Decided 2026-12-12 (maintainer, `/quest-plan`): ✅ park this quest and drop
+  local TTS (`tts-phonon.md` deleted, `kokoro-js` and `speechSynthesis` removed
+  in [delete-memes-tts-and-markdown-chat](/quest/m1/delete-memes-tts-and-markdown-chat.md))
+  (rejected: keep `tts-phonon.md` active in `m2`). When resumed, generate bursts
+  from pre-recorded audio or a lightweight service instead of shipping a local
+  TTS model.
 - First, upstream in `moq-dev/moq`: add an agent kind to `@moq/room`'s path
   convention (`moq/js/room/src/path.ts`), such as `{identity}/agent.hang`
   under the summoner's existing publish grant. Today `parse()` accepts only
@@ -24,9 +30,8 @@ Split from the captions quest on 2026-11-26 (maintainer, `/quest-run`), when
   tile; reusing `screen` would collide with a live screen share. Bump the
   `moq/` pin once it lands.
 - Publish the agent as its own room broadcast from the summoning browser, like
-  a screen share. Generate its speech faster than realtime with the in-browser
-  engine [TTS on Phonon](/quest/m2/tts-phonon.md) adds, and publish each reply
-  as a burst.
+  a screen share. Publish each scripted reply faster than realtime as a burst
+  (from pre-recorded audio or a lightweight service once resumed).
 - The summoner's browser skips its own identity's announcements
   (`app/src/room/index.ts`), so add the agent's tile locally, the way
   `index.ts` adds the local screen share, and play it with the same buffered
@@ -46,9 +51,9 @@ Split from the captions quest on 2026-11-26 (maintainer, `/quest-run`), when
   speech with no work here.
 - Keep heavy AI assets lazy-loaded and out of the initial room bundle.
 
-## Required
+## Waiting
 
-- [TTS on Phonon](/quest/m2/tts-phonon.md) - the streaming in-browser speech engine the agent speaks with
+- Maintainer (action): resume this quest once the core MoQ showcase and upstream SDK quests finish, by deleting this item (set aside by the maintainer on 2026-12-12 when dropping local TTS)
 
 ## Related
 
