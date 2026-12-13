@@ -100,13 +100,17 @@ export class Room {
 
 		this.#signals.run((effect) => {
 			if (effect.get(this.local.webcam.out.source) || effect.get(this.local.microphone.out.source)) {
-				void this.space.sound.notification("select");
+				void this.space.sound
+					.notification("select")
+					.catch((err) => console.warn("notification sound failed", err));
 			}
 		});
 
 		this.#signals.run((effect) => {
 			if (effect.get(this.local.screen.out.source)) {
-				void this.space.sound.notification("select");
+				void this.space.sound
+					.notification("select")
+					.catch((err) => console.warn("notification sound failed", err));
 			}
 		});
 	}
