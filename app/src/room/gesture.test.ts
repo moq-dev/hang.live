@@ -295,3 +295,13 @@ test("a gesture that publishes nothing moves its tile without touching the place
 	expect(r.camera.position.peek().s).toBeGreaterThan(1);
 	expect(published.peek()).toBeUndefined();
 });
+
+test("a stray touch move leaves a tile the mouse holds alone", () => {
+	const peer = remote("a", 0, 0);
+	const r = room(peer);
+
+	r.gesture.down(at(100, 100));
+	expect(r.gesture.touchMove([finger(1, 700, 700)])).toBe(false);
+	expect(r.gesture.dragging).toBe(peer);
+	expect(peer.position.peek()).toMatchObject({ x: -0.4, y: -0.4 });
+});

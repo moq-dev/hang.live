@@ -179,15 +179,15 @@ export class Space {
 
 	#onTouchEnd(e: TouchEvent) {
 		const ended = Array.from(e.changedTouches, (touch) => touch.identifier);
-		const released = this.#gesture.touchEnd(ended, this.#fingers(e.touches));
-		this.#release(released);
-		if (released) e.preventDefault();
+		this.#release(this.#gesture.touchEnd(ended, this.#fingers(e.touches)));
+
+		// Cancel the last finger's lift even when no tile was held, so a tap on the canvas sends no emulated mouse
+		// events: they would leave a ghost cursor for peers. Scrolling has started by then, which cancels nothing.
+		if (e.touches.length === 0 && e.cancelable) e.preventDefault();
 	}
 
-	#onTouchCancel(e: TouchEvent) {
-		const released = this.#gesture.touchCancel();
-		this.#release(released);
-		if (released) e.preventDefault();
+	#onTouchCancel() {
+		this.#release(this.#gesture.touchCancel());
 	}
 
 	#fingers(touches: TouchList): Gesture.Touch[] {

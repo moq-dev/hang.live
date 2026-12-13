@@ -183,7 +183,8 @@ export class Gesture<T extends Tile> {
 
 	/** Follow the fingers still down, returning false when no tile is held. */
 	touchMove(touches: readonly Touch[]): boolean {
-		const tile = this.#dragging;
+		// A mouse drag may hold a tile while a stray touch moves.
+		const tile = this.#touches.size > 0 ? this.#dragging : undefined;
 		if (!tile) return false;
 
 		if (touches.length === 1) {
