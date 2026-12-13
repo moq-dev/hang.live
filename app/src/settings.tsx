@@ -28,7 +28,7 @@ function persisted<T extends string | number | boolean | undefined>(
 	parse: (stored: string | null) => T,
 ): Signal<T> {
 	const signal = new Signal(parse(localStorage.getItem(key)));
-	effect.subscribe(signal, (value) => {
+	effect.watch(signal, (value) => {
 		if (value === undefined || value === "") localStorage.removeItem(key);
 		else localStorage.setItem(key, value.toString());
 	});
