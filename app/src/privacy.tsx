@@ -6,7 +6,7 @@ export default function Privacy() {
 		<Layout>
 			<div class="max-w-4xl mx-auto px-6 py-12">
 				<h1 class="text-3xl font-bold mb-8">Privacy Policy</h1>
-				<p class="text-sm text-gray-600 mb-8">Last Updated: December 12, 2026</p>
+				<p class="text-sm text-gray-600 mb-8">Last Updated: December 13, 2026</p>
 
 				<section class="mb-8">
 					<h2 class="text-2xl font-semibold mb-4 underline decoration-link-hue underline-offset-2">
@@ -49,7 +49,7 @@ export default function Privacy() {
 					<ul class="list-disc pl-6 space-y-2">
 						<li>Store any video/audio/conversations</li>
 						<li>Collect payment or billing information</li>
-						<li>Track your activity or collect analytics</li>
+						<li>Track your activity across sites or build profiles of visitors</li>
 						<li>Use cookies for tracking or advertising</li>
 					</ul>
 				</section>
@@ -78,11 +78,17 @@ export default function Privacy() {
 					<h2 class="text-2xl font-semibold mb-4 underline decoration-link-hue underline-offset-2">
 						Service Providers
 					</h2>
-					<p class="mb-4">These services handle data on our behalf so hang.live can work:</p>
+					<p class="mb-4">
+						These services handle data on our behalf so hang.live can work and we can see how it is used:
+					</p>
 					<ul class="list-disc pl-6 space-y-2">
 						<li>
 							<strong>Cloudflare</strong> hosts the website and API. Cloudflare processes your requests,
 							including your IP address, and our API keeps operational logs.
+						</li>
+						<li>
+							<strong>Cloudflare Web Analytics</strong> counts page views and measures page performance in
+							aggregate. It sets no cookies and does not track you across sites or build visitor profiles.
 						</li>
 						<li>
 							<strong>MoQ relays</strong> (<code>cdn.moq.dev</code>) carry everything you share in a hang:
@@ -101,7 +107,7 @@ export default function Privacy() {
 							Everything you share in a hang, including your name and avatar, goes to everyone else in it
 						</li>
 						<li>We do not sell or rent your information</li>
-						<li>The service providers above process it only to run hang.live</li>
+						<li>The service providers above process it only to run hang.live and measure its traffic</li>
 						<li>We do not display ads or work with advertisers</li>
 						<li>Beyond that, we only disclose information if required by law</li>
 					</ul>

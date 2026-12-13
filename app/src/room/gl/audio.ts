@@ -61,8 +61,8 @@ export class AudioRenderer {
 
 		this.#program.use();
 
-		// Set time
-		this.#u_time.set(now);
+		// Set time in seconds, as the shader expects (now is milliseconds)
+		this.#u_time.set(now / 1000);
 
 		// Set projection matrix
 		this.#u_projection.set(camera.projection);
