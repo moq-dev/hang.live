@@ -3,7 +3,7 @@ import * as MoqAuth from "@moq/auth";
 import { Hono } from "hono";
 import { decodeJwt } from "jose";
 import * as Auth from "../src/auth";
-import { guestSchema } from "../src/client";
+import { guestSchema, isValidRoom } from "../src/client";
 import type RootContext from "../src/context";
 import * as Room from "../src/room";
 import { env } from "./harness";
@@ -34,8 +34,8 @@ async function join() {
 			await next();
 		})
 		.route("/room", Room.router);
-	const call = (body: object, token?: string) =>
-		app.request("/room/friends/join", {
+	const call = (body: object, token?: string, name = "friends") =>
+		app.request(`/room/${name}/join`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
 			body: JSON.stringify(body),
@@ -184,4 +184,21 @@ test("guest identities cannot become wildcard grants", () => {
 test("signing rejects a wildcard identity even outside the join route", async () => {
 	const { room } = await context();
 	await expect(room.sign("friends", "guest/**")).rejects.toThrow();
+});
+
+const dotSegments = [".", "..", "%2e%2e", "%2E", ""];
+const tooLong = "a".repeat(101);
+
+test("room names are 1 to 100 URL-safe characters and never a dot segment", () => {
+	for (const name of ["a", "friends", "my.room_1-x", "...", ".a", "a".repeat(100)])
+		expect(isValidRoom(name)).toBe(true);
+	for (const name of [...dotSegments, tooLong, "a/b", "a b"]) expect(isValidRoom(name)).toBe(false);
+});
+
+test("the join route refuses a name the form would refuse", async () => {
+	const { call } = await join();
+	// The URL parser collapses dot segments before routing, so only these reach the schema.
+	expect((await call({}, undefined, "..%2f")).status).toBe(400);
+	expect((await call({}, undefined, tooLong)).status).toBe(400);
+	expect((await call({}, undefined, "a".repeat(100))).status).toBe(200);
 });
