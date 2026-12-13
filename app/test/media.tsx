@@ -121,6 +121,8 @@ const LOUD = URL.createObjectURL(
 );
 const effects = new Signals.Effect();
 let loud = 0;
+// Why the loudness counter never started, so a silent timeout names the harness, not playback.
+let loudError: string | undefined;
 let context: BaseAudioContext | undefined;
 if (player)
 	effects.run((effect) => {
@@ -131,7 +133,14 @@ if (player)
 			context = undefined;
 		});
 		effect.spawn(async () => {
-			if (!(await effect.race([root.context.audioWorklet.addModule(LOUD).then(() => true)]))) return;
+			const loaded = root.context.audioWorklet.addModule(LOUD).then(
+				() => true,
+				(error: unknown) => {
+					loudError = String(error);
+					return false;
+				},
+			);
+			if (!(await effect.race([loaded]))) return;
 			const node = new AudioWorkletNode(root.context, "loud", { numberOfOutputs: 0 });
 			node.port.onmessage = () => loud++;
 			root.connect(node);
@@ -193,6 +202,7 @@ const harness = {
 	state() {
 		return {
 			loud,
+			loudError,
 			audioContext: context && { state: context.state, time: context.currentTime },
 			encoded: { ...encoded },
 			camera: track("camera")?.id,

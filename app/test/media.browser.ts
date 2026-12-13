@@ -112,28 +112,25 @@ Test.test(
 			const viewer = await browser.newPage();
 			const errors: string[] = [];
 			for (const page of [publisher, viewer]) page.on("pageerror", (error) => errors.push(error.message));
-			// Both pages capture or play through the host's default audio output. Where its clock stands
+			// Both pages capture or play through this browser and the host's default audio output. Where its clock stands
 			// still, no microphone check can ever pass, so name the host rather than time out on a decode.
-			await Promise.all(
-				[publisher, viewer].map(async (page) => {
-					const clock = await page.evaluate(async () => {
-						const context = new AudioContext({ latencyHint: "interactive" });
-						try {
-							const start = { audio: context.currentTime, wall: performance.now() };
-							await new Promise((resolve) => setTimeout(resolve, 1000));
-							const rate =
-								((context.currentTime - start.audio) * 1000) / (performance.now() - start.wall);
-							return { state: context.state, rate };
-						} finally {
-							await context.close();
-						}
-					});
-					if (clock.rate < 0.25)
-						throw new Error(
-							`This host's audio output is stalled: a ${clock.state} AudioContext advanced at ${clock.rate.toFixed(2)}x real time, so no audio can play`,
-						);
-				}),
-			);
+			const clock = await viewer.evaluate(async () => {
+				const context = new AudioContext({ latencyHint: "interactive" });
+				try {
+					// Opening the output device can take a while; only a running context's clock should move.
+					await Promise.race([context.resume(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+					const start = { audio: context.currentTime, wall: performance.now() };
+					await new Promise((resolve) => setTimeout(resolve, 1000));
+					const rate = ((context.currentTime - start.audio) * 1000) / (performance.now() - start.wall);
+					return { state: context.state, rate };
+				} finally {
+					await context.close();
+				}
+			});
+			if (clock.rate < 0.25)
+				throw new Error(
+					`This host's audio output is stalled: a ${clock.state} AudioContext advanced at ${clock.rate.toFixed(2)}x real time, so no audio can play`,
+				);
 			const url = new URL("test/media.html", base);
 			url.searchParams.set("relay", relayUrl);
 			for (const kind of ["camera", "microphone"] as const) {
