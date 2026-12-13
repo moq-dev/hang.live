@@ -207,7 +207,10 @@ test("a peer's stacking order and out-of-range scale never reach the UI", async 
 		expect(extras.location.peers.positions.peek()).toEqual({ a: { x: 0, y: 0, s: 0.25, id: "m1" } });
 
 		const live = { window: { x: 0, y: 0, z: 1e9, s: -3 }, peer: { handle: "a", position: { z: 1e9, s: 2 } } };
-		datagrams.append(Net.Time.Timestamp.now(), new TextEncoder().encode(JSON.stringify(live)));
+		datagrams.write({
+			timestamp: Net.Time.Timestamp.now(),
+			payload: new TextEncoder().encode(JSON.stringify(live)),
+		});
 		await flush();
 		expect(extras.location.live.window.peek()).toEqual({ x: 0, y: 0, s: 0.25 });
 		expect(extras.location.live.peer.peek()).toEqual({ handle: "a", position: { s: 2 } });
