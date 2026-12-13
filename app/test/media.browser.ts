@@ -294,14 +294,15 @@ Test.test(
 	"room tiles draw each peer through WebGL and again after a lost context",
 	async () => {
 		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
+		const errors: string[] = [];
+		const pages: Playwright.Page[] = [];
 		try {
-			const errors: string[] = [];
 			// SwiftShader fills the full-page canvas on the CPU every frame, which at the default
 			// 1280x720 starves both pages' encoders and decoders on a small CI runner.
 			const viewport = { width: 320, height: 240 };
 			const alice = await browser.newPage({ viewport });
 			const bob = await browser.newPage({ viewport });
-			const pages = [alice, bob];
+			pages.push(alice, bob);
 			for (const page of pages) {
 				page.on("pageerror", (error) => errors.push(error.message));
 				page.on("console", (message) => {
@@ -336,11 +337,11 @@ Test.test(
 
 			const before = await alice.evaluate(() => window.roomTest.state().remotes[0].textures);
 			await alice.evaluate(() => window.roomTest.lose());
-			await alice.waitForFunction(() => !window.roomTest.state().context);
+			await alice.waitForFunction(() => !window.roomTest.state().context, undefined, { timeout: 5_000 });
 			await alice.evaluate(() => window.roomTest.restore());
 			// Restoration finishes in an async event, so sample bob's encoder only once it has, or a frame
 			// encoded in between could seed the new textures and pass.
-			await alice.waitForFunction(() => window.roomTest.state().context);
+			await alice.waitForFunction(() => window.roomTest.state().context, undefined, { timeout: 5_000 });
 			await drawn(alice, bob, before);
 
 			for (const page of pages) {
@@ -349,8 +350,54 @@ Test.test(
 			}
 			Test.expect(errors).toEqual([]);
 		} catch (error) {
+			// A timed out wait names no failing condition, so report what each page last saw. The error
+			// and logs go first, and each probe gets 2 s, since a page whose main thread is stuck never
+			// answers it (the unanswered evaluate settles when finally closes the browser).
+			console.error(error);
+			console.error("page errors:", JSON.stringify(errors));
 			console.error(relayLog);
+			const states = await Promise.all(
+				pages.map(async (page) => {
+					let timer: ReturnType<typeof setTimeout> | undefined;
+					const silent = new Promise<string>((resolve) => {
+						timer = setTimeout(() => resolve("no answer within 2 s"), 2_000);
+					});
+					try {
+						return await Promise.race([
+							page.evaluate(() => window.roomTest?.state()).catch(String),
+							silent,
+						]);
+					} finally {
+						clearTimeout(timer);
+					}
+				}),
+			);
+			for (const [index, state] of states.entries()) {
+				console.error(`room page ${index} state:`, JSON.stringify(state));
+			}
 			throw error;
+		} finally {
+			await browser.close();
+		}
+	},
+	// Above the waitForFunction timeouts (10 + 5 + 5 + 10 s) plus launch, page loads, and the 2 s
+	// probes, so a timed out wait still prints its diagnostics before bun's limit.
+	60_000,
+);
+
+// The budget includes launching Chromium, which a loaded host can stretch past bun's 5 s default.
+Test.test(
+	"a browser without WebGL2 gets the room page's fallback",
+	async () => {
+		const browser = await launch(["--disable-webgl"]);
+		try {
+			const page = await browser.newPage();
+			const errors: string[] = [];
+			page.on("pageerror", (error) => errors.push(error.message));
+			await page.goto(new URL("@smoke", base).href);
+			Test.expect(await page.evaluate(() => !document.createElement("canvas").getContext("webgl2"))).toBe(true);
+			await page.getByRole("heading", { name: "WebGL2 is required" }).waitFor();
+			Test.expect(errors).toEqual([]);
 		} finally {
 			await browser.close();
 		}
@@ -358,72 +405,69 @@ Test.test(
 	30_000,
 );
 
-Test.test("a browser without WebGL2 gets the room page's fallback", async () => {
-	const browser = await launch(["--disable-webgl"]);
-	try {
-		const page = await browser.newPage();
-		const errors: string[] = [];
-		page.on("pageerror", (error) => errors.push(error.message));
-		await page.goto(new URL("@smoke", base).href);
-		Test.expect(await page.evaluate(() => !document.createElement("canvas").getContext("webgl2"))).toBe(true);
-		await page.getByRole("heading", { name: "WebGL2 is required" }).waitFor();
-		Test.expect(errors).toEqual([]);
-	} finally {
-		await browser.close();
-	}
-});
-
 // Whether the page's document came from a reload and finished loading; runs inside the page.
 const reloaded = () =>
 	document.readyState === "complete" &&
 	(performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type === "reload";
 
+// Like the fallback test, these budgets include launching Chromium.
 // While a deploy spreads, the single-page fallback answers a bundle the serving version lacks with index.html.
-Test.test("a page whose entry bundle fails to load reloads once", async () => {
-	const browser = await launch([]);
-	try {
-		const page = await browser.newPage();
-		const documents: string[] = [];
-		page.on("request", (request) => {
-			if (request.isNavigationRequest()) documents.push(request.url());
-		});
-		await page.route("**/src/index.tsx", (route) =>
-			route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html>" }),
-		);
-		await page.goto(base.href, { waitUntil: "commit" });
-		await page.waitForFunction(reloaded);
-		// The reloaded page failed the same way, and its error handler ran before its load event, without reloading.
-		Test.expect(documents).toEqual([base.href, base.href]);
-		Test.expect(await page.evaluate(() => sessionStorage.getItem("hang-reload"))).toContain(
-			new URL("src/index.tsx", base).href,
-		);
-	} finally {
-		await browser.close();
-	}
-});
-
-Test.test("a lazy chunk failing to load reloads once per entry bundle", async () => {
-	const browser = await launch([]);
-	try {
-		const page = await browser.newPage();
-		// A guard left by another entry bundle, as from the deploy before, must not block this page's reload.
-		await page.addInitScript(() => {
-			if ((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type !== "reload") {
-				sessionStorage.setItem("hang-reload", JSON.stringify(["https://hang.live/assets/index-previous.js"]));
-			}
-		});
-		await page.goto(base.href);
-		// Vite's preload helper dispatches this event when a lazy chunk's import rejects, and throws unless it is prevented.
-		const fail = () =>
-			page.evaluate(() => {
-				const event = new Event("vite:preloadError", { cancelable: true });
-				window.dispatchEvent(event);
-				return event.defaultPrevented;
+Test.test(
+	"a page whose entry bundle fails to load reloads once",
+	async () => {
+		const browser = await launch([]);
+		try {
+			const page = await browser.newPage();
+			const documents: string[] = [];
+			page.on("request", (request) => {
+				if (request.isNavigationRequest()) documents.push(request.url());
 			});
-		Test.expect(await fail()).toBe(true);
-		await page.waitForFunction(reloaded);
-		Test.expect(await fail()).toBe(false);
-	} finally {
-		await browser.close();
-	}
-});
+			await page.route("**/src/index.tsx", (route) =>
+				route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html>" }),
+			);
+			await page.goto(base.href, { waitUntil: "commit" });
+			await page.waitForFunction(reloaded);
+			// The reloaded page failed the same way, and its error handler ran before its load event, without reloading.
+			Test.expect(documents).toEqual([base.href, base.href]);
+			Test.expect(await page.evaluate(() => sessionStorage.getItem("hang-reload"))).toContain(
+				new URL("src/index.tsx", base).href,
+			);
+		} finally {
+			await browser.close();
+		}
+	},
+	30_000,
+);
+
+Test.test(
+	"a lazy chunk failing to load reloads once per entry bundle",
+	async () => {
+		const browser = await launch([]);
+		try {
+			const page = await browser.newPage();
+			// A guard left by another entry bundle, as from the deploy before, must not block this page's reload.
+			await page.addInitScript(() => {
+				if ((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type !== "reload") {
+					sessionStorage.setItem(
+						"hang-reload",
+						JSON.stringify(["https://hang.live/assets/index-previous.js"]),
+					);
+				}
+			});
+			await page.goto(base.href);
+			// Vite's preload helper dispatches this event when a lazy chunk's import rejects, and throws unless it is prevented.
+			const fail = () =>
+				page.evaluate(() => {
+					const event = new Event("vite:preloadError", { cancelable: true });
+					window.dispatchEvent(event);
+					return event.defaultPrevented;
+				});
+			Test.expect(await fail()).toBe(true);
+			await page.waitForFunction(reloaded);
+			Test.expect(await fail()).toBe(false);
+		} finally {
+			await browser.close();
+		}
+	},
+	30_000,
+);
