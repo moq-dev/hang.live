@@ -6,7 +6,7 @@ import * as Watch from "@moq/watch";
 import { type ChatFields, consumeExtras, type LocationFields } from "./metadata";
 
 /** Which remote broadcast to watch, and whether to download its audio and video. */
-export interface WatchBroadcastProps {
+interface WatchBroadcastProps {
 	connection: Moq.Connection;
 	name: Moq.Path.Valid;
 	/** Download and decode audio while true. */

@@ -12,7 +12,7 @@ import { Space } from "./space";
 import { WatchBroadcast } from "./watch";
 
 // What a room needs: the relay connection, canvas, sound, and our own broadcasts.
-export interface RoomProps {
+interface RoomProps {
 	connection: Moq.Connection;
 	canvas: Canvas;
 	sound: Sound;

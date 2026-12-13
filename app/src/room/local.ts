@@ -7,7 +7,7 @@ import Settings from "../settings";
 import { type ChatFields, chatFields, type LocationFields, locationFields, serveExtras } from "./metadata";
 
 /** Where and as whom we publish; an omitted name or avatar comes from the stored account. */
-export interface LocalProps {
+interface LocalProps {
 	connection?: Moq.Connection;
 	identity?: Signal<Moq.Path.Valid> | Moq.Path.Valid;
 	name?: Signal<string | undefined> | string;
@@ -163,7 +163,7 @@ export class Local {
 }
 
 /** What a local camera or screen source reads its media and user details from. */
-export interface HangLocalSourceProps {
+interface HangLocalSourceProps {
 	broadcast: Publish.Broadcast;
 	frame: Getter<VideoFrame | undefined>;
 	display: Getter<{ width: number; height: number } | undefined>;

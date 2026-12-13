@@ -9,7 +9,7 @@ import { onClickOutside, solid } from "../util/solid";
 export type Tab = "emoji" | "audio" | "video";
 
 // What the meme selector plays memes on and types into.
-export type MemeSelectorProps = {
+type MemeSelectorProps = {
 	broadcast: HangLocalSource;
 	chatInput: HTMLInputElement | undefined;
 	chatMessage: string;

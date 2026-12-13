@@ -16,7 +16,7 @@ const NOTIFICATIONS = {
 } as const;
 
 /** One of the app's notification sounds. */
-export type NotificationSound = keyof typeof NOTIFICATIONS;
+type NotificationSound = keyof typeof NOTIFICATIONS;
 const FADE_TIME = 0.2;
 
 /**
@@ -38,7 +38,7 @@ export function steer(effect: Effect, panner: StereoPannerNode, pan: number) {
 }
 
 /** Whether sound starts enabled. */
-export type SoundProps = {
+type SoundProps = {
 	enabled?: boolean | Signal<boolean>;
 };
 

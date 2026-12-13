@@ -14,7 +14,7 @@ import * as Physics from "./physics";
 import type { Sound } from "./sound";
 
 // Whether names show as on the profile page.
-export type SpaceProps = {
+type SpaceProps = {
 	profile?: boolean;
 };
 

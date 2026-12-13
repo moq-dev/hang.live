@@ -1,5 +1,5 @@
 // A video file and its MIME type, so the browser can pick a format it plays.
-export type FilePath = {
+type FilePath = {
 	path: string;
 	mime: string;
 };
@@ -24,7 +24,7 @@ export type VideoSource = {
 };
 
 // A meme sound file and the emoji shown while it plays.
-export type AudioSource = {
+type AudioSource = {
 	source: string;
 	emoji: string;
 };
