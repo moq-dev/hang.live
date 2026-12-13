@@ -2,7 +2,7 @@
 
 ## Goal
 
-Direct dependencies (package manifests, flake inputs, toolchains, CI actions, pins) are current, healthy, and worth their weight: review releases since the baseline for useful features, used deprecations, and removable workarounds; flag unmaintained upstreams; list held-back majors and what blocks them; drop dead weight. Non-trivial upgrades and replacements are follow-ups. Record the cutoff date below for the next run. When done, keep this quest: update the baseline in `## Plan` and move `## Required` and `## Scheduled` to the next milestone.
+Direct dependencies (package manifests, flake inputs, toolchains, CI actions, pins) are current, healthy, and worth their weight: review releases since the baseline for useful features, used deprecations, and removable workarounds; flag unmaintained upstreams; list held-back majors and what blocks them; drop dead weight. Non-trivial upgrades and replacements are follow-ups. Record the cutoff date below for the next run. When done, keep this quest: update the baseline in `## Plan`, move it into the next milestone's folder (`quest mv`), point `## Required` at the milestone just finished, and set a new `## Scheduled` date.
 
 ## Plan
 

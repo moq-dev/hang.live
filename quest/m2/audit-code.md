@@ -2,7 +2,7 @@
 
 ## Goal
 
-All code in `api/` and `app/` (scripts, recipes, flags, config keys, and routes included; `moq/`, dependencies, and generated files excluded) earns its complexity: delete dead private code, collapse overbuilt and duplicated code, drop lint suppressions that are no longer needed, and turn comments that excuse confusing code into refactors. Public API, flag, route, or feature changes are follow-ups. Record intentionally kept items below for the next run. When done, keep this quest: update the baseline in `## Plan` and move `## Required` and `## Scheduled` to the next milestone.
+All code in `api/` and `app/` (scripts, recipes, flags, config keys, and routes included; `moq/`, dependencies, and generated files excluded) earns its complexity: delete dead private code, collapse overbuilt and duplicated code, drop lint suppressions that are no longer needed, and turn comments that excuse confusing code into refactors. Public API, flag, route, or feature changes are follow-ups. Record intentionally kept items below for the next run. When done, keep this quest: update the baseline in `## Plan`, move it into the next milestone's folder (`quest mv`), point `## Required` at the milestone just finished, and set a new `## Scheduled` date.
 
 ## Plan
 

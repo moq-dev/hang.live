@@ -2,7 +2,7 @@
 
 ## Goal
 
-All docs outside `quest/` match the code: check claims, examples, commands, and links in the scope below against the code and fix errors in the same PR. Agent instructions belong to [Audit agent instructions](/quest/m2/audit-instructions.md). Record the audited commit below for the next run. When done, keep this quest: update the baseline in `## Plan` and move `## Required` and `## Scheduled` to the next milestone.
+All docs outside `quest/` match the code: check claims, examples, commands, and links in the scope below against the code and fix errors in the same PR. Agent instructions belong to [Audit agent instructions](/quest/m2/audit-instructions.md). Record the audited commit below for the next run. When done, keep this quest: update the baseline in `## Plan`, move it into the next milestone's folder (`quest mv`), point `## Required` at the milestone just finished, and set a new `## Scheduled` date.
 
 ## Plan
 

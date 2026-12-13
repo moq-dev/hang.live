@@ -2,7 +2,7 @@
 
 ## Goal
 
-The checks, tests, builds, and shipped artifacts each earn their cost: measure them against the baseline below, delete what does not pay for itself, move slow checks out of the gate, and fix regressions or add them as follow-ups. Feature, release-target, and build-vs-runtime trade-offs are maintainer decisions. Record new baselines and rejected approaches here for the next run. When done, keep this quest: update the baseline in `## Plan` and move `## Required` and `## Scheduled` to the next milestone.
+The checks, tests, builds, and shipped artifacts each earn their cost: measure them against the baseline below, delete what does not pay for itself, move slow checks out of the gate, and fix regressions or add them as follow-ups. Feature, release-target, and build-vs-runtime trade-offs are maintainer decisions. Record new baselines and rejected approaches here for the next run. When done, keep this quest: update the baseline in `## Plan`, move it into the next milestone's folder (`quest mv`), point `## Required` at the milestone just finished, and set a new `## Scheduled` date.
 
 ## Plan
 
