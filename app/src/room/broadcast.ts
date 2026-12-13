@@ -158,7 +158,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		const msg = effect.get(this.source.chat.message.latest);
 		if (!msg) return;
 
-		this.message.set(text(msg));
+		effect.set(this.message, text(msg));
 		void this.audio.sound.notification("chat");
 	}
 
