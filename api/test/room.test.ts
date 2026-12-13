@@ -48,7 +48,7 @@ async function join() {
 	return { key, auth, call, external };
 }
 
-type Joined = { url: string; relay: string; token: string; lifetime: number; path: string; guest?: string };
+type Joined = { relay: string; token: string; lifetime: number; path: string; guest?: string };
 type External = { relay: string; path: string; publish: string; subscribe: string; lifetime: number };
 
 test("join grants publishing only beneath the participant identity", async () => {
@@ -114,14 +114,11 @@ test("a guest rejoins as itself only with the credential it was issued", async (
 	expect(again.path).toBe(first.path);
 	expect(again.guest).toBe(first.guest);
 
-	// Another guest's path is visible to the whole room, so naming it proves nothing: it joins as a new guest.
-	const named = (await (await call({ guest: first.path })).json()) as Joined;
-	expect(named.path).not.toBe(first.path);
-	expect(guestSchema.safeParse(named.path).success).toBe(true);
+	// Another guest's path is visible to the whole room, so naming it proves nothing and is refused.
+	expect((await call({ guest: first.path })).status).toBe(400);
 
-	// Tabs open from before renewal dial the token-carrying URL as is.
 	expect(first.relay).toBe("https://relay.example/hang/friends");
-	expect(first.url).toBe(`https://relay.example/hang/friends?jwt=${first.token}`);
+	expect(first).not.toHaveProperty("url");
 });
 
 test("a forged or borrowed guest credential is refused", async () => {
