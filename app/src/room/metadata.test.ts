@@ -18,7 +18,7 @@ test("location edits keep an existing subscription alive", async () => {
 	const effect = new Effect();
 	try {
 		serveExtras(
-			{ net: new Signal<Net.Broadcast.Producer | undefined>(net), catalog },
+			{ out: { active: new Signal<Net.Broadcast.Producer | undefined>(net) }, catalog },
 			location,
 			chatFields(),
 			effect,
@@ -63,7 +63,12 @@ test("a window peers may not move hides its handle and echoes from them", async 
 	const local = locationFields();
 	local.window.handle.set("h1");
 	const effect = new Effect();
-	serveExtras({ net: new Signal<Net.Broadcast.Producer | undefined>(net), catalog }, local, chatFields(), effect);
+	serveExtras(
+		{ out: { active: new Signal<Net.Broadcast.Producer | undefined>(net) }, catalog },
+		local,
+		chatFields(),
+		effect,
+	);
 	const extras = consumeExtras(
 		{
 			out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
@@ -118,7 +123,12 @@ test("windowed chat delivers a repeated message twice", async () => {
 	const catalog = new Signal<ExtendedCatalog>({});
 	const local = chatFields();
 	const effect = new Effect();
-	serveExtras({ net: new Signal<Net.Broadcast.Producer | undefined>(net), catalog }, locationFields(), local, effect);
+	serveExtras(
+		{ out: { active: new Signal<Net.Broadcast.Producer | undefined>(net) }, catalog },
+		locationFields(),
+		local,
+		effect,
+	);
 	const extras = consumeExtras(
 		{
 			out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
@@ -171,12 +181,58 @@ test("a malformed location never reaches the UI", async () => {
 	}
 });
 
+test("a peer's stacking order and out-of-range scale never reach the UI", async () => {
+	const net = new Net.Broadcast.Producer();
+	const catalog = new Signal<ExtendedCatalog>({
+		hang: { location: { track: "hang/location.json" }, live: { track: "hang/live.json" } },
+	});
+	const snapshot = net.createTrack("hang/location.json", { timescale: Net.Time.Timescale.MILLI });
+	const datagrams = net.createDatagrams("hang/live.json", { timescale: Net.Time.Timescale.MILLI });
+	if (!snapshot || !datagrams) throw new Error("track already exists");
+	const publisher = new Json.Snapshot.Producer({ track: snapshot });
+	publisher.update(
+		{
+			window: { position: { x: 0.1, y: 0.2, z: 1e9, s: 1e9 } },
+			peers: { positions: { a: { x: 0, y: 0, z: 1e9, s: 0, id: "m1" } } },
+		},
+		Net.Time.Timestamp.now(),
+	);
+	const extras = consumeExtras(
+		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
+		new Signal(true),
+	);
+	try {
+		await flush();
+		expect(extras.location.window.position.peek()).toEqual({ x: 0.1, y: 0.2, s: 4 });
+		expect(extras.location.peers.positions.peek()).toEqual({ a: { x: 0, y: 0, s: 0.25, id: "m1" } });
+
+		const live = { window: { x: 0, y: 0, z: 1e9, s: -3 }, peer: { handle: "a", position: { z: 1e9, s: 2 } } };
+		datagrams.write({
+			timestamp: Net.Time.Timestamp.now(),
+			payload: new TextEncoder().encode(JSON.stringify(live)),
+		});
+		await flush();
+		expect(extras.location.live.window.peek()).toEqual({ x: 0, y: 0, s: 0.25 });
+		expect(extras.location.live.peer.peek()).toEqual({ handle: "a", position: { s: 2 } });
+	} finally {
+		extras.close();
+		publisher.finish();
+		datagrams.finish();
+		net.close();
+	}
+});
+
 test("a late joiner applies only the newest retained chat message", async () => {
 	const net = new Net.Broadcast.Producer();
 	const catalog = new Signal<ExtendedCatalog>({});
 	const local = chatFields();
 	const effect = new Effect();
-	serveExtras({ net: new Signal<Net.Broadcast.Producer | undefined>(net), catalog }, locationFields(), local, effect);
+	serveExtras(
+		{ out: { active: new Signal<Net.Broadcast.Producer | undefined>(net) }, catalog },
+		locationFields(),
+		local,
+		effect,
+	);
 	try {
 		await flush();
 		for (const text of ["hi", "/huh", "bye"]) {
@@ -222,9 +278,10 @@ test("a watcher recovers every chat message a delivery gap skipped", async () =>
 	// One group per header, each at its own millisecond.
 	const write = (ms: number, records: string[]) => {
 		const timestamp = Net.Time.Timestamp.fromMillis(ms);
-		const group = track.appendGroup(timestamp);
-		group.writeFrame({ payload: new TextEncoder().encode(JSON.stringify({ offset: 0, records })), timestamp });
-		return group;
+		return track.appendGroup({
+			payload: new TextEncoder().encode(JSON.stringify({ offset: 0, records })),
+			timestamp,
+		});
 	};
 
 	const group = write(1, ["hi"]);
@@ -246,7 +303,7 @@ test("a watcher recovers every chat message a delivery gap skipped", async () =>
 		expect(seen).toEqual(["hi"]);
 
 		// The group carrying `/huh` never arrives; the next one restates it beside `bye`.
-		group.abort(new Net.Error.Stream(Net.StreamCode.TooFarBehind));
+		group.abort();
 		write(2, ["hi", "/huh", "bye"]);
 		// One event-loop turn per recovered record, the yield the reader takes between them.
 		for (let i = 0; i < 3; i++) {
@@ -298,7 +355,12 @@ function live(datagrams = new Signal(true)) {
 	const catalog = new Signal<ExtendedCatalog>({});
 	const local = locationFields();
 	const effect = new Effect();
-	serveExtras({ net: new Signal<Net.Broadcast.Producer | undefined>(net), catalog }, local, chatFields(), effect);
+	serveExtras(
+		{ out: { active: new Signal<Net.Broadcast.Producer | undefined>(net) }, catalog },
+		local,
+		chatFields(),
+		effect,
+	);
 	const extras = consumeExtras(
 		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
 		datagrams,
@@ -321,10 +383,10 @@ test("live pointers and drags stream over datagrams and clear on release", async
 	using room = live();
 	await flush();
 	room.local.cursor.set({ x: 0.1, y: -0.2 });
-	room.local.peer.set({ handle: "peer", position: { x: 0.3, y: 0.4, z: 2, s: 1 } });
+	room.local.peer.set({ handle: "peer", position: { x: 0.3, y: 0.4, s: 1 } });
 	await flush();
 	expect(room.remote.cursor.peek()).toEqual({ x: 0.1, y: -0.2 });
-	expect(room.remote.peer.peek()).toEqual({ handle: "peer", position: { x: 0.3, y: 0.4, z: 2, s: 1 } });
+	expect(room.remote.peer.peek()).toEqual({ handle: "peer", position: { x: 0.3, y: 0.4, s: 1 } });
 
 	// Releasing sends the empty state, so viewers drop it without waiting to expire.
 	room.local.cursor.set(undefined);
@@ -380,15 +442,17 @@ test("a malformed live datagram is dropped and later ones still arrive", async (
 		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
 		new Signal(true),
 	);
-	const send = (value: unknown) =>
-		track.append(Net.Time.Timestamp.now(), new TextEncoder().encode(JSON.stringify(value)));
+	// Each datagram takes a fresh key, as the publisher's do.
+	let ms = 0;
+	const write = (payload: Uint8Array) => track.write({ timestamp: Net.Time.Timestamp.fromMillis(++ms), payload });
+	const send = (value: unknown) => write(new TextEncoder().encode(JSON.stringify(value)));
 	try {
 		await flush();
 		send({ cursor: { x: 0.1, y: 0.1 } });
 		await flush();
 		// A non-finite coordinate serializes as null.
 		send({ cursor: { x: Number.NaN, y: 0 } });
-		track.append(Net.Time.Timestamp.now(), new TextEncoder().encode("{not json"));
+		write(new TextEncoder().encode("{not json"));
 		await flush();
 		expect(extras.location.live.cursor.peek()).toEqual({ x: 0.1, y: 0.1 });
 
@@ -411,21 +475,20 @@ test("a live datagram arriving after a newer one is ignored", async () => {
 		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
 		new Signal(true),
 	);
-	const send = (sequence: bigint, value: unknown) =>
-		track.insert({
-			sequence,
-			timestamp: Net.Time.Timestamp.now(),
+	const send = (ms: number, value: unknown) =>
+		track.write({
+			timestamp: Net.Time.Timestamp.fromMillis(ms),
 			payload: new TextEncoder().encode(JSON.stringify(value)),
 		});
 	try {
 		await flush();
 		// The release overtakes the drag sent before it.
-		send(2n, {});
-		send(1n, { window: { x: 0.4, y: 0.4 } });
+		send(2, {});
+		send(1, { window: { x: 0.4, y: 0.4 } });
 		await flush();
 		expect(extras.location.live.window.peek()).toBeUndefined();
 
-		send(3n, { window: { x: 0.1, y: 0.1 } });
+		send(3, { window: { x: 0.1, y: 0.1 } });
 		await flush();
 		expect(extras.location.live.window.peek()).toEqual({ x: 0.1, y: 0.1 });
 	} finally {
