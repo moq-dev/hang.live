@@ -9,21 +9,13 @@ import { Canvas } from "./room/canvas";
 import { Sup } from "./sup";
 
 function Hang(): JSX.Element {
-	const background = (<canvas class="fixed inset-0 w-full h-full bg-black" />) as HTMLCanvasElement;
-
-	const canvas = new Canvas(background);
-	onCleanup(() => canvas.close());
-
 	return (
-		<>
-			{background}
-			<Router root={Root}>
-				<Route path="/" component={() => <About />} />
-				<Route path="/about" component={() => <About />} />
-				<Route path="/privacy" component={() => <Privacy />} />
-				<Route path="*" component={() => <Fallback canvas={canvas} />} />
-			</Router>
-		</>
+		<Router root={Root}>
+			<Route path="/" component={() => <About />} />
+			<Route path="/about" component={() => <About />} />
+			<Route path="/privacy" component={() => <Privacy />} />
+			<Route path="*" component={() => <Fallback />} />
+		</Router>
 	);
 }
 
@@ -37,12 +29,27 @@ function Root(props: RouteSectionProps): JSX.Element {
 	);
 }
 
-function Fallback(props: { canvas: Canvas }) {
+function Fallback() {
 	const path = useLocation();
 	return (
 		<Show when={path.pathname.startsWith("/@")} fallback={<NotFound />}>
-			<Sup canvas={props.canvas} room={path.pathname.slice(2)} />
+			<RoomCanvas>{(canvas) => <Sup canvas={canvas} room={path.pathname.slice(2)} />}</RoomCanvas>
 		</Show>
+	);
+}
+
+// The room's full-page WebGL canvas, created only once a room opens so other pages hold no GPU context.
+// It outlives a switch between rooms, since the `*` route stays mounted.
+function RoomCanvas(props: { children: (canvas: Canvas) => JSX.Element }): JSX.Element {
+	const background = (<canvas class="fixed inset-0 w-full h-full bg-black" />) as HTMLCanvasElement;
+	const canvas = new Canvas(background);
+	onCleanup(() => canvas.close());
+
+	return (
+		<>
+			{background}
+			{props.children(canvas)}
+		</>
 	);
 }
 

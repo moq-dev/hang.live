@@ -2,7 +2,7 @@
 
 ## Goal
 
-Debug mode's MoQ telemetry HUD grades each tile's health with `Hang.Health`
+The Inspect MoQ telemetry HUD grades each tile's health with `Hang.Health`
 (`healthy`, `degraded`, `unhealthy`, `unknown`) and shows its evidence on
 hover or expand, shows the local tiles' publish-side counters (frames, bytes,
 keyframes, skipped frames, target bitrate), shows each remote tile's
@@ -11,7 +11,7 @@ jitter.
 
 ## Plan
 
-`app/src/room/debug.ts` already shows, only while Debug is on: each remote
+`app/src/room/debug.ts` already shows, only while Inspect MoQ is on: each remote
 tile's renditions with the active one ringed, its pixel target, an amber flash
 on every HD ↔ SD switch, sparklines of video bitrate and frame rate with the
 decoders' late, stall, underrun, and skip counters, and a room-wide panel of
@@ -32,7 +32,7 @@ bump the pin and:
   misses groups that arrive too late to be read, so the trace stays flat
   through the dropouts it should explain;
   [#64](https://github.com/moq-dev/hang.live/pull/64) dropped that version.
-- Keep the zero-overhead rule: nothing subscribed or timed while Debug is off.
+- Keep the zero-overhead rule: nothing subscribed or timed while Inspect MoQ is off.
 
 ## Waiting
 

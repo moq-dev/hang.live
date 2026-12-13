@@ -5,6 +5,7 @@ import * as Util from "node:util";
 import * as Playwright from "playwright";
 import * as Vite from "vite";
 import { isRenderError } from "./console.ts";
+import type { Progress } from "./media.tsx";
 
 type Kind = "camera" | "microphone";
 const app = Path.resolve(import.meta.dir, "..");
@@ -111,6 +112,25 @@ Test.test(
 			const viewer = await browser.newPage();
 			const errors: string[] = [];
 			for (const page of [publisher, viewer]) page.on("pageerror", (error) => errors.push(error.message));
+			// Both pages capture or play through this browser and the host's default audio output. Where its clock stands
+			// still, no microphone check can ever pass, so name the host rather than time out on a decode.
+			const clock = await viewer.evaluate(async () => {
+				const context = new AudioContext({ latencyHint: "interactive" });
+				try {
+					// Opening the output device can take a while; only a running context's clock should move.
+					await Promise.race([context.resume(), new Promise((resolve) => setTimeout(resolve, 5000))]);
+					const start = { audio: context.currentTime, wall: performance.now() };
+					await new Promise((resolve) => setTimeout(resolve, 1000));
+					const rate = ((context.currentTime - start.audio) * 1000) / (performance.now() - start.wall);
+					return { state: context.state, rate };
+				} finally {
+					await context.close();
+				}
+			});
+			if (clock.rate < 0.25)
+				throw new Error(
+					`This host's audio output is stalled: a ${clock.state} AudioContext advanced at ${clock.rate.toFixed(2)}x real time, so no audio can play`,
+				);
 			const url = new URL("test/media.html", base);
 			url.searchParams.set("relay", relayUrl);
 			for (const kind of ["camera", "microphone"] as const) {
@@ -146,22 +166,38 @@ Test.test(
 				await publisher.waitForFunction((kind) => !window.mediaTest.state()[kind], kind);
 				Test.expect(await control(kind).getAttribute("aria-checked")).toBe("false");
 			};
+			// Wait until every term of `progress` holds on the viewer, naming on timeout those that never did.
+			const reached = async (progress: Progress) => {
+				try {
+					await viewer.waitForFunction(
+						(progress) => Object.values(window.mediaTest.reached(progress)).every(Boolean),
+						progress,
+						{ timeout: 15_000 },
+					);
+				} catch (error) {
+					if (!(error instanceof Playwright.errors.TimeoutError)) throw error;
+					const [terms, state] = await viewer.evaluate(
+						(progress) => [window.mediaTest.reached(progress), window.mediaTest.state()] as const,
+						progress,
+					);
+					const failed = Object.entries(terms).flatMap(([term, held]) => (held ? [] : [term]));
+					throw new Error(
+						`Viewer never reached ${failed.join(", ")} for ${JSON.stringify(progress)}, with AudioContext ${JSON.stringify(state.audioContext)}: ${JSON.stringify(state)}`,
+						{ cause: error },
+					);
+				}
+			};
 			const decoded = async (kind: Kind) => {
 				// Media encoded before this check may be an earlier capture's, so require newer media.
 				const since = await publisher.evaluate((kind) => window.mediaTest.state().encoded[kind], kind);
 				const before = await viewer.evaluate(() => window.mediaTest.state());
-				await viewer.waitForFunction(
-					({ kind, since, before }) => {
-						const state = window.mediaTest.state();
-						return kind === "camera"
-							? (state.video ?? 0) > since + 100 && (state.videoFrames ?? 0) > (before.videoFrames ?? 0)
-							: (state.audio ?? 0) > since + 100 &&
-									(state.audioBytes ?? 0) > (before.audioBytes ?? 0) &&
-									state.rms > 0.001;
-					},
-					{ kind, since, before },
-					{ timeout: 15_000 },
-				);
+				if (kind === "camera") {
+					await reached({ kind: "video", since, frames: before.videoFrames ?? 0 });
+					return;
+				}
+				await reached({ kind: "audio", since, bytes: before.audioBytes ?? 0 });
+				// Once the current capture is sounding, any later loud render quantum is its own.
+				await reached({ kind: "sound", loud: await viewer.evaluate(() => window.mediaTest.state().loud) });
 			};
 			for (let cycle = 0; cycle < 3; cycle++) {
 				for (const kind of ["camera", "microphone"] as const) {
@@ -294,14 +330,15 @@ Test.test(
 	"room tiles draw each peer through WebGL and again after a lost context",
 	async () => {
 		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
+		const errors: string[] = [];
+		const pages: Playwright.Page[] = [];
 		try {
-			const errors: string[] = [];
 			// SwiftShader fills the full-page canvas on the CPU every frame, which at the default
 			// 1280x720 starves both pages' encoders and decoders on a small CI runner.
 			const viewport = { width: 320, height: 240 };
 			const alice = await browser.newPage({ viewport });
 			const bob = await browser.newPage({ viewport });
-			const pages = [alice, bob];
+			pages.push(alice, bob);
 			for (const page of pages) {
 				page.on("pageerror", (error) => errors.push(error.message));
 				page.on("console", (message) => {
@@ -336,11 +373,11 @@ Test.test(
 
 			const before = await alice.evaluate(() => window.roomTest.state().remotes[0].textures);
 			await alice.evaluate(() => window.roomTest.lose());
-			await alice.waitForFunction(() => !window.roomTest.state().context);
+			await alice.waitForFunction(() => !window.roomTest.state().context, undefined, { timeout: 5_000 });
 			await alice.evaluate(() => window.roomTest.restore());
 			// Restoration finishes in an async event, so sample bob's encoder only once it has, or a frame
 			// encoded in between could seed the new textures and pass.
-			await alice.waitForFunction(() => window.roomTest.state().context);
+			await alice.waitForFunction(() => window.roomTest.state().context, undefined, { timeout: 5_000 });
 			await drawn(alice, bob, before);
 
 			for (const page of pages) {
@@ -349,8 +386,54 @@ Test.test(
 			}
 			Test.expect(errors).toEqual([]);
 		} catch (error) {
+			// A timed out wait names no failing condition, so report what each page last saw. The error
+			// and logs go first, and each probe gets 2 s, since a page whose main thread is stuck never
+			// answers it (the unanswered evaluate settles when finally closes the browser).
+			console.error(error);
+			console.error("page errors:", JSON.stringify(errors));
 			console.error(relayLog);
+			const states = await Promise.all(
+				pages.map(async (page) => {
+					let timer: ReturnType<typeof setTimeout> | undefined;
+					const silent = new Promise<string>((resolve) => {
+						timer = setTimeout(() => resolve("no answer within 2 s"), 2_000);
+					});
+					try {
+						return await Promise.race([
+							page.evaluate(() => window.roomTest?.state()).catch(String),
+							silent,
+						]);
+					} finally {
+						clearTimeout(timer);
+					}
+				}),
+			);
+			for (const [index, state] of states.entries()) {
+				console.error(`room page ${index} state:`, JSON.stringify(state));
+			}
 			throw error;
+		} finally {
+			await browser.close();
+		}
+	},
+	// Above the waitForFunction timeouts (10 + 5 + 5 + 10 s) plus launch, page loads, and the 2 s
+	// probes, so a timed out wait still prints its diagnostics before bun's limit.
+	60_000,
+);
+
+// The budget includes launching Chromium, which a loaded host can stretch past bun's 5 s default.
+Test.test(
+	"a browser without WebGL2 gets the room page's fallback",
+	async () => {
+		const browser = await launch(["--disable-webgl"]);
+		try {
+			const page = await browser.newPage();
+			const errors: string[] = [];
+			page.on("pageerror", (error) => errors.push(error.message));
+			await page.goto(new URL("@smoke", base).href);
+			Test.expect(await page.evaluate(() => !document.createElement("canvas").getContext("webgl2"))).toBe(true);
+			await page.getByRole("heading", { name: "WebGL2 is required" }).waitFor();
+			Test.expect(errors).toEqual([]);
 		} finally {
 			await browser.close();
 		}
@@ -358,72 +441,69 @@ Test.test(
 	30_000,
 );
 
-Test.test("a browser without WebGL2 gets the room page's fallback", async () => {
-	const browser = await launch(["--disable-webgl"]);
-	try {
-		const page = await browser.newPage();
-		const errors: string[] = [];
-		page.on("pageerror", (error) => errors.push(error.message));
-		await page.goto(new URL("@smoke", base).href);
-		Test.expect(await page.evaluate(() => !document.createElement("canvas").getContext("webgl2"))).toBe(true);
-		await page.getByRole("heading", { name: "WebGL2 is required" }).waitFor();
-		Test.expect(errors).toEqual([]);
-	} finally {
-		await browser.close();
-	}
-});
-
 // Whether the page's document came from a reload and finished loading; runs inside the page.
 const reloaded = () =>
 	document.readyState === "complete" &&
 	(performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type === "reload";
 
+// Like the fallback test, these budgets include launching Chromium.
 // While a deploy spreads, the single-page fallback answers a bundle the serving version lacks with index.html.
-Test.test("a page whose entry bundle fails to load reloads once", async () => {
-	const browser = await launch([]);
-	try {
-		const page = await browser.newPage();
-		const documents: string[] = [];
-		page.on("request", (request) => {
-			if (request.isNavigationRequest()) documents.push(request.url());
-		});
-		await page.route("**/src/index.tsx", (route) =>
-			route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html>" }),
-		);
-		await page.goto(base.href, { waitUntil: "commit" });
-		await page.waitForFunction(reloaded);
-		// The reloaded page failed the same way, and its error handler ran before its load event, without reloading.
-		Test.expect(documents).toEqual([base.href, base.href]);
-		Test.expect(await page.evaluate(() => sessionStorage.getItem("hang-reload"))).toContain(
-			new URL("src/index.tsx", base).href,
-		);
-	} finally {
-		await browser.close();
-	}
-});
-
-Test.test("a lazy chunk failing to load reloads once per entry bundle", async () => {
-	const browser = await launch([]);
-	try {
-		const page = await browser.newPage();
-		// A guard left by another entry bundle, as from the deploy before, must not block this page's reload.
-		await page.addInitScript(() => {
-			if ((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type !== "reload") {
-				sessionStorage.setItem("hang-reload", JSON.stringify(["https://hang.live/assets/index-previous.js"]));
-			}
-		});
-		await page.goto(base.href);
-		// Vite's preload helper dispatches this event when a lazy chunk's import rejects, and throws unless it is prevented.
-		const fail = () =>
-			page.evaluate(() => {
-				const event = new Event("vite:preloadError", { cancelable: true });
-				window.dispatchEvent(event);
-				return event.defaultPrevented;
+Test.test(
+	"a page whose entry bundle fails to load reloads once",
+	async () => {
+		const browser = await launch([]);
+		try {
+			const page = await browser.newPage();
+			const documents: string[] = [];
+			page.on("request", (request) => {
+				if (request.isNavigationRequest()) documents.push(request.url());
 			});
-		Test.expect(await fail()).toBe(true);
-		await page.waitForFunction(reloaded);
-		Test.expect(await fail()).toBe(false);
-	} finally {
-		await browser.close();
-	}
-});
+			await page.route("**/src/index.tsx", (route) =>
+				route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html>" }),
+			);
+			await page.goto(base.href, { waitUntil: "commit" });
+			await page.waitForFunction(reloaded);
+			// The reloaded page failed the same way, and its error handler ran before its load event, without reloading.
+			Test.expect(documents).toEqual([base.href, base.href]);
+			Test.expect(await page.evaluate(() => sessionStorage.getItem("hang-reload"))).toContain(
+				new URL("src/index.tsx", base).href,
+			);
+		} finally {
+			await browser.close();
+		}
+	},
+	30_000,
+);
+
+Test.test(
+	"a lazy chunk failing to load reloads once per entry bundle",
+	async () => {
+		const browser = await launch([]);
+		try {
+			const page = await browser.newPage();
+			// A guard left by another entry bundle, as from the deploy before, must not block this page's reload.
+			await page.addInitScript(() => {
+				if ((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type !== "reload") {
+					sessionStorage.setItem(
+						"hang-reload",
+						JSON.stringify(["https://hang.live/assets/index-previous.js"]),
+					);
+				}
+			});
+			await page.goto(base.href);
+			// Vite's preload helper dispatches this event when a lazy chunk's import rejects, and throws unless it is prevented.
+			const fail = () =>
+				page.evaluate(() => {
+					const event = new Event("vite:preloadError", { cancelable: true });
+					window.dispatchEvent(event);
+					return event.defaultPrevented;
+				});
+			Test.expect(await fail()).toBe(true);
+			await page.waitForFunction(reloaded);
+			Test.expect(await fail()).toBe(false);
+		} finally {
+			await browser.close();
+		}
+	},
+	30_000,
+);

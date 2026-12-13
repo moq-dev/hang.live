@@ -4,7 +4,7 @@ import { clampScale, type LocationFields, type Position } from "./metadata";
 import * as Peers from "./peers";
 import type { Deform } from "./physics";
 
-/** A tile gestures can move: our own broadcast, a remote peer's, or a fake one. */
+/** A tile gestures can move: our own broadcast or a remote peer's. */
 export type Tile = {
 	bounds: Signal<Bounds>;
 	/** Where the tile is headed, which is where it's drawn unless a peer places it elsewhere. */
@@ -13,7 +13,7 @@ export type Tile = {
 	zoomCenter: Signal<Vector>;
 	deform: Deform;
 	visible: Signal<boolean>;
-	source: Local | Remote | { role: "fake" };
+	source: Local | Remote;
 };
 
 /** Our own broadcast, which publishes its placement and carries the moves we ask of peers. */
