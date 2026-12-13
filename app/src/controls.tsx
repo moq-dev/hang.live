@@ -1,4 +1,4 @@
-import type { Getter } from "@moq/signals";
+import { Computed, type Getter } from "@moq/signals";
 import {
 	type Accessor,
 	createEffect,
@@ -282,9 +282,11 @@ function CaptureStatus(props: {
 
 // The microphone toggle and device picker, which retries a failed capture.
 export function Microphone(props: { local: Local }): JSX.Element {
+	const failed = new Computed((effect) => Capture.failure(effect.get(props.local.microphone.out.state)));
+	onCleanup(() => failed.close());
 	const retry = new Capture.Retry({
 		enabled: props.local.core.microphone.enabled,
-		error: props.local.microphone.out.error,
+		error: failed,
 		settings: [
 			Settings.microphone.device,
 			props.local.microphone.device.preferred,
@@ -297,7 +299,7 @@ export function Microphone(props: { local: Local }): JSX.Element {
 	};
 	const root = solid(props.local.camera.audio.root);
 	const source = solid(props.local.microphone.out.source);
-	const error = solid(props.local.microphone.out.error);
+	const error = solid(failed);
 
 	const [showMenu, setShowMenu] = createSignal(false);
 	const volume = solid(Settings.microphone.gain);
@@ -513,9 +515,11 @@ export function Microphone(props: { local: Local }): JSX.Element {
 
 // The camera toggle and device picker, which retries a failed capture.
 export function Camera(props: { local: Local; room?: Room }): JSX.Element {
+	const failed = new Computed((effect) => Capture.failure(effect.get(props.local.webcam.out.state)));
+	onCleanup(() => failed.close());
 	const retry = new Capture.Retry({
 		enabled: props.local.core.camera.enabled,
-		error: props.local.webcam.out.error,
+		error: failed,
 		settings: [Settings.camera.device, props.local.webcam.device.preferred, props.local.webcam.constraints],
 	});
 	onCleanup(() => retry.close());
@@ -524,7 +528,7 @@ export function Camera(props: { local: Local; room?: Room }): JSX.Element {
 	};
 	const media = solid(props.local.webcam.out.source);
 	const enabled = solid(props.local.core.camera.enabled);
-	const error = solid(props.local.webcam.out.error);
+	const error = solid(failed);
 
 	const [showMenu, setShowMenu] = createSignal(false);
 
