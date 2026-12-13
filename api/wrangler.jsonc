@@ -36,6 +36,11 @@
 		}
 	],
 
+	// Exposes the running Worker version ID to /health; bindings do not inherit, so each env repeats it.
+	"version_metadata": {
+		"binding": "VERSION"
+	},
+
 	// Environment variables for development
 	"vars": {
 		"API_URL": "http://localhost:3000",
@@ -66,6 +71,9 @@
 		// Staging, deployed from every merge to main, with its own data so its migrations and uploads never touch production's.
 		"staging": {
 			"name": "api-hang-staging",
+			"version_metadata": {
+				"binding": "VERSION"
+			},
 			"account_id": "dd618f5dbd5da77b8296f1613c301f5c",
 			"route": {
 				"pattern": "api.new.hang.live",
@@ -113,6 +121,9 @@
 		// Live/production environment overrides
 		"live": {
 			"name": "api-hang-live",
+			"version_metadata": {
+				"binding": "VERSION"
+			},
 			"account_id": "dd618f5dbd5da77b8296f1613c301f5c",
 			"route": {
 				"pattern": "api.hang.live",
