@@ -2,6 +2,7 @@ import * as Moq from "@moq/net";
 import * as Signals from "@moq/signals";
 import * as Watch from "@moq/watch";
 import * as SolidWeb from "solid-js/web";
+import * as Capture from "../src/capture";
 import * as Controls from "../src/controls";
 import * as Room from "../src/room/local";
 import * as Settings from "../src/settings";
@@ -151,8 +152,8 @@ const harness = {
 			rms,
 			encoded: { ...encoded },
 			camera: track("camera")?.id,
-			cameraError: local?.webcam.out.error.peek()?.message,
-			microphoneError: local?.microphone.out.error.peek()?.message,
+			cameraError: local && Capture.failure(local.webcam.out.state.peek())?.message,
+			microphoneError: local && Capture.failure(local.microphone.out.state.peek())?.message,
 			cameraDevices: local?.webcam.device.out.available.peek()?.length,
 			microphoneDevices: local?.microphone.device.out.available.peek()?.length,
 			selectedMicrophone: local?.microphone.device.out.available
@@ -163,8 +164,8 @@ const harness = {
 			held: held.length,
 			video: player?.video.out.timestamp.peek()?.asMillis(),
 			audio: player?.audio.out.timestamp.peek()?.asMillis(),
-			videoFrames: player?.video.out.stats.peek()?.frameCount,
-			audioBytes: player?.audio.out.stats.peek()?.bytesReceived,
+			videoFrames: player?.video.out.stats.peek()?.frames,
+			audioBytes: player?.audio.out.stats.peek()?.bytes,
 			videoError: player?.video.out.error.peek()?.message,
 			audioError: player?.audio.out.error.peek()?.message,
 		};
