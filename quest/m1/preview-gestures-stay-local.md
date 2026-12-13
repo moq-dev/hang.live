@@ -14,12 +14,16 @@ No single PR caused it: publishing gestures from the profile `Space` and the
 unconditional `preventDefault` on `touchstart` came from 2025 direct commits
 to `main` (`4da5c25`, `69f7eaa`) that
 https://github.com/moq-dev/hang.live/pull/63 carried into
-`app/src/room/gesture.ts` and `app/src/room/space.ts`.
+`app/src/room/gesture.ts` and `app/src/room/space.ts`, so the fixing PR says
+so under `## Caused by`.
 
 - `Gesture.#publish` writes the camera source's
   `location.window.position`, which the room's tile reads on join, while
   `LocalPreview` resets only the preview tile after 2 s. Skip publishing when
   the `Space` is in profile mode.
-- In `Space.#onTouchStart`, call `preventDefault` only when
-  `gesture.touchStart` grabbed a tile, and likewise on `touchend`.
-- Unit-test both in `app/src/room/gesture.test.ts`.
+- `Space` cancels a touch event only while `Gesture` holds a tile: have
+  `touchStart`, `touchMove`, and `touchEnd` report that, with `touchMove`
+  returning `false` when nothing is held, replacing the unconditional
+  `preventDefault` calls in `Space`.
+- Unit-test the held-tile results and the profile-mode publish skip in
+  `app/src/room/gesture.test.ts`.

@@ -16,4 +16,3 @@ the loads even when it rejects, and `load` decodes a non-OK response.
 - Throw on a non-OK response in `load`, evict the cache entry when the load
   rejects, and catch the rejection where `notification` is fired with `void`
   (`app/src/room/broadcast.ts`, `app/src/room/index.ts`).
-- Unit-test that a failed load is retried on the next notification.
