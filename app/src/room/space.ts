@@ -57,6 +57,7 @@ export class Space {
 			joined: this.lookup,
 			viewport: canvas.viewport,
 			stack: this.#stack,
+			publish: !this.profile,
 		});
 
 		this.#signals.run(this.#runRenderers.bind(this));
@@ -167,9 +168,9 @@ export class Space {
 		}
 	}
 
+	// Cancel a touch only while a gesture holds a tile, so a swipe on no tile still scrolls the page.
 	#onTouchStart(e: TouchEvent) {
-		if (e.touches.length > 0) e.preventDefault();
-		this.#gesture.touchStart(this.#fingers(e.touches));
+		if (this.#gesture.touchStart(this.#fingers(e.touches))) e.preventDefault();
 	}
 
 	#onTouchMove(e: TouchEvent) {
@@ -178,13 +179,15 @@ export class Space {
 
 	#onTouchEnd(e: TouchEvent) {
 		const ended = Array.from(e.changedTouches, (touch) => touch.identifier);
-		this.#release(this.#gesture.touchEnd(ended, this.#fingers(e.touches)));
-		if (e.touches.length === 0) e.preventDefault();
+		const released = this.#gesture.touchEnd(ended, this.#fingers(e.touches));
+		this.#release(released);
+		if (released) e.preventDefault();
 	}
 
 	#onTouchCancel(e: TouchEvent) {
-		this.#release(this.#gesture.touchCancel());
-		e.preventDefault();
+		const released = this.#gesture.touchCancel();
+		this.#release(released);
+		if (released) e.preventDefault();
 	}
 
 	#fingers(touches: TouchList): Gesture.Touch[] {

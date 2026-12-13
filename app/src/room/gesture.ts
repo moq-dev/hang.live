@@ -63,6 +63,8 @@ type GestureProps<T extends Tile> = {
 	/** The canvas size, which positions are relative to. */
 	viewport: Signal<Vector>;
 	stack: Stack;
+	/** Whether gestures publish placements, which a profile preview's tile must not: the room's tile reads them on join. */
+	publish: boolean;
 };
 
 /** The room's mouse and touch gestures: dragging, wheel and pinch zoom, and the moves they ask of peers. */
@@ -149,17 +151,21 @@ export class Gesture<T extends Tile> {
 		return tile;
 	}
 
-	/** Start a touch gesture with every finger now down: one drags and two pinch. */
-	touchStart(touches: readonly Touch[]) {
+	/** Start a touch gesture with every finger now down, one dragging and two pinching, and return whether it holds a tile. */
+	touchStart(touches: readonly Touch[]): boolean {
 		this.#touches = new Set(touches.map((touch) => touch.id));
 
 		if (touches.length === 1) {
 			this.down(touches[0].point);
-			return;
+		} else if (touches.length === 2) {
+			this.#pinchStart(touches[0], touches[1]);
 		}
-		if (touches.length !== 2) return;
 
-		const [a, b] = touches;
+		return this.#dragging !== undefined;
+	}
+
+	// Pinch the tile between `a` and `b`, unless it's locked or there is none.
+	#pinchStart(a: Touch, b: Touch) {
 		const tile = this.at(middle(a.point, b.point));
 		if (!tile || locked(tile)) return;
 
@@ -175,12 +181,10 @@ export class Gesture<T extends Tile> {
 		this.#props.stack.raise(tile.position);
 	}
 
-	/** Follow the fingers still down, returning false when no touch gesture is active. */
+	/** Follow the fingers still down, returning false when no tile is held. */
 	touchMove(touches: readonly Touch[]): boolean {
-		if (this.#touches.size === 0) return false;
-
 		const tile = this.#dragging;
-		if (!tile) return true;
+		if (!tile) return false;
 
 		if (touches.length === 1) {
 			this.#follow(tile, touches[0].point);
@@ -301,6 +305,8 @@ export class Gesture<T extends Tile> {
 
 	// Publish where `tile` sits: our own directly, and a remote one by asking its peer.
 	#publish(tile: T) {
+		if (!this.#props.publish) return;
+
 		const position = tile.position.peek();
 		const source = tile.source;
 
