@@ -1,15 +1,13 @@
 import * as Clock from "@moq/clock";
 import { Effect } from "@moq/signals";
 import { type JSX, onCleanup, Show } from "solid-js";
-import * as Api from "../api";
 import { Camera, Microphone } from "../controls";
+import { randomAvatar, randomName } from "../random";
 import { Canvas } from "../room/canvas";
 import type { HangLocalSource, Local } from "../room/local";
 import { Sound } from "../room/sound";
 import { Space } from "../room/space";
 import Settings from "../settings";
-import { solid } from "../util/solid";
-import Tooltip from "./tooltip";
 
 /** The local user's profile editor with a live preview tile; pass the page's `sound` when it has one to share. */
 export default function Profile(props: { local: Local; sound?: Sound }): JSX.Element {
@@ -23,7 +21,7 @@ export default function Profile(props: { local: Local; sound?: Sound }): JSX.Ele
 		const avatar = Settings.account.avatar.peek();
 
 		while (true) {
-			const newAvatar = Api.randomAvatar();
+			const newAvatar = randomAvatar();
 			if (newAvatar !== avatar) {
 				Settings.account.avatar.set(newAvatar);
 				break;
@@ -35,7 +33,7 @@ export default function Profile(props: { local: Local; sound?: Sound }): JSX.Ele
 		const name = Settings.account.name.peek();
 
 		while (true) {
-			const newName = Api.randomName();
+			const newName = randomName();
 			if (newName !== name) {
 				Settings.account.name.set(newName);
 				break;
@@ -43,13 +41,11 @@ export default function Profile(props: { local: Local; sound?: Sound }): JSX.Ele
 		}
 	};
 
-	const authenticated = solid(Api.client.authenticated);
-
 	return (
 		<div class="flex flex-col items-center mb-4 space-y-4">
 			<div class="flex self-start items-center gap-2 text-xl font-semibold mb-4 underline decoration-blue-500/80 underline-offset-2">
 				<span class="icon-[mdi--account] text-blue-500" />
-				Your <Show when={!authenticated()}>Guest</Show> Profile
+				Your Profile
 			</div>
 
 			{/* Avatar/Video Preview */}
@@ -64,39 +60,27 @@ export default function Profile(props: { local: Local; sound?: Sound }): JSX.Ele
 			<div class="flex gap-3 justify-center mb-6">
 				<Microphone local={props.local} />
 				<Camera local={props.local} />
-				<Show when={authenticated()}>
-					<Tooltip content="Edit your profile" position="top">
-						<a
-							href="/account"
-							class="text-gray-400 hover:text-white transition-colors flex center hover:bg-gray-700 p-2 rounded-md"
-						>
-							<span class="icon-[mdi--account-edit]" />
-						</a>
-					</Tooltip>
-				</Show>
 			</div>
 
-			<Show when={!authenticated()}>
-				<div class="flex gap-3">
-					<button
-						type="button"
-						onClick={handleRandomAvatar}
-						class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer flex items-center gap-2"
-					>
-						<span class="icon-[mdi--dice-multiple] w-4 h-4" />
-						Avatar
-					</button>
+			<div class="flex gap-3">
+				<button
+					type="button"
+					onClick={handleRandomAvatar}
+					class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer flex items-center gap-2"
+				>
+					<span class="icon-[mdi--dice-multiple] w-4 h-4" />
+					Avatar
+				</button>
 
-					<button
-						type="button"
-						onClick={handleRandomName}
-						class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer flex items-center gap-2"
-					>
-						<span class="icon-[mdi--dice-multiple] w-4 h-4" />
-						Name
-					</button>
-				</div>
-			</Show>
+				<button
+					type="button"
+					onClick={handleRandomName}
+					class="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer flex items-center gap-2"
+				>
+					<span class="icon-[mdi--dice-multiple] w-4 h-4" />
+					Name
+				</button>
+			</div>
 		</div>
 	);
 }

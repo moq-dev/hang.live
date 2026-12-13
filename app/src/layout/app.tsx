@@ -1,23 +1,20 @@
 import type * as Moq from "@moq/net";
-import { createResource, createSignal, type JSX, onCleanup, Show } from "solid-js";
-import * as Api from "../api";
-import Login from "../components/login";
+import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import Tooltip from "../components/tooltip";
 import { isMobile } from "../util/mobile";
-import { solid } from "../util/solid";
 import { Logo } from "./logo";
 
 // The layout inside a room, under its header.
-export default function App(props: { children: JSX.Element; connection: Moq.Connection; room: string }) {
+export default function App(props: { children: JSX.Element; connection: Moq.Connection }) {
 	return (
 		<div class="p-4 mx-auto w-full flex flex-col min-h-screen">
-			<Header connection={props.connection} room={props.room} />
+			<Header connection={props.connection} />
 			{props.children}
 		</div>
 	);
 }
 
-function Header(props: { connection: Moq.Connection; room: string }) {
+function Header(props: { connection: Moq.Connection }) {
 	const mobile = isMobile();
 	const [showMobileNav, setShowMobileNav] = createSignal(false);
 
@@ -46,7 +43,7 @@ function Header(props: { connection: Moq.Connection; room: string }) {
 											animation: "slideInFromRight 0.3s ease-out",
 										}}
 									>
-										<RoomNav room={props.room} />
+										<RoomNav />
 									</div>
 									<button
 										type="button"
@@ -97,24 +94,14 @@ function Header(props: { connection: Moq.Connection; room: string }) {
 					}
 				>
 					{/* Desktop: Show all nav items */}
-					<RoomNav room={props.room} />
-					<Tooltip content="Account settings" position="bottom">
-						<a
-							href="/account"
-							rel="noopener"
-							target="_blank"
-							class="p-2 text-white hover:text-gray-300 hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-						>
-							<span class="icon-[mdi--account]" />
-						</a>
-					</Tooltip>
+					<RoomNav />
 				</Show>
 			</nav>
 		</header>
 	);
 }
 
-function RoomNav(props: { room: string }) {
+function RoomNav() {
 	const [copied, setCopied] = createSignal<"copied" | "failed" | undefined>(undefined);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	onCleanup(() => clearTimeout(timer));
@@ -137,13 +124,12 @@ function RoomNav(props: { room: string }) {
 		<>
 			<Tooltip content="Leave" position="bottom">
 				<a
-					href="/home"
+					href="/"
 					class="p-2 text-white hover:text-red-500 hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
 				>
 					<span class="icon-[mdi--exit-run]" />
 				</a>
 			</Tooltip>
-			<FavoriteButton room={props.room} />
 			<Tooltip
 				content={
 					copied() === "copied"
@@ -166,124 +152,6 @@ function RoomNav(props: { room: string }) {
 					<span class="icon-[mdi--share-variant]" />
 				</button>
 			</Tooltip>
-		</>
-	);
-}
-
-function FavoriteButton(props: { room: string }) {
-	const [isToggling, setIsToggling] = createSignal(false);
-	const [showLoginPrompt, setShowLoginPrompt] = createSignal(false);
-	const authenticated = solid(Api.client.authenticated);
-
-	const [isFavorite, { refetch }] = createResource(
-		() => (authenticated() ? props.room : null),
-		async (room) => {
-			if (!room) return false;
-			try {
-				const response = await Api.client.routes.fave[":room"].$get({
-					param: { room },
-				});
-				if (response.ok) {
-					const data = await response.json();
-					return data.is_favorite;
-				}
-			} catch (error) {
-				console.error("Failed to fetch favorite status:", error);
-			}
-			return false;
-		},
-	);
-
-	const toggleFavorite = async () => {
-		if (!props.room || isToggling()) return;
-
-		if (!authenticated()) {
-			setShowLoginPrompt(true);
-			return;
-		}
-
-		setIsToggling(true);
-		try {
-			const response = isFavorite()
-				? await Api.client.routes.fave[":room"].remove.$post({
-						param: { room: props.room },
-					})
-				: await Api.client.routes.fave[":room"].add.$post({
-						param: { room: props.room },
-					});
-			if (response.ok) {
-				refetch();
-			}
-		} catch (error) {
-			console.error("Failed to toggle favorite:", error);
-		} finally {
-			setIsToggling(false);
-		}
-	};
-
-	return (
-		<>
-			<Tooltip
-				content={
-					!authenticated()
-						? "Sign in to favorite hangs"
-						: isFavorite.loading
-							? "Loading..."
-							: isFavorite()
-								? "Remove from favorites"
-								: "Add to favorites"
-				}
-				position="bottom"
-			>
-				<button
-					type="button"
-					onClick={toggleFavorite}
-					disabled={isFavorite.loading || isToggling()}
-					class="p-2 text-white hover:text-yellow-400 hover:bg-gray-700 rounded-lg transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-					classList={{
-						"text-yellow-400": authenticated() && isFavorite() && !isFavorite.loading,
-						"text-gray-400": !authenticated(),
-					}}
-				>
-					<Show when={authenticated()} fallback={<span class="icon-[mdi--heart-outline]" />}>
-						<Show
-							when={!isFavorite.loading}
-							fallback={<span class="icon-[mdi--heart-outline] animate-pulse" />}
-						>
-							<Show when={isFavorite()} fallback={<span class="icon-[mdi--heart-outline]" />}>
-								<span class="icon-[mdi--heart] text-red-400" />
-							</Show>
-						</Show>
-					</Show>
-				</button>
-			</Tooltip>
-
-			<Show when={showLoginPrompt()}>
-				<div
-					class="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-					onClick={() => setShowLoginPrompt(false)}
-					onKeyDown={(e) => e.key === "Escape" && setShowLoginPrompt(false)}
-					role="dialog"
-					tabIndex={-1}
-				>
-					<div
-						class="max-w-sm w-full mx-4"
-						onClick={(e) => e.stopPropagation()}
-						onKeyDown={(e) => e.stopPropagation()}
-						role="document"
-					>
-						<div class="text-center text-lg font-semibold mb-4">Sign in to favorite hangs</div>
-						<Login small />
-						<button
-							type="button"
-							onClick={() => setShowLoginPrompt(false)}
-							class="mt-4 w-full text-gray-400 hover:text-white transition-colors"
-						>
-							Cancel
-						</button>
-					</div>
-				</div>
-			</Show>
 		</>
 	);
 }

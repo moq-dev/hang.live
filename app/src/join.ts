@@ -1,14 +1,12 @@
 import * as Moq from "@moq/net";
 import { Effect, type Getter, Signal } from "@moq/signals";
 import * as Relay from "./relay";
-import Settings from "./settings";
 
 /** The relay grant `/room/:room/join` returns. */
 export interface Grant {
 	path: string;
 	relay: string;
 	token: string;
-	guest?: string;
 	lifetime?: number;
 }
 
@@ -70,21 +68,16 @@ export class Join {
 
 	async #run(sign: () => Promise<Grant>, signal: AbortSignal): Promise<void> {
 		const { connection, tokens, identity } = this.#props;
-		let path: string | undefined;
+		let granted = false;
 		for await (const grant of Relay.renew(sign, signal)) {
-			// A renewal for another identity means the API dropped our session or guest credential, and a
-			// session that takes tokens only when dialing cannot publish as the new one: reload to dial afresh.
-			if (path !== undefined && grant.path !== path) return window.location.reload();
-
 			// The identity before the URL, so the new room never sees us as the previous one. The token
 			// before the URL too, so the dial the URL starts presents it.
 			identity.set(Moq.Path.from(grant.path));
 			tokens.set([grant.token]);
 			connection.url.set(new URL(grant.relay));
-			Settings.account.guest.set(grant.guest);
 
-			if (path === undefined) this.#attempt.set({ kind: "granted", stale: connection.error.peek() });
-			path = grant.path;
+			if (!granted) this.#attempt.set({ kind: "granted", stale: connection.error.peek() });
+			granted = true;
 		}
 	}
 

@@ -43,10 +43,6 @@ Implementation:
   as a distinct peer, and toggling **Inspect MoQ** shows live tracks and
   rendition switches.
 
-## Required
-
-- [Delete accounts, persistence, and favorites; stateless token Worker and per-tab guest identity](/quest/m1/delete-accounts-and-persistence.md) - removes signed-in Home routing and enables per-tab guest identity
-
 ## Related
 
 - [Add hang.live back to moq.dev demos](/quest/m1/moq-dev-demos.md) - promotes the updated landing page and showcase on `moq.dev`

@@ -25,20 +25,13 @@ export default function Privacy() {
 					<p class="mb-4">We collect minimal information to provide our service:</p>
 					<ul class="list-disc pl-6 space-y-2">
 						<li>
-							<strong>Account Information</strong>: When you sign in with a linked provider (ex. Google,
-							Discord, or Apple), we store your email address, display name, and avatar. You can replace
-							your name and avatar at any time. We also store which providers you linked and the rooms you
-							favorite.
+							<strong>No Accounts</strong>: There is no sign-in. Each browser tab joins with a random
+							guest identity, and we keep no record of it on our servers.
 						</li>
 						<li>
-							<strong>Guests</strong>: Without signing in, you join with a random guest identity, name,
-							and avatar. We keep no guest record on our servers; your browser holds the credential.
-						</li>
-						<li>
-							<strong>Browser Storage</strong>: Your sign-in token, guest identity, and preferences (such
-							as your chosen camera, microphone, and volume) are stored in your browser's local storage.
-							Logging out removes your sign-in token and identity; preferences stay until you clear site
-							data.
+							<strong>Browser Storage</strong>: Your display name, avatar, and preferences (such as your
+							chosen camera, microphone, and volume) are stored in your browser's local storage until you
+							clear site data.
 						</li>
 						<li>
 							<strong>Relay Cache</strong>: Relays cache what you share so others can catch up. Someone
@@ -65,11 +58,7 @@ export default function Privacy() {
 					<h2 class="text-2xl font-semibold mb-4 underline decoration-link-hue underline-offset-2">
 						How We Use Your Information
 					</h2>
-					<p class="mb-4">Your account information is used to:</p>
-					<ul class="list-disc pl-6 space-y-2">
-						<li>Identify you when you're logged in</li>
-						<li>Display your name/avatar to other participants</li>
-					</ul>
+					<p class="mb-4">Your name and avatar are only displayed to other participants in your hangs.</p>
 				</section>
 
 				<section class="mb-8">
@@ -77,20 +66,12 @@ export default function Privacy() {
 						Data Storage
 					</h2>
 					<ul class="list-disc pl-6 space-y-2">
-						<li>Account information is stored securely on our servers</li>
-						<li>Authentication tokens are stored locally in your browser</li>
+						<li>
+							We keep no account or profile data on our servers, only the operational logs described below
+						</li>
+						<li>Your name, avatar, and preferences are stored locally in your browser</li>
 						<li>Video, audio, chat, names, and avatars pass through the relay cache described above</li>
 					</ul>
-				</section>
-
-				<section class="mb-8">
-					<h2 class="text-2xl font-semibold mb-4 underline decoration-link-hue underline-offset-2">
-						Third-Party Authentication
-					</h2>
-					<p>
-						We use Google, Discord, and Apple for sign-in. When you authenticate, you're subject to their
-						privacy policies. We only receive basic profile information with your consent.
-					</p>
 				</section>
 
 				<section class="mb-8">
@@ -100,8 +81,7 @@ export default function Privacy() {
 					<p class="mb-4">These services handle data on our behalf so hang.live can work:</p>
 					<ul class="list-disc pl-6 space-y-2">
 						<li>
-							<strong>Cloudflare</strong> hosts the website and API. Account information is stored in
-							Cloudflare D1 and uploaded avatars in Cloudflare R2. Cloudflare processes your requests,
+							<strong>Cloudflare</strong> hosts the website and API. Cloudflare processes your requests,
 							including your IP address, and our API keeps operational logs.
 						</li>
 						<li>
@@ -144,15 +124,9 @@ export default function Privacy() {
 						Your Rights
 					</h2>
 					<ul class="list-disc pl-6 space-y-2">
-						<li>
-							Delete your account from the{" "}
-							<a href="/account" class="text-blue-400 hover:underline">
-								account settings page
-							</a>
-						</li>
 						<li>Clear this site's data in your browser to remove everything stored locally</li>
 						<li>
-							Request a copy of your stored information by contacting{" "}
+							Ask us anything about your data by contacting{" "}
 							<a href="mailto:hello@hang.live">hello@hang.live</a>
 						</li>
 					</ul>

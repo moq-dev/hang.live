@@ -55,7 +55,7 @@ package env:
 	@# The next deploy reads this list from the live site to keep this release's assets beside its own.
 	ls -1 app/dist/assets > app/dist/release.txt
 
-# Apply D1 migrations, deploy the API and the packaged app to an environment, then check the deployed site.
+# Deploy the API and the packaged app to an environment, then check the deployed site.
 ship env:
 	#!/usr/bin/env bash
 	set -euo pipefail
@@ -100,7 +100,6 @@ ship env:
 			mv "$live/asset" "app/dist/assets/$name"
 		done < "$live/release.txt"
 	fi
-	(cd api && bun wrangler d1 migrations apply DB --env "{{env}}" --remote)
 	# A Worker's version changes only once its upload succeeds, after which only its trigger update can still fail.
 	trap 'echo "error: deploying {{env}} failed; roll back the API Worker with: $api only if the output above shows it uploaded a version" >&2' ERR
 	(cd api && bun wrangler deploy --env "{{env}}")

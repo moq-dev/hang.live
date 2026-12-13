@@ -18,7 +18,7 @@ const origin = new URL(target);
 const expected = process.argv[3] ? await Bun.file(process.argv[3]).text() : undefined;
 
 // A fresh room under a prefix kept for the smoke, so neither a visitor nor an overlapping run changes who is in it.
-// Rooms are not stored and guests mint only a `guest/<uuid>` path, so a run leaves nothing behind.
+// Rooms are not stored and each tab joins as its own `guest/` path, so a run leaves nothing behind.
 const room = `hang-smoke-${crypto.randomUUID()}`;
 const url = new URL(`/@${room}`, origin);
 const TIMEOUT = 30_000;
@@ -101,7 +101,7 @@ async function join(page: Playwright.Page): Promise<void> {
 	await page.getByRole("switch", { name: "Toggle camera", exact: true }).click();
 	await page.locator('[role="switch"][aria-label="Toggle camera"][data-state="live"]').waitFor();
 	// The button stays disabled until the API granted a token and the relay connection is up.
-	await page.getByRole("button", { name: "Join as Guest", exact: true }).click();
+	await page.getByRole("button", { name: "Join", exact: true }).click();
 	await page.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
 }
 

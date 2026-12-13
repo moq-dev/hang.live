@@ -1,2 +1,5 @@
 # Serve room links as-is: without this rewrite, the asset handler 307s /@room to /%40room, which the app renders as not found.
 /@* / 200
+# Pages from builds with accounts, which old bookmarks and open tabs still link to.
+/home / 301
+/account / 301

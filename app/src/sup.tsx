@@ -5,7 +5,6 @@ import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
 import { Badge } from "./components/badge";
 import Gradient from "./components/gradient";
-import Login from "./components/login";
 import Profile from "./components/profile";
 import { Controls } from "./controls";
 import { Join, type State } from "./join";
@@ -41,38 +40,23 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	// Leave the room when the component is unmounted for whatever reason
 	onCleanup(() => Local.join.set(false));
 
-	const authenticated = solid(Api.client.authenticated);
-
 	const join = new Join({ connection, tokens, identity: local.identity });
 	onCleanup(() => join.close());
 	const [attempt, setAttempt] = createSignal(0);
 
-	// Rejoin whenever the room or sign-in changes, abandoning any request still in flight.
+	// Rejoin whenever the room changes, abandoning any request still in flight.
 	createEffect(() => {
 		attempt();
 		const room = props.room;
-		const signedIn = authenticated();
 		const abort = new AbortController();
 		onCleanup(() => abort.abort());
 
-		const sign = async () => {
-			// Read on every renewal, since the first join of a new guest stores its credential.
-			const guest = signedIn ? undefined : Settings.account.guest.peek();
-			const response = await Api.client.routes.room[":room"].join.$post(
-				{ param: { room }, json: { guest } },
-				{ init: { signal: abort.signal } },
-			);
-			// The API no longer accepts this credential, so the next attempt joins as a new guest.
-			if (response.status === 401 && guest) Settings.account.guest.set(undefined);
-			if (!response.ok) throw new Error(response.statusText || `HTTP ${response.status}`);
-			return await response.json();
-		};
-
-		join.start(sign, abort.signal);
+		// Every renewal names the same identity, as this tab's secret derives it.
+		join.start(() => Api.join(room, abort.signal), abort.signal);
 	});
 
 	const state = solid(join.state);
-	// Create and Favorites set `Local.join` before the grant, so the room opens only once one is held.
+	// Create sets `Local.join` before the grant, so the room opens only once one is held.
 	const publish = solid(local.camera.enabled);
 
 	return (
@@ -129,7 +113,7 @@ function App(props: {
 	onCleanup(() => badge.close());
 
 	return (
-		<AppLayout connection={room.connection} room={props.room}>
+		<AppLayout connection={room.connection}>
 			<Controls name={props.room} room={room} local={props.local} canvas={props.canvas} />
 		</AppLayout>
 	);
@@ -144,7 +128,6 @@ function Preview(props: {
 	retry: () => void;
 }): JSX.Element {
 	const status = createSelector(solid(props.connection.status));
-	const authenticated = solid(Api.client.authenticated);
 	// A terminal error may carry no message, as a WebTransport session dropped during setup can.
 	const error = () =>
 		props.state.kind === "failed" ? props.state.error.message || "the connection failed" : undefined;
@@ -173,12 +156,10 @@ function Preview(props: {
 					}}
 				>
 					<span class={`${error() ? "icon-[mdi--refresh]" : "icon-[mdi--play]"} inline mr-2`} />
-					<Switch>
+					<Switch fallback="Join">
 						<Match when={error()}>Retry</Match>
 						<Match when={props.state.kind === "pending" || status("connecting")}>Connecting...</Match>
 						<Match when={status("disconnected")}>Disconnected</Match>
-						<Match when={authenticated()}>Join</Match>
-						<Match when={!authenticated()}>Join as Guest</Match>
 					</Switch>
 				</button>
 			</div>
@@ -202,12 +183,6 @@ function Preview(props: {
 					<Show when={status("connected")} fallback={<div class="text-center text-gray-400">Loading...</div>}>
 						<div class="rounded-2xl border border-gray-800 p-6">
 							<Profile local={props.local} sound={props.sound} />
-							<Show when={!authenticated()}>
-								<div class="text-center text-gray-400 my-4">
-									...or sign in to customize your profile
-								</div>
-								<Login small />
-							</Show>
 						</div>
 					</Show>
 				</div>

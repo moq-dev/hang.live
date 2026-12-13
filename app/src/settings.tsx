@@ -1,18 +1,10 @@
-import * as Api from "@hang/api/client";
 import { Effect, Signal } from "@moq/signals";
 import { createSelector } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
+import { randomAvatar, randomName } from "./random";
+import * as Sanitize from "./room/sanitize";
 import * as Speaker from "./speaker";
 import { solid } from "./util/solid";
-
-// The signed-in identity, forgotten on logout while device and UI preferences stay.
-const ACCOUNT_KEYS = [
-	"settings.oauth.token",
-	"settings.oauth.verifier",
-	"settings.account.guest",
-	"settings.account.name",
-	"settings.account.avatar",
-];
 
 const effect = new Effect();
 
@@ -27,6 +19,11 @@ function persisted<T extends string | number | boolean | undefined>(
 		else localStorage.setItem(key, value.toString());
 	});
 	return signal;
+}
+
+// Sign-in and guest credentials from builds with accounts, which nothing reads any more.
+for (const key of ["settings.oauth.token", "settings.oauth.verifier", "settings.account.guest"]) {
+	localStorage.removeItem(key);
 }
 
 // Without WebGPU, captions can't be transcribed here, so capture stays off and the stored choice is dropped.
@@ -59,19 +56,13 @@ const Settings = {
 		device: persisted("settings.camera.device", (stored) => stored ?? undefined),
 	},
 
-	// Cached account identity and profile.
+	// The guest profile others see.
 	account: {
-		// The credential the API issued our random guest/ identity, presented to rejoin as it on reload.
-		// A bare guest path stored by an older build proves nothing, so it is dropped for a fresh guest.
-		guest: persisted("settings.account.guest", (stored) => Api.guestTokenSchema.safeParse(stored).data),
-		name: persisted<string | undefined>("settings.account.name", (stored) => stored ?? Api.randomName()),
-		avatar: persisted<string | undefined>("settings.account.avatar", (stored) => stored ?? Api.randomAvatar()),
-	},
-
-	oauth: {
-		token: persisted("settings.oauth.token", (stored) => stored ?? undefined),
-		// The secret for an in-progress login, redeemed with the code the OAuth redirect returns.
-		verifier: persisted("settings.oauth.verifier", (stored) => stored ?? undefined),
+		name: persisted<string | undefined>("settings.account.name", (stored) => stored ?? randomName()),
+		// An uploaded or provider avatar from a build with accounts is one peers no longer load, so it becomes a bundled one.
+		avatar: persisted<string | undefined>("settings.account.avatar", (stored) =>
+			stored && Sanitize.avatar(stored, location.href) ? stored : randomAvatar(),
+		),
 	},
 
 	// Rendering settings
@@ -86,12 +77,6 @@ const Settings = {
 	// Debug settings
 	debug: {
 		tracks: persisted("settings.debug.tracks", (stored) => stored === "true"),
-	},
-
-	// Sign out and reload as a fresh guest.
-	logout: () => {
-		for (const key of ACCOUNT_KEYS) localStorage.removeItem(key);
-		window.location.reload();
 	},
 };
 
