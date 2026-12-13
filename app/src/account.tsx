@@ -2,7 +2,6 @@ import { Signal } from "@moq/signals";
 import { createEffect, createMemo, createSignal, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
-import AnotherOne from "./components/another-one";
 import Gradient from "./components/gradient";
 import Login from "./components/login";
 import Profile from "./components/profile";
@@ -156,7 +155,6 @@ function AccountLoaded(props: { info: Api.AccountInfo }): JSX.Element {
 	const [avatar, setAvatar] = createSignal<File | string | undefined>(props.info.avatar);
 	const [saving, setSaving] = createSignal(false);
 	const [message, setMessage] = createSignal<{ type: "success" | "error"; text: string } | undefined>(undefined);
-	const [randomClicks, setRandomClicks] = createSignal(0);
 
 	// Preview edits on private signals; the shared account settings change only on save.
 	const local = new Local({
@@ -280,8 +278,6 @@ function AccountLoaded(props: { info: Api.AccountInfo }): JSX.Element {
 	};
 
 	const handleRandomAvatar = () => {
-		setRandomClicks((prev) => prev + 1);
-
 		const old = avatar();
 
 		while (true) {
@@ -344,17 +340,13 @@ function AccountLoaded(props: { info: Api.AccountInfo }): JSX.Element {
 										</span>
 									</label>
 									<Show when={currentAvatarUrl()}>
-										<div class="relative">
-											<button
-												type="button"
-												onClick={handleRandomAvatar}
-												class="px-4 py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer"
-											>
-												Random
-											</button>
-
-											<AnotherOne clicks={randomClicks} />
-										</div>
+										<button
+											type="button"
+											onClick={handleRandomAvatar}
+											class="px-4 py-3 bg-gray-600 hover:bg-gray-700 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer"
+										>
+											Random
+										</button>
 									</Show>
 								</div>
 							</div>

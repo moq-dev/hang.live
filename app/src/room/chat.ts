@@ -1,14 +1,14 @@
 import * as Clock from "@moq/clock";
 import { Effect, Signal } from "@moq/signals";
 import * as DOM from "@moq/signals/dom";
-import * as Comlink from "comlink";
 import type { Broadcast } from "./broadcast";
-import type ChatWorker from "./chat-worker";
-import { sanitizer } from "./sanitize";
 
-const worker = new Worker(new URL("./chat-worker.ts", import.meta.url), { type: "module" });
-const parse = Comlink.wrap<typeof ChatWorker>(worker);
-const sanitize = sanitizer(window);
+/** A peer's chat message as a text-only node, so no markup in it ever renders or loads anything. */
+export function text(msg: string): HTMLSpanElement {
+	const span = document.createElement("span");
+	span.textContent = msg;
+	return span;
+}
 
 // The chat bubble under a tile, showing its latest message.
 export class Chat {
@@ -81,7 +81,7 @@ export class Chat {
 		});
 
 		effect.run((effect) => {
-			const message = effect.get(this.broadcast.message); // NOT source.chat.message.latest to ignore /slash commands
+			const message = effect.get(this.broadcast.message);
 			const typing = effect.get(this.broadcast.source.chat.typing.active);
 			if (!message && !typing) {
 				DOM.setClass(effect, root, "opacity-0", "pointer-events-none");
@@ -96,22 +96,6 @@ export class Chat {
 		});
 
 		DOM.render(effect, document.body, root);
-	}
-
-	// Given markdown, returns sanitized HTML.
-	// Markdown parsing runs in a background WebWorker to prevent DoS attacks.
-	async parse(msg: string): Promise<HTMLSpanElement> {
-		// Parse markdown in the worker
-		const html = await parse(msg);
-
-		// Sanitize HTML on the main thread where DOMPurify has DOM access
-		const sanitized = sanitize(html);
-
-		// Wrap the fragment in a container element for easier handling
-		const container = document.createElement("span");
-		container.appendChild(sanitized);
-
-		return container;
 	}
 
 	close() {

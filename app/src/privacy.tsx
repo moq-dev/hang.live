@@ -109,16 +109,6 @@ export default function Privacy() {
 							video, audio, screen shares, chat messages, your name, and your avatar. The relays forward
 							it to other participants live and keep only the relay cache described above.
 						</li>
-						<li>
-							<strong>Hugging Face</strong> serves the speech model when you pick high-quality text to
-							speech, so it sees your IP address when your browser downloads it. The speech itself is
-							generated on your device.
-						</li>
-						<li>
-							<strong>Your browser's speech engine</strong> reads participant names aloud when they join
-							or leave, unless you turn text to speech off or pick high quality. Some browsers use an
-							online voice that sends that text to the browser's vendor.
-						</li>
 					</ul>
 				</section>
 

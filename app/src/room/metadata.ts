@@ -524,7 +524,7 @@ const nextTask = () => Clock.yieldNow().then(() => true as const);
  * Show each message the window on `name` pushes, in order, clearing it once it leaves.
  *
  * Reads frames rather than `Chat.Subscriber` events: a late joiner's first frame restates up to ten
- * seconds of history, and only its newest record may run, or a superseded meme command would play.
+ * seconds of history, and only its newest record may run, or a superseded message would flash again.
  * A later frame that restates several unseen records, after a delivery gap, runs every one of them.
  */
 function subscribeMessages(

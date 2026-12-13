@@ -190,7 +190,7 @@ test("a late joiner applies only the newest retained chat message", async () => 
 			},
 			new Signal(true),
 		);
-		// Watch it the way the meme effect does, so a superseded `/huh` would play here.
+		// Watch it the way the chat bubble does, so a superseded `/huh` would show here.
 		const seen: string[] = [];
 		const watcher = new Effect();
 		watcher.run((effect) => {
@@ -234,7 +234,7 @@ test("a watcher recovers every chat message a delivery gap skipped", async () =>
 		},
 		new Signal(true),
 	);
-	// Watch it the way the meme effect does, so a dropped `/huh` would never play here.
+	// Watch it the way the chat bubble does, so a dropped `/huh` would never show here.
 	const seen: string[] = [];
 	const watcher = new Effect();
 	watcher.run((effect) => {

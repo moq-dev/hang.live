@@ -46,7 +46,6 @@ Implementation:
 ## Required
 
 - [Delete accounts, persistence, and favorites; stateless token Worker and per-tab guest identity](/quest/m1/delete-accounts-and-persistence.md) - removes signed-in Home routing and enables per-tab guest identity
-- [Delete memes, TTS, onboarding tutorial, and markdown chat](/quest/m1/delete-memes-tts-and-markdown-chat.md) - removes `FakeRoom` meme/TTS callers and modal onboarding
 
 ## Related
 

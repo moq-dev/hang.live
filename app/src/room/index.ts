@@ -102,10 +102,6 @@ export class Room {
 			});
 		});
 
-		this.#signals.timer(() => {
-			this.space.sound.tts.enabled.set(true);
-		}, Clock.Duration.millis(1000));
-
 		this.#signals.run((effect) => {
 			if (effect.get(this.local.webcam.out.source) || effect.get(this.local.microphone.out.source)) {
 				void this.space.sound.notification("select");
