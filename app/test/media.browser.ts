@@ -5,6 +5,7 @@ import * as Util from "node:util";
 import * as Playwright from "playwright";
 import * as Vite from "vite";
 import { isRenderError } from "./console.ts";
+import type { Progress } from "./media.tsx";
 
 type Kind = "camera" | "microphone";
 const app = Path.resolve(import.meta.dir, "..");
@@ -111,6 +112,28 @@ Test.test(
 			const viewer = await browser.newPage();
 			const errors: string[] = [];
 			for (const page of [publisher, viewer]) page.on("pageerror", (error) => errors.push(error.message));
+			// Both pages capture or play through the host's default audio output. Where its clock stands
+			// still, no microphone check can ever pass, so name the host rather than time out on a decode.
+			await Promise.all(
+				[publisher, viewer].map(async (page) => {
+					const clock = await page.evaluate(async () => {
+						const context = new AudioContext({ latencyHint: "interactive" });
+						try {
+							const start = { audio: context.currentTime, wall: performance.now() };
+							await new Promise((resolve) => setTimeout(resolve, 1000));
+							const rate =
+								((context.currentTime - start.audio) * 1000) / (performance.now() - start.wall);
+							return { state: context.state, rate };
+						} finally {
+							await context.close();
+						}
+					});
+					if (clock.rate < 0.25)
+						throw new Error(
+							`This host's audio output is stalled: a ${clock.state} AudioContext advanced at ${clock.rate.toFixed(2)}x real time, so no audio can play`,
+						);
+				}),
+			);
 			const url = new URL("test/media.html", base);
 			url.searchParams.set("relay", relayUrl);
 			for (const kind of ["camera", "microphone"] as const) {
@@ -146,22 +169,38 @@ Test.test(
 				await publisher.waitForFunction((kind) => !window.mediaTest.state()[kind], kind);
 				Test.expect(await control(kind).getAttribute("aria-checked")).toBe("false");
 			};
+			// Wait until every term of `progress` holds on the viewer, naming on timeout those that never did.
+			const reached = async (progress: Progress) => {
+				try {
+					await viewer.waitForFunction(
+						(progress) => Object.values(window.mediaTest.reached(progress)).every(Boolean),
+						progress,
+						{ timeout: 15_000 },
+					);
+				} catch (error) {
+					if (!(error instanceof Playwright.errors.TimeoutError)) throw error;
+					const [terms, state] = await viewer.evaluate(
+						(progress) => [window.mediaTest.reached(progress), window.mediaTest.state()] as const,
+						progress,
+					);
+					const failed = Object.entries(terms).flatMap(([term, held]) => (held ? [] : [term]));
+					throw new Error(
+						`Viewer never reached ${failed.join(", ")} for ${JSON.stringify(progress)}, with AudioContext ${JSON.stringify(state.audioContext)}: ${JSON.stringify(state)}`,
+						{ cause: error },
+					);
+				}
+			};
 			const decoded = async (kind: Kind) => {
 				// Media encoded before this check may be an earlier capture's, so require newer media.
 				const since = await publisher.evaluate((kind) => window.mediaTest.state().encoded[kind], kind);
 				const before = await viewer.evaluate(() => window.mediaTest.state());
-				await viewer.waitForFunction(
-					({ kind, since, before }) => {
-						const state = window.mediaTest.state();
-						return kind === "camera"
-							? (state.video ?? 0) > since + 100 && (state.videoFrames ?? 0) > (before.videoFrames ?? 0)
-							: (state.audio ?? 0) > since + 100 &&
-									(state.audioBytes ?? 0) > (before.audioBytes ?? 0) &&
-									state.rms > 0.001;
-					},
-					{ kind, since, before },
-					{ timeout: 15_000 },
-				);
+				if (kind === "camera") {
+					await reached({ kind: "video", since, frames: before.videoFrames ?? 0 });
+					return;
+				}
+				await reached({ kind: "audio", since, bytes: before.audioBytes ?? 0 });
+				// Once the current capture is sounding, any later loud render quantum is its own.
+				await reached({ kind: "sound", loud: await viewer.evaluate(() => window.mediaTest.state().loud) });
 			};
 			for (let cycle = 0; cycle < 3; cycle++) {
 				for (const kind of ["camera", "microphone"] as const) {
