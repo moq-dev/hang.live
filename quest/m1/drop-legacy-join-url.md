@@ -32,3 +32,7 @@ from `4f30924`): `POST https://api.hang.live/room/x/join` returns `relay`,
 - 2026-11-28 - one full day after `4f30924`, whose join response carries
   `relay`, was deployed to `hang.live` on 2026-11-27, so open tabs from the
   earlier build have reloaded
+
+## Related
+
+- [Delete accounts, persistence, and favorites](/quest/m1/delete-accounts-and-persistence.md) - removes `/fave/all`, `home.tsx`, and legacy guest credentials altogether if it lands first

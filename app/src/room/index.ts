@@ -34,7 +34,7 @@ export class Room {
 		this.connection = props.connection;
 		this.local = props.local;
 		this.space = new Space(props.canvas, props.sound);
-		this.presence = new Presence(props.sound.tts);
+		this.presence = new Presence();
 
 		const network = new NetworkDebug(this.connection);
 		this.#signals.cleanup(() => network.close());
@@ -99,10 +99,10 @@ export class Room {
 					if (update.kind === "present") {
 						if (remotes.has(path)) continue;
 						remotes.add(path);
-						const watch = this.#addRemote(path);
-						this.presence.add(path, parsed, watch.user.name);
+						this.#addRemote(path);
+						this.presence.add(path, parsed.identity);
 					} else if (remotes.delete(path)) {
-						this.presence.remove(path, parsed);
+						this.presence.remove(path, parsed.identity);
 						void this.space.remove(path).then((source) => source?.close());
 					}
 				}
@@ -126,7 +126,7 @@ export class Room {
 		});
 	}
 
-	#addRemote(path: Moq.Path.Valid): WatchBroadcast {
+	#addRemote(path: Moq.Path.Valid) {
 		const watch = new WatchBroadcast({
 			connection: this.connection,
 			name: path,
@@ -149,7 +149,6 @@ export class Room {
 		}
 
 		this.space.add(path, watch);
-		return watch;
 	}
 
 	close() {
