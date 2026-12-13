@@ -7,12 +7,13 @@ import { NetworkDebug } from "./debug";
 import { Local } from "./local";
 import { Locator } from "./locator";
 import * as Peers from "./peers";
+import { Presence } from "./presence";
 import type { Sound } from "./sound";
 import { Space } from "./space";
 import { WatchBroadcast } from "./watch";
 
 // What a room needs: the relay connection, canvas, sound, and our own broadcasts.
-export interface RoomProps {
+interface RoomProps {
 	connection: Moq.Connection;
 	canvas: Canvas;
 	sound: Sound;
@@ -24,6 +25,8 @@ export class Room {
 	connection: Moq.Connection;
 	local: Local;
 	space: Space;
+	/** The remote participants, one per identity however many broadcasts each publishes. */
+	presence: Presence;
 
 	#signals = new Effect();
 
@@ -31,6 +34,7 @@ export class Room {
 		this.connection = props.connection;
 		this.local = props.local;
 		this.space = new Space(props.canvas, props.sound);
+		this.presence = new Presence();
 
 		const network = new NetworkDebug(this.connection);
 		this.#signals.cleanup(() => network.close());
@@ -74,6 +78,7 @@ export class Room {
 
 			const remotes = new Set<Moq.Path.Valid>();
 			effect.cleanup(() => {
+				this.presence.clear();
 				for (const path of remotes) void this.space.remove(path).then((source) => source?.close());
 			});
 
@@ -90,16 +95,14 @@ export class Room {
 						if (remotes.has(path)) continue;
 						remotes.add(path);
 						this.#addRemote(path);
+						this.presence.add(path, parsed.identity);
 					} else if (remotes.delete(path)) {
+						this.presence.remove(path, parsed.identity);
 						void this.space.remove(path).then((source) => source?.close());
 					}
 				}
 			});
 		});
-
-		this.#signals.timer(() => {
-			this.space.sound.tts.enabled.set(true);
-		}, Clock.Duration.millis(1000));
 
 		this.#signals.run((effect) => {
 			if (effect.get(this.local.webcam.out.source) || effect.get(this.local.microphone.out.source)) {
@@ -115,8 +118,6 @@ export class Room {
 	}
 
 	#addRemote(path: Moq.Path.Valid) {
-		if (this.space.lookup.has(path)) return;
-
 		const watch = new WatchBroadcast({
 			connection: this.connection,
 			name: path,

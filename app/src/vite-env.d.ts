@@ -7,6 +7,4 @@ interface ViteTypeOptions {
 interface ImportMetaEnv {
 	readonly VITE_API_URL: string;
 	readonly VITE_APP_URL: string;
-	// The R2 bucket the API serves avatars from, the only other origin peer avatars may load from.
-	readonly VITE_PUBLIC_URL: string;
 }

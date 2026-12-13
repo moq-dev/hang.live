@@ -3,15 +3,10 @@ import { onCleanup, Show } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import { render } from "solid-js/web";
 import { About } from "./about";
-import { Account } from "./account";
-import * as Api from "./api";
-import { Home } from "./home";
 import { NotFound } from "./not-found";
-import { Oauth } from "./oauth";
 import Privacy from "./privacy";
 import { Canvas } from "./room/canvas";
 import { Sup } from "./sup";
-import { solid } from "./util/solid";
 
 function Hang(): JSX.Element {
 	const background = (<canvas class="fixed inset-0 w-full h-full bg-black" />) as HTMLCanvasElement;
@@ -19,18 +14,13 @@ function Hang(): JSX.Element {
 	const canvas = new Canvas(background);
 	onCleanup(() => canvas.close());
 
-	const authenticated = solid(Api.client.authenticated);
-
 	return (
 		<>
 			{background}
 			<Router root={Root}>
-				<Route path="/" component={() => (authenticated() ? <Home /> : <About />)} />
+				<Route path="/" component={() => <About />} />
 				<Route path="/about" component={() => <About />} />
-				<Route path="/account" component={() => <Account />} />
-				<Route path="/home" component={() => <Home />} />
 				<Route path="/privacy" component={() => <Privacy />} />
-				<Route path="/oauth/*redirect" component={() => <Oauth />} />
 				<Route path="*" component={() => <Fallback canvas={canvas} />} />
 			</Router>
 		</>

@@ -1,15 +1,12 @@
 import * as Moq from "@moq/net";
 import { Effect, type Getter, Signal } from "@moq/signals";
 import * as Relay from "./relay";
-import Settings from "./settings";
 
 /** The relay grant `/room/:room/join` returns. */
 export interface Grant {
 	path: string;
-	url: string;
-	relay?: string;
-	token?: string;
-	guest?: string;
+	relay: string;
+	token: string;
 	lifetime?: number;
 }
 
@@ -17,7 +14,7 @@ export interface Grant {
 export type State = { kind: "pending" } | { kind: "granted" } | { kind: "failed"; error: Error };
 
 /** What a join drives: the room connection, the tokens it presents, and the identity we publish as. */
-export interface JoinProps {
+interface JoinProps {
 	connection: { url: Signal<URL | undefined>; readonly error: Getter<Error | undefined> };
 	tokens: Signal<readonly string[]>;
 	identity: Signal<Moq.Path.Valid>;
@@ -71,22 +68,16 @@ export class Join {
 
 	async #run(sign: () => Promise<Grant>, signal: AbortSignal): Promise<void> {
 		const { connection, tokens, identity } = this.#props;
-		let path: string | undefined;
+		let granted = false;
 		for await (const grant of Relay.renew(sign, signal)) {
-			// A renewal for another identity means the API dropped our session or guest credential, and a
-			// session that takes tokens only when dialing cannot publish as the new one: reload to dial afresh.
-			if (path !== undefined && grant.path !== path) return window.location.reload();
-
 			// The identity before the URL, so the new room never sees us as the previous one. The token
-			// before the URL too, so the dial the URL starts presents it. An API rolled back past renewal
-			// returns only `url`, with the token in its query.
+			// before the URL too, so the dial the URL starts presents it.
 			identity.set(Moq.Path.from(grant.path));
-			tokens.set(grant.token ? [grant.token] : []);
-			connection.url.set(new URL(grant.relay ?? grant.url));
-			Settings.account.guest.set(grant.guest);
+			tokens.set([grant.token]);
+			connection.url.set(new URL(grant.relay));
 
-			if (path === undefined) this.#attempt.set({ kind: "granted", stale: connection.error.peek() });
-			path = grant.path;
+			if (!granted) this.#attempt.set({ kind: "granted", stale: connection.error.peek() });
+			granted = true;
 		}
 	}
 

@@ -3,22 +3,12 @@ import Divider from "../components/divider";
 import Tooltip from "../components/tooltip";
 import { Logo } from "./logo";
 
-// The layout outside a room, with the logo and account links.
-export default function Web(props: { children: JSX.Element; link?: string }) {
+// The layout outside a room, with the logo and contact links.
+export default function Web(props: { children: JSX.Element }) {
 	return (
 		<div class="p-4 mx-auto w-full flex flex-col max-w-[1150px]">
 			<header class="flex items-center justify-between leading-none text-xl">
-				<Logo link={props.link} />
-				<nav class="rounded p-3 flex items-center gap-3">
-					<Tooltip content="Account settings" position="bottom">
-						<a
-							href="/account"
-							class="p-2 text-white hover:text-gray-300 hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-						>
-							<span class="icon-[mdi--account]" />
-						</a>
-					</Tooltip>
-				</nav>
+				<Logo />
 			</header>
 
 			<Divider />

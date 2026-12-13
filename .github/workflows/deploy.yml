@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 
-# Runs per branch go one at a time, never cut off between migration and Worker, and every queued
+# Runs per branch go one at a time, never cut off between the API and app Workers, and every queued
 # run is kept; one whose commit its branch has since moved past skips itself for a newer run.
 concurrency:
   group: deploy-${{ github.ref_name }}
@@ -88,7 +88,7 @@ jobs:
             exit 1
           fi
 
-      # Migrations, the API Worker, the app Worker, then the site checks and `just smoke`.
+      # The API Worker, the app Worker, then the site checks and `just smoke`.
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

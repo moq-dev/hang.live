@@ -14,15 +14,12 @@ import {
 } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Capture from "./capture";
-import { MemeSelector } from "./components/meme-selector";
 import { StreamButton } from "./components/stream";
 import Tooltip from "./components/tooltip";
-import { Tutorial } from "./components/tutorial";
 import type { Room } from "./room";
 import { level } from "./room/audio";
 import type { Canvas } from "./room/canvas";
 import type { HangLocalSource, Local } from "./room/local";
-import type { Sound } from "./room/sound";
 import Settings, { Modal } from "./settings";
 import * as Speaker from "./speaker";
 import { isMobile } from "./util/mobile";
@@ -34,7 +31,6 @@ type MobileSection = "publish" | "settings" | null;
 export function Controls(props: { name: string; room: Room; local: Local; canvas: Canvas }): JSX.Element {
 	const mobile = isMobile();
 	const [expandedSection, setExpandedSection] = createSignal<MobileSection>(null);
-	const tutorial = solid(Settings.tutorial.step);
 
 	const toggleSection = (section: MobileSection) => {
 		setExpandedSection((prev) => (prev === section ? null : section));
@@ -85,16 +81,11 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 					}
 				`}
 			</style>
-			<Tutorial />
 
 			{/* Left: Publish section */}
 			<div
 				ref={publishRef}
-				class="fixed bottom-0 left-0 flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
-				classList={{
-					"z-[11]": tutorial() !== 0,
-					"z-[1001]": tutorial() === 0,
-				}}
+				class="fixed bottom-0 left-0 z-[11] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
 				style={{
 					width: mobile() && expandedSection() === "publish" ? "100vw" : "fit-content",
 					opacity: mobile() && expandedSection() && expandedSection() !== "publish" ? "0" : "1",
@@ -158,11 +149,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 
 			{/* Center: Chat */}
 			<div
-				class="fixed bottom-0 left-1/2 -translate-x-1/2 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out flex items-end"
-				classList={{
-					"z-[10]": tutorial() !== 1,
-					"z-[1001]": tutorial() === 1,
-				}}
+				class="fixed bottom-0 left-1/2 z-[10] -translate-x-1/2 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out flex items-end"
 				style={{
 					opacity: mobile() && expandedSection() ? "0" : "1",
 					"pointer-events": mobile() && expandedSection() ? "none" : "auto",
@@ -174,11 +161,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 			{/* Right: Settings section */}
 			<div
 				ref={settingsRef}
-				class="fixed bottom-0 right-0 flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
-				classList={{
-					"z-[11]": tutorial() !== 2,
-					"z-[1001]": tutorial() === 2,
-				}}
+				class="fixed bottom-0 right-0 z-[11] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
 				style={{
 					width: mobile() && expandedSection() === "settings" ? "100vw" : "fit-content",
 					"justify-content": mobile() && expandedSection() === "settings" ? "flex-end" : "flex-start",
@@ -216,7 +199,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 					>
 						<Volume />
 						<StreamButton name={props.name} room={props.room} />
-						<Advanced sound={props.room.space.sound} />
+						<Advanced />
 						<Fullscreen canvas={props.canvas} />
 					</div>
 					<Show when={mobile() && expandedSection() === "settings"}>
@@ -831,8 +814,6 @@ function Visualize(props: { audio: { root: Getter<AudioNode | undefined> } }): J
 function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 	const [input, setInput] = createSignal<HTMLInputElement | undefined>(undefined);
 	const [message, setMessage] = createSignal("");
-	const [showMemeSelector, setShowMemeSelector] = createSignal(false);
-	const [memeButton, setMemeButton] = createSignal<HTMLButtonElement>();
 
 	// Update typing status in preview
 	createEffect(() => {
@@ -898,30 +879,6 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 					class="w-full pointer-events-auto backdrop-blur-sm bg-transparent rounded py-2 px-2 outline-none text-center placeholder:text-center"
 				/>
 			</form>
-
-			<Tooltip content="Memes & Emojis" position="top">
-				<button
-					type="button"
-					ref={setMemeButton}
-					onClick={() => setShowMemeSelector((prev) => !prev)}
-					aria-label="Open meme selector"
-					aria-expanded={showMemeSelector()}
-					class="text-gray-500 hover:text-white hover:bg-gray-700 transition-all cursor-pointer p-2 backdrop-blur-sm bg-transparent rounded pointer-events-auto"
-				>
-					<span class="icon-[mdi--sticker-emoji]" />
-				</button>
-			</Tooltip>
-
-			<Show when={showMemeSelector()}>
-				<MemeSelector
-					broadcast={props.broadcast}
-					chatInput={input()}
-					chatMessage={message()}
-					setChatMessage={setMessage}
-					toggle={memeButton()}
-					onClose={() => setShowMemeSelector(false)}
-				/>
-			</Show>
 		</div>
 	);
 }
@@ -1004,7 +961,7 @@ function Volume(): JSX.Element {
 // 	);
 // }
 
-function Advanced(props: { sound: Sound }): JSX.Element {
+function Advanced(): JSX.Element {
 	const [showSettings, setShowSettings] = createSignal(false);
 	const [button, setButton] = createSignal<HTMLButtonElement | undefined>(undefined);
 	const [modal, setModal] = createSignal<HTMLDivElement | undefined>(undefined);
@@ -1039,7 +996,7 @@ function Advanced(props: { sound: Sound }): JSX.Element {
 			<Show when={showSettings()}>
 				<div ref={setModal} class="fixed z-[999] right-4 bottom-16 pointer-events-auto">
 					<div class="bg-black/90 backdrop-blur-xl rounded-xl border border-white/20 shadow-2xl p-5">
-						<Modal sound={props.sound} />
+						<Modal />
 					</div>
 				</div>
 			</Show>

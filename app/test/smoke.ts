@@ -18,7 +18,7 @@ const origin = new URL(target);
 const expected = process.argv[3] ? await Bun.file(process.argv[3]).text() : undefined;
 
 // A fresh room under a prefix kept for the smoke, so neither a visitor nor an overlapping run changes who is in it.
-// Rooms are not stored and guests mint only a `guest/<uuid>` path, so a run leaves nothing behind.
+// Rooms are not stored and each tab joins as its own `guest/` path, so a run leaves nothing behind.
 const room = `hang-smoke-${crypto.randomUUID()}`;
 const url = new URL(`/@${room}`, origin);
 const TIMEOUT = 30_000;
@@ -101,7 +101,7 @@ async function join(page: Playwright.Page): Promise<void> {
 	await page.getByRole("switch", { name: "Toggle camera", exact: true }).click();
 	await page.locator('[role="switch"][aria-label="Toggle camera"][data-state="live"]').waitFor();
 	// The button stays disabled until the API granted a token and the relay connection is up.
-	await page.getByRole("button", { name: "Join as Guest", exact: true }).click();
+	await page.getByRole("button", { name: "Join", exact: true }).click();
 	await page.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
 }
 
@@ -109,24 +109,30 @@ async function sees(page: Playwright.Page, others: number): Promise<void> {
 	await page.waitForFunction((others) => window.smokeBadge === others, others);
 }
 
+const browsers: Playwright.Browser[] = [];
+
+// Each page gets its own Chromium: pages of one browser share its one GPU process, where SwiftShader queues
+// B's synchronous WebGL setup behind A's frames for long enough to time out B's first steps.
+async function launch(): Promise<Playwright.Browser> {
+	const browser = await Playwright.chromium.launch({
+		channel: "chromium",
+		headless: true,
+		args: [
+			"--use-fake-device-for-media-stream",
+			"--use-fake-ui-for-media-stream",
+			"--autoplay-policy=no-user-gesture-required",
+			"--use-angle=swiftshader",
+			"--enable-unsafe-swiftshader",
+		],
+	});
+	browsers.push(browser);
+	return browser;
+}
+
 console.info(`smoke: ${url.href}`);
-let browser: Playwright.Browser | undefined;
 try {
-	const chromium = await step("launch Chromium", () =>
-		Playwright.chromium.launch({
-			channel: "chromium",
-			headless: true,
-			args: [
-				"--use-fake-device-for-media-stream",
-				"--use-fake-ui-for-media-stream",
-				"--autoplay-policy=no-user-gesture-required",
-				"--use-angle=swiftshader",
-				"--enable-unsafe-swiftshader",
-			],
-		}),
-	);
-	browser = chromium;
-	const a = await step("A opens the room", () => open(chromium, "Smoke A"));
+	const chromiumA = await step("launch A's Chromium", launch);
+	const a = await step("A opens the room", () => open(chromiumA, "Smoke A"));
 	await step("A joins with its camera on", () => join(a));
 	// The room plays this on joining only if its audio already runs, a race, so decode it directly:
 	// a deploy from a checkout without Git LFS content serves a pointer file in its place.
@@ -138,7 +144,8 @@ try {
 			await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await response.arrayBuffer());
 		}, TIMEOUT),
 	);
-	const b = await step("B opens the room", () => open(chromium, "Smoke B"));
+	const chromiumB = await step("launch B's Chromium", launch);
+	const b = await step("B opens the room", () => open(chromiumB, "Smoke B"));
 	await step("B's join screen lists A", async () => {
 		await b.getByRole("heading", { name: "Hanging Now (1)", exact: true }).waitFor();
 		await b.getByRole("main").getByText("Smoke A", { exact: true }).waitFor();
@@ -157,5 +164,5 @@ try {
 	}
 	process.exitCode = 1;
 } finally {
-	await browser?.close();
+	await Promise.all(browsers.map((browser) => browser.close()));
 }
