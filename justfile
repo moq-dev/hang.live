@@ -120,6 +120,8 @@ ship env:
 verify env api_version="":
 	#!/usr/bin/env bash
 	set -euo pipefail
+	# This only prints the rollback commands for the operator to run, never runs them, so the deploy token stays out of the smoke and its browsers.
+	unset CLOUDFLARE_API_TOKEN
 	source "app/.env.{{env}}"
 	app="(cd app && bun wrangler rollback --env {{env}})"
 	api="(cd api && bun wrangler rollback --env {{env}})"
