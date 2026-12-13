@@ -372,3 +372,58 @@ Test.test("a browser without WebGL2 gets the room page's fallback", async () => 
 		await browser.close();
 	}
 });
+
+// Whether the page's document came from a reload and finished loading; runs inside the page.
+const reloaded = () =>
+	document.readyState === "complete" &&
+	(performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type === "reload";
+
+// While a deploy spreads, the single-page fallback answers a bundle the serving version lacks with index.html.
+Test.test("a page whose entry bundle fails to load reloads once", async () => {
+	const browser = await launch([]);
+	try {
+		const page = await browser.newPage();
+		const documents: string[] = [];
+		page.on("request", (request) => {
+			if (request.isNavigationRequest()) documents.push(request.url());
+		});
+		await page.route("**/src/index.tsx", (route) =>
+			route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html>" }),
+		);
+		await page.goto(base.href, { waitUntil: "commit" });
+		await page.waitForFunction(reloaded);
+		// The reloaded page failed the same way, and its error handler ran before its load event, without reloading.
+		Test.expect(documents).toEqual([base.href, base.href]);
+		Test.expect(await page.evaluate(() => sessionStorage.getItem("hang-reload"))).toContain(
+			new URL("src/index.tsx", base).href,
+		);
+	} finally {
+		await browser.close();
+	}
+});
+
+Test.test("a lazy chunk failing to load reloads once per entry bundle", async () => {
+	const browser = await launch([]);
+	try {
+		const page = await browser.newPage();
+		// A guard left by another entry bundle, as from the deploy before, must not block this page's reload.
+		await page.addInitScript(() => {
+			if ((performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).type !== "reload") {
+				sessionStorage.setItem("hang-reload", JSON.stringify(["https://hang.live/assets/index-previous.js"]));
+			}
+		});
+		await page.goto(base.href);
+		// Vite's preload helper dispatches this event when a lazy chunk's import rejects, and throws unless it is prevented.
+		const fail = () =>
+			page.evaluate(() => {
+				const event = new Event("vite:preloadError", { cancelable: true });
+				window.dispatchEvent(event);
+				return event.defaultPrevented;
+			});
+		Test.expect(await fail()).toBe(true);
+		await page.waitForFunction(reloaded);
+		Test.expect(await fail()).toBe(false);
+	} finally {
+		await browser.close();
+	}
+});
