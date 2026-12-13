@@ -6,7 +6,7 @@ export default function Privacy() {
 		<Layout>
 			<div class="max-w-4xl mx-auto px-6 py-12">
 				<h1 class="text-3xl font-bold mb-8">Privacy Policy</h1>
-				<p class="text-sm text-gray-600 mb-8">Last Updated: November 27, 2026</p>
+				<p class="text-sm text-gray-600 mb-8">Last Updated: December 12, 2026</p>
 
 				<section class="mb-8">
 					<h2 class="text-2xl font-semibold mb-4 underline decoration-link-hue underline-offset-2">
@@ -108,16 +108,6 @@ export default function Privacy() {
 							<strong>MoQ relays</strong> (<code>cdn.moq.dev</code>) carry everything you share in a hang:
 							video, audio, screen shares, chat messages, your name, and your avatar. The relays forward
 							it to other participants live and keep only the relay cache described above.
-						</li>
-						<li>
-							<strong>Hugging Face</strong> serves the speech model when you pick high-quality text to
-							speech, so it sees your IP address when your browser downloads it. The speech itself is
-							generated on your device.
-						</li>
-						<li>
-							<strong>Your browser's speech engine</strong> reads participant names aloud when they join
-							or leave, unless you turn text to speech off or pick high quality. Some browsers use an
-							online voice that sends that text to the browser's vendor.
 						</li>
 					</ul>
 				</section>

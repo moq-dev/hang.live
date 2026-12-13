@@ -1,7 +1,6 @@
 import { Effect, Signal } from "@moq/signals";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
-import type * as Meme from "./meme";
 import { fade, PannedSound, type Sound, steer } from "./sound";
 
 /** Smooth `previous` toward the RMS of `magnitudes`, each a sample's distance from silence in an analyser's bytes. */
@@ -11,7 +10,7 @@ export function level(previous: number, magnitudes: ArrayLike<number>): number {
 	return previous * 0.7 + (Math.sqrt(sum) / magnitudes.length) * 0.3;
 }
 
-/** A tile's audio and meme sounds, panned toward the tile, with the volume its ring draws. */
+/** A tile's audio and notification sounds, panned toward the tile, with the volume its ring draws. */
 export class Audio {
 	broadcast: Broadcast;
 	pan = new Signal(0);
@@ -35,8 +34,6 @@ export class Audio {
 		this.broadcast = broadcast;
 
 		this.sound = new PannedSound(sound, this.pan);
-
-		this.#signals.run(this.#runMeme.bind(this));
 
 		this.#signals.run((effect) => {
 			const root = effect.get(this.broadcast.source.audio.root);
@@ -73,53 +70,6 @@ export class Audio {
 		}
 	}
 
-	#runMeme(effect: Effect) {
-		const meme = effect.get(this.broadcast.meme);
-		if (!meme) return;
-
-		if ("element" in meme) {
-			this.#runMemeVideo(effect, meme);
-		} else {
-			effect.spawn(this.#runMemeAudio.bind(this, effect, meme));
-		}
-	}
-
-	#runMemeVideo(effect: Effect, meme: Meme.Video) {
-		effect.run((effect) => {
-			// Toggle the muted state
-			meme.element.muted = effect.get(this.sound.parent.suspended);
-		});
-
-		const source = this.sound.media(meme.element);
-		effect.cleanup(() => source.disconnect());
-
-		// Start playing once connected.
-		meme.element.play().catch((err) => {
-			console.error("Meme audio failed to play:", err);
-		});
-
-		// Only start playing after we've connected the audio.
-		effect.cleanup(() => meme.element.pause());
-	}
-
-	async #runMemeAudio(effect: Effect, meme: Meme.Audio) {
-		// We can't use HTMLAudioElement because iOS requires user interaction to play.
-		// A meme replaced or cancelled while loading never starts.
-		const buffer = await effect.race([this.sound.parent.load(meme.url)]);
-		if (!buffer) return;
-		const node = this.sound.play(buffer);
-		effect.cleanup(() => {
-			node.stop();
-			node.disconnect();
-		});
-
-		effect.event(node, "ended", () => {
-			if (this.broadcast.meme.peek() === meme) {
-				this.broadcast.meme.set(undefined); // Signal done
-			}
-		});
-	}
-
 	#runOutput(effect: Effect) {
 		const root = effect.get(this.broadcast.source.audio.root);
 		if (!root) return;
@@ -146,7 +96,7 @@ export class Audio {
 	}
 
 	tick() {
-		// Get audio from the notification/meme context
+		// Get audio from the notification context
 		const soundBuffer = this.sound.analyze();
 
 		// Take the absolute value of the distance from 128 (silence)
