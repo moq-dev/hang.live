@@ -2,12 +2,11 @@ import { Effect, Signal } from "@moq/signals";
 import Settings from "../settings";
 import { Audio } from "./audio";
 import { type Canvas, fade, timestamp } from "./canvas";
-import { Chat } from "./chat";
+import { Chat, text } from "./chat";
 import { Debug } from "./debug";
 import type { FakeBroadcast } from "./fake";
 import { Bounds, targetPixels, Vector } from "./geometry";
 import type { HangLocalSource } from "./local";
-import * as Meme from "./meme";
 import type * as Metadata from "./metadata";
 import { Name } from "./name";
 import { Deform } from "./physics";
@@ -72,9 +71,6 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 	/** Where peers' drags hold this window right now, by sender, streamed over datagrams until the snapshot catches up. */
 	holds = new Signal<ReadonlyMap<object, Metadata.Position>>(new Map());
-
-	// The meme video/audio we're rendering, if any.
-	meme = new Signal<Meme.AV | undefined>(undefined);
 
 	scale: Signal<number>; // room scale, 1 is 100%
 	zoom = new Signal<number>(1.0); // local zoom, 1 is 100%
@@ -162,33 +158,8 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		const msg = effect.get(this.source.chat.message.latest);
 		if (!msg) return;
 
-		// First, try to match the message to a known video/sound file.
-		if (msg.startsWith("/")) {
-			const memeName = msg.slice(1);
-
-			const meme = Meme.load(memeName);
-			if (meme) {
-				// NOTE: We only do this on a new meme so the previous one keeps playing during chat.
-				this.meme.update((prev) => {
-					if (prev && "element" in prev) {
-						prev.element.pause();
-					}
-					return meme;
-				});
-
-				return;
-			}
-		}
-
-		effect.spawn(async () => {
-			// Parse the markdown into sanitized HTML using a background WebWorker.
-			// Raced so the next message reruns this at once instead of waiting behind a stale parse.
-			const parsed = await effect.race([this.chat.parse(msg)]);
-			if (!parsed) return;
-
-			effect.set(this.message, parsed);
-			void this.audio.sound.notification("chat");
-		});
+		effect.set(this.message, text(msg));
+		void this.audio.sound.notification("chat");
 	}
 
 	// Decides the simulcast size to use based on the number of pixels.

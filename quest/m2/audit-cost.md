@@ -13,7 +13,7 @@ The checks, tests, builds, and shipped artifacts each earn their cost: measure t
   - Inside `just check`: `bun install` 3.4 s for 391 packages, `quest check` 0.2 s, API and app typecheck plus Biome about 7 s, unit tests about 2 s, the `moq-libav` Nix fetch 3-5 s, and `test:media` 14 s.
   - Locally (32 cores, load around 9), a warm `just check` takes 21 s, 13 s of it the media browser test, and incremental API and app checks take 2.3 s each.
     The media test spends about 1.6 s starting the relay, Vite, and Chromium; the rest is real capture-to-decode waits: three toggle cycles 3.1 s, held codecs 1.3 s, intent, deny, and device changes 5.6 s.
-  - Artifacts: `app/dist` is 41 MB, 36 MB of it `meme/` (H.264 and VP9 pairs, picked by codec support), the main JS chunk 1.22 MB (381 KB gzip), and the libav worker 1.83 MB.
+  - Artifacts: `app/dist` was 41 MB, 36 MB of it `meme/` (deleted since by https://github.com/moq-dev/hang.live/pull/179), the main JS chunk 1.22 MB (381 KB gzip), and the libav worker 1.83 MB.
     The API Worker uploads 1.20 MB (216 KB gzip); `zod` is most of its dependency source.
 - Rejected on the first run, so don't retry without new evidence:
   - magic-nix-cache, when the hosted `Check` job ran on every PR: Actions cache entries are scoped to each PR, and CI never ran on `main`, so every PR re-uploaded the closure (72-133 s) into a cache pinned at its 10 GB cap.

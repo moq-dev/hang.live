@@ -1,8 +1,6 @@
 import { Effect, Signal } from "@moq/signals";
 import Settings from "../settings";
 
-import { TTS } from "./tts";
-
 const NOTIFICATIONS = {
 	bup: "/notification/bup.opus",
 	chat: [
@@ -44,10 +42,9 @@ type SoundProps = {
 
 const RESUME_EVENTS = ["click", "touchstart", "touchend", "mousedown", "keydown"];
 
-/** The app's own audio output: one context and gain for notifications, meme sounds, and Kokoro announcements. */
+/** The app's own audio output: one context and gain for notification sounds. */
 export class Sound {
 	enabled: Signal<boolean>;
-	tts: TTS;
 
 	context: AudioContext;
 	gain: GainNode;
@@ -79,7 +76,6 @@ export class Sound {
 
 		this.gain = new GainNode(this.context);
 		this.gain.connect(this.context.destination);
-		this.tts = new TTS(this);
 
 		this.#signals.run(this.#runGain.bind(this));
 	}
@@ -113,12 +109,6 @@ export class Sound {
 		source.start();
 	}
 
-	media(element: HTMLAudioElement | HTMLVideoElement): MediaElementAudioSourceNode {
-		const source = new MediaElementAudioSourceNode(this.context, { mediaElement: element });
-		source.connect(this.gain);
-		return source;
-	}
-
 	async load(url: string): Promise<AudioBuffer> {
 		const response = await fetch(url);
 		const data = await response.arrayBuffer();
@@ -128,7 +118,6 @@ export class Sound {
 	close() {
 		this.context.close().catch(() => {});
 		this.gain.disconnect();
-		this.tts.close();
 		this.#signals.close();
 	}
 }
@@ -169,20 +158,6 @@ export class PannedSound {
 		// Add a 200ms delay for startup only, abusing that currentTime starts at 0.
 		const when = Math.max(this.parent.context.currentTime, 0.2);
 		source.start(when);
-	}
-
-	media(element: HTMLAudioElement | HTMLVideoElement): MediaElementAudioSourceNode {
-		const source = new MediaElementAudioSourceNode(this.parent.context, { mediaElement: element });
-		source.connect(this.#panner);
-		return source;
-	}
-
-	/** Play a buffer from {@link Sound.load} through this panner. */
-	play(buffer: AudioBuffer): AudioBufferSourceNode {
-		const node = new AudioBufferSourceNode(this.parent.context, { buffer });
-		node.connect(this.#panner);
-		node.start();
-		return node;
 	}
 
 	// NOTE: The buffer is reused, so don't hold on to it.
