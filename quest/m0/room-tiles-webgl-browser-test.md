@@ -2,7 +2,7 @@
 
 ## Goal
 
-`app/test/media.browser.ts` "room tiles draw each peer through WebGL and again after a lost context" passes reliably on this host's `just check` (the pre-push run). The drop-audit-quests PR saw it fail twice at head `d8dddea`, but recorded no failure output.
+`app/test/media.browser.ts` "room tiles draw each peer through WebGL and again after a lost context" passes reliably on this host's `just check` and `just ci`. The drop-audit-quests PR saw it fail twice at head `d8dddea`, but recorded no failure output.
 
 ## Plan
 
@@ -13,4 +13,4 @@ Decided 2026-12-12 (maintainer, /quest-run): ✅ park until the test fails again
 
 ## Waiting
 
-- hang.live `just ci`: the test fails again on some host, printing the new diagnostics (both pages' `roomTest.state()` and page errors). No reproducer exists until then; resume from that output.
+- hang.live `just check` or `just ci`: the test fails again on some host, printing the new diagnostics (both pages' `roomTest.state()` and page errors). No reproducer exists until then; resume from that output.

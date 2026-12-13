@@ -350,12 +350,29 @@ Test.test(
 			}
 			Test.expect(errors).toEqual([]);
 		} catch (error) {
-			// A timed out wait names no failing condition, so report what each page last saw. The logs
-			// go first, since a page whose main thread is stuck never answers the state probe.
+			// A timed out wait names no failing condition, so report what each page last saw. The error
+			// and logs go first, and each probe gets 2 s, since a page whose main thread is stuck never
+			// answers it (the unanswered evaluate settles when finally closes the browser).
+			console.error(error);
 			console.error("page errors:", JSON.stringify(errors));
 			console.error(relayLog);
-			for (const [index, page] of pages.entries()) {
-				const state = await page.evaluate(() => window.roomTest?.state()).catch(String);
+			const states = await Promise.all(
+				pages.map(async (page) => {
+					let timer: ReturnType<typeof setTimeout> | undefined;
+					const silent = new Promise<string>((resolve) => {
+						timer = setTimeout(() => resolve("no answer within 2 s"), 2_000);
+					});
+					try {
+						return await Promise.race([
+							page.evaluate(() => window.roomTest?.state()).catch(String),
+							silent,
+						]);
+					} finally {
+						clearTimeout(timer);
+					}
+				}),
+			);
+			for (const [index, state] of states.entries()) {
 				console.error(`room page ${index} state:`, JSON.stringify(state));
 			}
 			throw error;
@@ -363,8 +380,8 @@ Test.test(
 			await browser.close();
 		}
 	},
-	// Above the waits' own timeouts (10 + 5 + 5 + 10 s, plus launch and page loads), so a stuck
-	// wait fails inside the test and the catch prints its diagnostics before bun's limit.
+	// Above the waitForFunction timeouts (10 + 5 + 5 + 10 s) plus launch, page loads, and the 2 s
+	// probes, so a timed out wait still prints its diagnostics before bun's limit.
 	60_000,
 );
 
