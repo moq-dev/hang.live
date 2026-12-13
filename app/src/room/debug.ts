@@ -47,9 +47,9 @@ interface Switch {
 }
 
 /**
- * The per-tile MoQ telemetry overlay shown in Debug mode: each rendition with the live one ringed,
+ * The per-tile MoQ telemetry overlay shown while Inspect MoQ is on: each rendition with the live one ringed,
  * simulcast switches as they happen, and sparklines of the tile's video delivery beside its decoders' counters.
- * Nothing runs while Debug is off.
+ * Nothing runs while it is off.
  */
 export class Debug {
 	broadcast: Broadcast;
@@ -236,7 +236,7 @@ export class Debug {
 		const audioCounters = DOM.create("div");
 		panel.append(bitrate.el, fps.el, videoCounters, audioCounters);
 
-		// Start from the counters as they stand, so turning Debug on mid-call draws no spike.
+		// Start from the counters as they stand, so turning Inspect MoQ on mid-call draws no spike.
 		const counters = () => {
 			const video = source.video.stats.peek();
 			return { when: at(), frames: video?.frames ?? 0, bytes: video?.bytes ?? 0, video };
@@ -274,9 +274,9 @@ export class Debug {
 }
 
 /**
- * The room-wide half of the Debug HUD: the connection's PROBE round trip and receive estimate, and
+ * The room-wide half of the Inspect MoQ HUD: the connection's PROBE round trip and receive estimate, and
  * the PROBE target every watched tile's ceiling adds up to. Observing PROBE asks the relay for
- * updates, so it is only observed while Debug is on.
+ * updates, so it is only observed while Inspect MoQ is on.
  */
 export class NetworkDebug {
 	#connection: Moq.Connection;

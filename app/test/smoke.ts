@@ -1,5 +1,6 @@
 // Joins a deployed hang.live from two headless Chromium pages with fake cameras and checks that each
-// sees the other, reading only what the shipped page shows. Run it as `just smoke <origin>`.
+// sees the other, reading only what the shipped page shows: A starts the room from the landing page and
+// B opens its link, as a second tab would. Run it as `just smoke <origin>`.
 import * as Playwright from "playwright";
 import { isRenderError } from "./console.ts";
 
@@ -39,8 +40,8 @@ async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
 	return result;
 }
 
-// Opens the room's join screen as a guest with a known name.
-async function open(browser: Playwright.Browser, name: string): Promise<Playwright.Page> {
+// Opens `target`, the landing page or the room's join screen, as a guest with a known name.
+async function open(browser: Playwright.Browser, name: string, target: URL): Promise<Playwright.Page> {
 	// SwiftShader draws the full-page canvas on the CPU every frame, so keep it small for a CI runner.
 	const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
 	page.setDefaultTimeout(TIMEOUT);
@@ -70,7 +71,7 @@ async function open(browser: Playwright.Browser, name: string): Promise<Playwrig
 	if (expected !== undefined) {
 		// A location can serve either build until the deploy reaches all of its machines, so refetch the page
 		// until it is this build's before the browser loads it.
-		await page.route(url.href, async (route) => {
+		await page.route(target.href, async (route) => {
 			const deadline = performance.now() + PROPAGATION;
 			for (;;) {
 				const response = await route.fetch();
@@ -90,10 +91,22 @@ async function open(browser: Playwright.Browser, name: string): Promise<Playwrig
 			}
 		});
 	}
-	await page.goto(url.href, { timeout: PROPAGATION + TIMEOUT }).catch((error) => {
+	await page.goto(target.href, { timeout: PROPAGATION + TIMEOUT }).catch((error) => {
 		throw stale ?? error;
 	});
 	return page;
+}
+
+// Starts the room from the landing page by name, then turns the camera on from the room's publish menu,
+// which the small viewport collapses.
+async function start(page: Playwright.Page): Promise<void> {
+	await page.getByRole("textbox", { name: "Room name", exact: true }).fill(room);
+	await page.getByRole("button", { name: "Join", exact: true }).click();
+	await page.waitForURL(url.href);
+	await page.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
+	await page.getByRole("button", { name: "Open publish menu", exact: true }).click();
+	await page.getByRole("switch", { name: "Toggle camera", exact: true }).click();
+	await page.locator('[role="switch"][aria-label="Toggle camera"][data-state="live"]').waitFor();
 }
 
 // Turns the camera on from the join screen, then joins once the page reached the relay.
@@ -132,8 +145,8 @@ async function launch(): Promise<Playwright.Browser> {
 console.info(`smoke: ${url.href}`);
 try {
 	const chromiumA = await step("launch A's Chromium", launch);
-	const a = await step("A opens the room", () => open(chromiumA, "Smoke A"));
-	await step("A joins with its camera on", () => join(a));
+	const a = await step("A opens the landing page", () => open(chromiumA, "Smoke A", new URL("/", origin)));
+	await step("A starts the room with its camera on", () => start(a));
 	// The room plays this on joining only if its audio already runs, a race, so decode it directly:
 	// a deploy from a checkout without Git LFS content serves a pointer file in its place.
 	await step("the join sound decodes", () =>
@@ -145,7 +158,7 @@ try {
 		}, TIMEOUT),
 	);
 	const chromiumB = await step("launch B's Chromium", launch);
-	const b = await step("B opens the room", () => open(chromiumB, "Smoke B"));
+	const b = await step("B opens the room's link", () => open(chromiumB, "Smoke B", url));
 	await step("B's join screen lists A", async () => {
 		await b.getByRole("heading", { name: "Hanging Now (1)", exact: true }).waitFor();
 		await b.getByRole("main").getByText("Smoke A", { exact: true }).waitFor();

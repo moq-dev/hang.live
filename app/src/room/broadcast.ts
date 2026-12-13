@@ -4,7 +4,6 @@ import { Audio } from "./audio";
 import { type Canvas, fade, timestamp } from "./canvas";
 import { Chat, text } from "./chat";
 import { Debug } from "./debug";
-import type { FakeBroadcast } from "./fake";
 import { Bounds, targetPixels, Vector } from "./geometry";
 import type { HangLocalSource } from "./local";
 import type * as Metadata from "./metadata";
@@ -14,8 +13,8 @@ import type { Sound } from "./sound";
 import { Video } from "./video";
 import { WatchBroadcast } from "./watch";
 
-// Anything a tile can show: a remote broadcast, one of ours, or a demo fake.
-export type BroadcastSource = WatchBroadcast | HangLocalSource | FakeBroadcast;
+// Anything a tile can show: a remote broadcast or one of ours.
+export type BroadcastSource = WatchBroadcast | HangLocalSource;
 
 // Catalog.Position but all fields are required.
 type Position = {

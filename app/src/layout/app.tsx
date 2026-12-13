@@ -1,4 +1,5 @@
 import type * as Moq from "@moq/net";
+import { useLocation } from "@solidjs/router";
 import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import Tooltip from "../components/tooltip";
 import { isMobile } from "../util/mobile";
@@ -20,15 +21,10 @@ function Header(props: { connection: Moq.Connection }) {
 
 	return (
 		<header class="flex items-center justify-between leading-none text-xl relative transition-all duration-300">
-			<div
-				class="transition-opacity duration-300"
-				classList={{
-					"opacity-0": mobile() && showMobileNav(),
-					"opacity-100": !mobile() || !showMobileNav(),
-				}}
-			>
+			{/* Removed, not just hidden, so the open navigation has the full width. */}
+			<Show when={!mobile() || !showMobileNav()}>
 				<Logo connection={props.connection} />
-			</div>
+			</Show>
 			<nav class="rounded p-3 flex items-center gap-3 transition-all duration-300 ease-in-out">
 				<Show
 					when={!mobile()}
@@ -102,6 +98,8 @@ function Header(props: { connection: Moq.Connection }) {
 }
 
 function RoomNav() {
+	const location = useLocation();
+	const mobile = isMobile();
 	const [copied, setCopied] = createSignal<"copied" | "failed" | undefined>(undefined);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	onCleanup(() => clearTimeout(timer));
@@ -122,6 +120,17 @@ function RoomNav() {
 
 	return (
 		<>
+			<Tooltip content="Join again from a new tab, as another peer" position="bottom">
+				<a
+					href={location.pathname}
+					target="_blank"
+					rel="noopener"
+					class="flex items-center gap-2 p-2 text-white hover:text-link-hue hover:bg-gray-700 rounded-lg transition-all cursor-pointer text-base"
+				>
+					<span class="icon-[mdi--tab-plus] text-xl" />
+					<span class={mobile() ? "sr-only" : undefined}>Open 2nd tab</span>
+				</a>
+			</Tooltip>
 			<Tooltip content="Leave" position="bottom">
 				<a
 					href="/"
@@ -144,6 +153,7 @@ function RoomNav() {
 				<button
 					type="button"
 					onClick={share}
+					aria-label="Copy room link"
 					class="p-2 text-white hover:text-blue-400 hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
 					classList={{
 						"animate-pulse": copied() === "copied",

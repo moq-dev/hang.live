@@ -189,7 +189,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 					}
 				>
 					<div
-						class="flex gap-4 items-end"
+						class="flex flex-wrap justify-end min-w-0 gap-4 items-end"
 						style={{
 							animation:
 								mobile() && expandedSection() === "settings"
@@ -197,6 +197,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 									: "none",
 						}}
 					>
+						<Inspect />
 						<Volume />
 						<StreamButton name={props.name} room={props.room} />
 						<Advanced />
@@ -960,6 +961,35 @@ function Volume(): JSX.Element {
 // 		</Tooltip>
 // 	);
 // }
+
+// Toggles the MoQ telemetry overlay: live tracks, renditions, simulcast switches, and the connection's PROBE.
+function Inspect(): JSX.Element {
+	const enabled = solid(Settings.debug.tracks);
+	// Phones keep only the icon so the expanded toolbar fits.
+	const mobile = isMobile();
+	return (
+		<Tooltip
+			content={enabled() ? "Hide MoQ telemetry" : "Show live MoQ tracks and simulcast switches"}
+			position="top"
+		>
+			<button
+				type="button"
+				role="switch"
+				aria-checked={enabled()}
+				aria-label="Inspect MoQ"
+				onClick={() => Settings.debug.tracks.update((prev) => !prev)}
+				class="flex items-center gap-2 border hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded text-base"
+				classList={{
+					"border-link-hue text-link-hue": enabled(),
+					"border-white/30": !enabled(),
+				}}
+			>
+				<span class="icon-[mdi--magnify-scan] text-xl" />
+				<span class={mobile() ? "sr-only" : undefined}>Inspect MoQ</span>
+			</button>
+		</Tooltip>
+	);
+}
 
 function Advanced(): JSX.Element {
 	const [showSettings, setShowSettings] = createSignal(false);
