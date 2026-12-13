@@ -17,7 +17,7 @@ import * as Capture from "./capture";
 import { StreamButton } from "./components/stream";
 import Tooltip from "./components/tooltip";
 import type { Room } from "./room";
-import { level } from "./room/audio";
+import { detach, level } from "./room/audio";
 import type { Canvas } from "./room/canvas";
 import type { HangLocalSource, Local } from "./room/local";
 import Settings, { Modal } from "./settings";
@@ -782,7 +782,7 @@ function Visualize(props: { audio: { root: Getter<AudioNode | undefined> } }): J
 		const data = new Uint8Array(analyzer.frequencyBinCount); // half of fftSize
 
 		node.connect(analyzer);
-		onCleanup(() => analyzer.disconnect());
+		onCleanup(() => detach(node, analyzer));
 
 		let animation: number | undefined;
 		let smoothed = 0;
