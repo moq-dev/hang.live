@@ -1,6 +1,6 @@
 import * as Clock from "@moq/clock";
 import { Effect, Signal } from "@moq/signals";
-import * as DOM from "@moq/signals/dom";
+import * as DOM from "@moq/ui/dom";
 import * as Comlink from "comlink";
 import type { Broadcast } from "./broadcast";
 import type ChatWorker from "./chat-worker";

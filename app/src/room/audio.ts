@@ -105,7 +105,7 @@ export class Audio {
 	async #runMemeAudio(effect: Effect, meme: Meme.Audio) {
 		// We can't use HTMLAudioElement because iOS requires user interaction to play.
 		// A meme replaced or cancelled while loading never starts.
-		const buffer = await effect.race(this.sound.parent.load(meme.url));
+		const buffer = await effect.race([this.sound.parent.load(meme.url)]);
 		if (!buffer) return;
 		const node = this.sound.play(buffer);
 		effect.cleanup(() => {
