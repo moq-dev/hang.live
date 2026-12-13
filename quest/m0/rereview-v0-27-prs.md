@@ -37,40 +37,40 @@ Repository window:
 - Volume: 44 non-bot PRs merged between the lower bound and #93.
 - Check both `quest review` commit statuses across each PR's commits and `## Review` PR bodies.
 
+Decided 2026-12-13 (maintainer, `/quest-run`, from a pre-start `quest advise`):
+✅ narrow the re-review to code that still exists after the 2026-12-12 showcase
+pivot and run the pinned reviewer ladder in full rather than crediting missing
+seats (rejected: the 2026-11-27 scope of every non-bot PR with per-seat
+coverage accounting against a frozen `v0.30.0` rung table). The pivot's
+deletions (accounts, OAuth, D1, R2, favorites, memes, TTS, markdown chat) have
+landed, so most of the window's largest high-risk diffs no longer exist on
+`main`, and seven PRs are plan prose the pivot rewrote.
+
 Steps:
 
 1. Enumerate every non-bot PR merged in `moq-dev/hang.live` starting at
-   `2026-11-25T07:34:04Z` (when `kixel-ai/quest#882` merged and hosts began adopting the flat policy; first repo bump was `v0.28.0` in #67) and continuing through `chore: bump quest to v0.30.0` (#93, `2026-11-27T22:59:59Z`). Classify PRs near both transitions, and any PR merged later whose reviews predate `v0.30.0` (such as #87 and #89, merged 2026-12-07), by their recorded review runs rather than merge time, since a reviewer host may have lagged the pin.
-2. For each enumerated PR, apply `v0.30.0`'s risk rules to its merged diff
-   (including the rule that any change adding or editing lines under `quest/`
-   is at least `medium`, even if historically classified `low` before
-   `v0.28.1`) to determine its target `v0.30.0` `(size, risk)` rung:
-   - Rung 0 (`XS low`): Sol `medium` (or fallback Opus `medium`)
-   - Rung 1 (`XS med`, `S low`): Sol `high` (or fallback Opus `medium`)
-   - Rung 2 (`XS high`, `S med`, `M low`): Sol `xhigh` (or fallback Opus `high`)
-   - Rung 3 (`S high`, `M med`, `L low`): Sol `xhigh` + Opus `medium`
-   - Rung 4 (`M high`, `L med`, `XL low`): Sol `xhigh` + Opus `high`
-   - Rung 5 (`L high`, `XL med`): Sol `xhigh` + Opus `high`
-   - Rung 6 (`XL high`): Sol `xhigh` + Opus `xhigh`
-
-   Inspect the PR's `quest review` commit statuses, `## Review` body record,
-   and Kixel Quest review runs, using each run's recorded base and head to
-   credit only runs that covered the merged diff (or an identical diff).
-   Exclude only `moq-bot` pin bumps, pure `quest/` plan deletions (keep active
-   quest/plan additions and edits), diffs already reverted or superseded on
-   `main`, and any PR whose merged diff already has qualifying coverage at its
-   target rung (from recorded runs or equivalent prior replays).
-3. Schedule every PR retained by step 2 for the exact missing reviewer seat(s)
-   and/or effort upgrade its `v0.30.0` rung requires (read-only against its
-   merged diff). Use the following priority order solely to order the queue,
-   never to drop a retained PR or lower its required effort:
-   - First: under-effort `high`-risk PRs (`XS`/`S`/`M` `high` needing Sol `xhigh`, or any missing second seat).
-   - Second: zero-review (`passed with no local reviewer`) PRs.
-   - Third: under-effort `XS`/`S` `medium` PRs.
-   - Fourth: single-seat `M`/`L`/`XL` `medium` and `L`/`XL` `low` PRs missing their second seat or Sol `xhigh`.
-4. Verify every reported `high` or `medium` finding against current `main`,
-   drop false positives and already-fixed issues, and either fix small clear
-   bugs directly (with tests) or file follow-up quests in `quest/` citing the
-   originating PR under `## Plan`. Put `## Caused by` in the body of every
-   merged PR that lands a fix (both direct fixes and fixes for follow-up
-   quests), where Quest's breakage tracker reads it.
+   `2026-11-25T07:34:04Z` and continuing through `chore: bump quest to v0.30.0`
+   (#93, `2026-11-27T22:59:59Z`). Classify PRs near both transitions, and any
+   PR merged later whose reviews predate `v0.30.0` (such as #87 and #89), by
+   their recorded review runs rather than merge time.
+2. Exclude, recording why: `moq-bot` pin bumps; PRs whose diff is only under
+   `quest/` (such as #40, #52, #58, #61, #66, #72, #79); PRs whose merged diff
+   is entirely gone or superseded on current `main`; and PRs whose `## Review`
+   record or `quest review` status already shows a pass at the rung the pinned
+   `quest review` assigns to that diff. For a mixed PR, keep only the files
+   whose changed lines survive on `main` (check with `git blame`).
+3. For each retained PR, run the pinned `quest review` ladder in full,
+   read-only, against the surviving part of its merged diff, using the rung
+   the pinned tool assigns rather than a hand-copied table. First confirm
+   `quest review` can target a historical base and head without posting
+   statuses to merged commits; if it cannot, run one top-rung review of the
+   current-`main` versions of the surviving files and attribute findings to
+   PRs with `git blame`. Order the queue by risk (high first), never dropping
+   a retained PR.
+4. Verify every reported `high` or `medium` finding against current `main` and
+   drop false positives and already-fixed ones. Fix only trivial ones inline;
+   route every fix that needs tests to its own follow-up quest citing the
+   originating PR under `## Plan`, so each fixing PR carries one
+   `## Caused by` origin.
+5. The PR body carries a ledger with one row per enumerated PR: excluded and
+   why, or the rung run, the run, and each finding's disposition.
