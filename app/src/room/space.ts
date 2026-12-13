@@ -57,6 +57,7 @@ export class Space {
 			joined: this.lookup,
 			viewport: canvas.viewport,
 			stack: this.#stack,
+			publish: !this.profile,
 		});
 
 		this.#signals.run(this.#runRenderers.bind(this));
@@ -167,9 +168,10 @@ export class Space {
 		}
 	}
 
+	// Cancel a touch only while a gesture holds a tile, so a swipe on no tile scrolls the profile page. The joined room's
+	// canvas sets `touch-action: none` instead (`App` in `sup.tsx`), which keeps its background swipes from the browser.
 	#onTouchStart(e: TouchEvent) {
-		if (e.touches.length > 0) e.preventDefault();
-		this.#gesture.touchStart(this.#fingers(e.touches));
+		if (this.#gesture.touchStart(this.#fingers(e.touches))) e.preventDefault();
 	}
 
 	#onTouchMove(e: TouchEvent) {
@@ -179,12 +181,14 @@ export class Space {
 	#onTouchEnd(e: TouchEvent) {
 		const ended = Array.from(e.changedTouches, (touch) => touch.identifier);
 		this.#release(this.#gesture.touchEnd(ended, this.#fingers(e.touches)));
-		if (e.touches.length === 0) e.preventDefault();
+
+		// Cancel the last finger's lift even when no tile was held, so a tap on the canvas sends no emulated mouse
+		// events: they would leave a ghost cursor for peers. Scrolling has started by then, which cancels nothing.
+		if (e.touches.length === 0 && e.cancelable) e.preventDefault();
 	}
 
-	#onTouchCancel(e: TouchEvent) {
+	#onTouchCancel() {
 		this.#release(this.#gesture.touchCancel());
-		e.preventDefault();
 	}
 
 	#fingers(touches: TouchList): Gesture.Touch[] {
