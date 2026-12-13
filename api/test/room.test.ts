@@ -52,7 +52,7 @@ async function routes() {
 	return { key, call, join, external };
 }
 
-type Joined = { url: string; relay: string; token: string; lifetime: number; path: string };
+type Joined = { relay: string; token: string; lifetime: number; path: string };
 type External = { relay: string; path: string; publish: string; subscribe: string; lifetime: number };
 
 test("join grants publishing only beneath the participant identity", async () => {
@@ -102,9 +102,8 @@ test("a tab's secret keeps its guest identity in a room, and only there", async 
 	expect((await join({ secret: secret() })).path).not.toBe(first.path);
 	expect((await join({ secret: tab }, "work")).path).not.toBe(first.path);
 
-	// Tabs open from before renewal dial the token-carrying URL as is.
 	expect(first.relay).toBe("https://relay.example/hang/friends");
-	expect(first.url).toBe(`https://relay.example/hang/friends?jwt=${first.token}`);
+	expect(first).not.toHaveProperty("url");
 });
 
 test("a join without a secret is a fresh guest, ignoring an older build's credential", async () => {

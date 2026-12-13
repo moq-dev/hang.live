@@ -24,7 +24,7 @@ function harness() {
 // A single grant (no `lifetime`, so no renewals) for `room`, as the given identity.
 const grant = (room: string, path = "alice"): Grant => ({
 	path,
-	url: `https://relay.test/${room}`,
+	relay: `https://relay.test/${room}`,
 	token: `${room}-token`,
 });
 

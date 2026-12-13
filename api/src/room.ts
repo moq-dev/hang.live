@@ -33,13 +33,6 @@ export interface External {
 	lifetime: number;
 }
 
-// The relay URL carrying its token, which tabs open from before renewal dial as is; remove once they are gone.
-function legacyUrl(grant: Grant): URL {
-	const url = new URL(grant.relay);
-	url.searchParams.set("jwt", grant.token);
-	return url;
-}
-
 type Relay = Record<"RELAY_SECRET" | "RELAY_PREFIX" | "RELAY_URL", string>;
 
 // The guest identity a tab's secret holds in `room`: stable for that tab, unlinkable across rooms, and unguessable
@@ -112,7 +105,7 @@ export const router = rpc
 			// Without a secret the identity is fresh, so it widens no one's grant.
 			const path = secret ? await guest(secret, room) : `guest/${crypto.randomUUID()}`;
 			const grant = await new Context(c.env).sign(room, path);
-			return c.json({ ...grant, url: legacyUrl(grant), path });
+			return c.json({ ...grant, path });
 		},
 	)
 	// Open to anyone, as joining as a fresh guest is: the identity is new, so it widens no one's grant.
