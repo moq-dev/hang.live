@@ -2,11 +2,11 @@
 
 ## Goal
 
-Run the `brainstorm` audit: `quest audit brainstorm` prints what it checks, what each finding becomes, and how to plan its next run.
+Step back across the code, `quest/` tree, and recent history to propose deletions, simplifications, undercut quests or stale decisions, repeated pain points, and bold bets with measurable throwaway spikes. Every proposed quest deletion, plan rewrite, decision reversal, or spike goes to the maintainer as a `## Waiting` choice; nothing is deleted or rewritten unasked.
 
-## Audit
+## Role
 
-- brainstorm
+- advice
 
 ## Required
 

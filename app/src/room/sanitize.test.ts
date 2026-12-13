@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { avatar } from "./sanitize";
+import { avatar, peerColor } from "./sanitize";
 
 test("peer avatars load only from the app or the public bucket", () => {
 	const origins = { app: "https://hang.test/room/abc", public: "https://public.hang.test" };
@@ -32,4 +32,28 @@ test("peer avatars load only from the app or the public bucket", () => {
 	const local = { app: "http://localhost:1420/", public: "http://localhost:3000/public" };
 	expect(avatar("http://localhost:3000/public/avatar/a.png", local)).toBe(true);
 	expect(avatar("http://localhost:3000/account/info", local)).toBe(false);
+});
+
+test("a peer's color can't load a resource", () => {
+	for (const color of [
+		"#f0a",
+		"#ff00aa80",
+		"Tomato",
+		"rgb(255 0 0 / 50%)",
+		"oklch(0.7 0.1 200)",
+		"color(display-p3 1 0 0)",
+	]) {
+		expect(peerColor(color)).toBe(color);
+	}
+	for (const color of [
+		"url(https://evil.example/a.svg#p)",
+		"var(--missing, url(https://evil.example/a.svg#p))",
+		"rgb(from var(--missing, url(https://evil.example/a.svg#p)) r g b)",
+		"env(missing, url(https://evil.example/a.svg#p))",
+		"red url(https://evil.example/a.svg#p)",
+		"",
+		undefined,
+	]) {
+		expect(peerColor(color)).toBeUndefined();
+	}
 });

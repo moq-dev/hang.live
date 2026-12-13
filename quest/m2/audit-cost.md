@@ -2,7 +2,7 @@
 
 ## Goal
 
-Run the `cost` audit: `quest audit cost` prints what it checks, what each finding becomes, and how to plan its next run.
+The checks, tests, builds, and shipped artifacts each earn their cost: measure them against the baseline below, delete what does not pay for itself, move slow checks out of the gate, and fix regressions or add them as follow-ups. Feature, release-target, and build-vs-runtime trade-offs are maintainer decisions. Record new baselines and rejected approaches here for the next run. When done, keep this quest: update the baseline in `## Plan`, move it into the next milestone's folder (`quest mv`), point `## Required` at the milestone just finished, and set a new `## Scheduled` date.
 
 ## Plan
 
@@ -27,9 +27,9 @@ Run the `cost` audit: `quest audit cost` prints what it checks, what each findin
   - Whether `moq-dev/moq` still makes evaluating its packages unpack `rust-overlay`.
   - Whether the deploy workflow from [Deploy staging and release](/quest/m1/deploy-staging-and-release.md) earns its minutes.
 
-## Audit
+## Role
 
-- cost
+- advice
 
 ## Required
 

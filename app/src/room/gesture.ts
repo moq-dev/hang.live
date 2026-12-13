@@ -1,6 +1,6 @@
 import type { Getter, Signal } from "@moq/signals";
 import { type Bounds, Vector } from "./geometry";
-import type { LocationFields, Position } from "./metadata";
+import { clampScale, type LocationFields, type Position } from "./metadata";
 import * as Peers from "./peers";
 import type { Deform } from "./physics";
 
@@ -143,7 +143,7 @@ export class Gesture<T extends Tile> {
 
 		const scale = -delta * 0.001;
 		tile.deform.zoom += scale * 5;
-		tile.position.update((prev) => ({ ...prev, s: clamp(prev.s + scale) }));
+		tile.position.update((prev) => ({ ...prev, s: clampScale(prev.s + scale) }));
 
 		this.#publish(tile);
 		return tile;
@@ -192,7 +192,7 @@ export class Gesture<T extends Tile> {
 			if (this.#pinch) {
 				const scale = (this.#pinch.scale * a.point.sub(b.point).length()) / this.#pinch.distance;
 				tile.deform.zoom += (scale - tile.position.peek().s) * 5;
-				tile.position.update((prev) => ({ ...prev, s: clamp(scale) }));
+				tile.position.update((prev) => ({ ...prev, s: clampScale(scale) }));
 			}
 
 			this.#place(tile, center);
@@ -256,7 +256,8 @@ export class Gesture<T extends Tile> {
 		if (!dragging && !pending) return dragging;
 		if (!tile.visible.peek() || tile.source.role !== "watch") return dragging;
 		const placed = { ...this.#homes.get(tile), ...tile.source.location.window.position.peek() };
-		tile.position.update((prev) => ({ ...prev, ...placed }));
+		// The stacking order stays local, so the remembered spot never restores an older z.
+		tile.position.update((prev) => ({ ...prev, ...placed, z: prev.z }));
 		return dragging;
 	}
 
@@ -338,9 +339,4 @@ function within(tile: Tile, point: Vector): Vector {
 
 function middle(a: Vector, b: Vector): Vector {
 	return a.add(b).div(2);
-}
-
-// Keep a scale within the zoom limits.
-function clamp(scale: number): number {
-	return Math.max(Math.min(scale, 4), 0.25);
 }

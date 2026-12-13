@@ -1,10 +1,11 @@
 import { Effect, Signal } from "@moq/signals";
+import Settings from "../settings";
 import { Audio } from "./audio";
 import { type Canvas, fade, timestamp } from "./canvas";
 import { Chat, text } from "./chat";
 import { Debug } from "./debug";
 import type { FakeBroadcast } from "./fake";
-import { Bounds, Vector } from "./geometry";
+import { Bounds, targetPixels, Vector } from "./geometry";
 import type { HangLocalSource } from "./local";
 import type * as Metadata from "./metadata";
 import { Name } from "./name";
@@ -148,7 +149,6 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 				...prev,
 				x: location.x ?? prev.x,
 				y: location.y ?? prev.y,
-				z: location.z ?? prev.z,
 				s: location.s ?? prev.s,
 			};
 		});
@@ -167,12 +167,11 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		const display = effect.get(source.video.display);
 		if (!display) return;
 
-		const pixels = display.height * display.width;
 		const scale = effect.get(this.scale);
 		const zoom = effect.get(this.zoom);
+		const ratio = effect.get(Settings.render.scale);
 
-		const scaled = pixels * scale * zoom;
-		effect.set(source.video.target, { pixels: scaled });
+		effect.set(source.video.target, { pixels: targetPixels(display, scale, zoom, ratio) });
 	}
 
 	// Update the time-based fades for a frame at `now`.

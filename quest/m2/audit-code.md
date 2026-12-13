@@ -2,7 +2,7 @@
 
 ## Goal
 
-Run the `code` audit: `quest audit code` prints what it checks, what each finding becomes, and how to plan its next run.
+All code in `api/` and `app/` (scripts, recipes, flags, config keys, and routes included; `moq/`, dependencies, and generated files excluded) earns its complexity: delete dead private code, collapse overbuilt and duplicated code, drop lint suppressions that are no longer needed, and turn comments that excuse confusing code into refactors. Public API, flag, route, or feature changes are follow-ups. Record intentionally kept items below for the next run. When done, keep this quest: update the baseline in `## Plan`, move it into the next milestone's folder (`quest mv`), point `## Required` at the milestone just finished, and set a new `## Scheduled` date.
 
 ## Plan
 
@@ -47,9 +47,9 @@ files only because the app imports them.
 Check first: whether the Space gesture and room-page browser quests from the
 m1 run landed and closed those gaps, then the fixes merged since 2026-11-25.
 
-## Audit
+## Role
 
-- code
+- advice
 
 ## Required
 
