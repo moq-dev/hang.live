@@ -347,14 +347,6 @@ export class Space {
 		return broadcast.source;
 	}
 
-	clear(): Broadcast[] {
-		const all = this.ordered.peek();
-		for (const broadcast of all) this.#leave(broadcast);
-		this.ordered.set([]);
-		this.lookup.clear();
-		return all;
-	}
-
 	// Forget the peer moves a departing local publisher asked for, right away, since a publisher reused
 	// later (such as a new screen share) would replay them, and nothing settles them anymore.
 	#leave(broadcast: Broadcast) {
