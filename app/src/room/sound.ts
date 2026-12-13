@@ -92,7 +92,7 @@ export class Sound {
 		if (!load) {
 			const url = NOTIFICATIONS[sound];
 			const urls: readonly string[] = typeof url === "string" ? [url] : url;
-			load = Promise.all(urls.map((url) => this.#load(url)));
+			load = Promise.all(urls.map((url) => this.load(url)));
 			this.#notifications.set(sound, load);
 		}
 
@@ -109,7 +109,7 @@ export class Sound {
 		source.start();
 	}
 
-	async #load(url: string): Promise<AudioBuffer> {
+	async load(url: string): Promise<AudioBuffer> {
 		const response = await fetch(url);
 		const data = await response.arrayBuffer();
 		return await this.context.decodeAudioData(data);
