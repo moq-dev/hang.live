@@ -54,13 +54,17 @@ export function sanitizer(window: WindowLike): (html: string) => DocumentFragmen
 		}
 	});
 
-	return (html) =>
-		purify.sanitize(html, {
+	return (html) => {
+		const fragment = purify.sanitize(html, {
 			ALLOWED_TAGS,
 			ALLOWED_ATTR,
 			ALLOWED_URI_REGEXP,
 			RETURN_DOM_FRAGMENT: true,
 		});
+		// DOMPurify returns null when the input's root element is forbidden; fail loud rather than render nothing.
+		if (!fragment) throw new Error("DOMPurify returned no fragment");
+		return fragment;
+	};
 }
 
 // Whether a peer's avatar URL may be loaded: only from the app itself (the bundled defaults) or the public
