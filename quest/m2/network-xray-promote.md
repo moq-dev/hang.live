@@ -2,7 +2,7 @@
 
 ## Goal
 
-The maintainer has tried the Debug-mode MoQ telemetry HUD in a real room and
+The maintainer has tried the Inspect MoQ telemetry HUD in a real room and
 decided whether and how to show it off.
 
 ## Plan

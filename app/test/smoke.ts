@@ -97,13 +97,16 @@ async function open(browser: Playwright.Browser, name: string, target: URL): Pro
 	return page;
 }
 
-// Starts the room from the landing page by name, which joins with the camera on once the relay grants it.
-// The small viewport collapses the camera switch into a menu, so B listing A checks the camera instead.
+// Starts the room from the landing page by name, then turns the camera on from the room's publish menu,
+// which the small viewport collapses.
 async function start(page: Playwright.Page): Promise<void> {
 	await page.getByRole("textbox", { name: "Room name", exact: true }).fill(room);
 	await page.getByRole("button", { name: "Join", exact: true }).click();
 	await page.waitForURL(url.href);
 	await page.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
+	await page.getByRole("button", { name: "Open publish menu", exact: true }).click();
+	await page.getByRole("switch", { name: "Toggle camera", exact: true }).click();
+	await page.locator('[role="switch"][aria-label="Toggle camera"][data-state="live"]').waitFor();
 }
 
 // Turns the camera on from the join screen, then joins once the page reached the relay.

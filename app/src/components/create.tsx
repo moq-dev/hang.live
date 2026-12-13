@@ -50,7 +50,7 @@ export default function Create(): JSX.Element {
 			<form onSubmit={handleCreate} class="space-y-4">
 				<div class="flex flex-wrap gap-3">
 					<div
-						class="flex-1 flex items-center bg-gray-900/50 border rounded-xl transition-colors text-lg overflow-hidden"
+						class="flex-1 basis-48 flex items-center bg-gray-900/50 border rounded-xl transition-colors text-lg overflow-hidden"
 						classList={{
 							"border-red-500": !!roomNameError(),
 							"border-gray-600": !roomNameError() && !roomInput(),

@@ -189,7 +189,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 					}
 				>
 					<div
-						class="flex gap-4 items-end"
+						class="flex flex-wrap justify-end min-w-0 gap-4 items-end"
 						style={{
 							animation:
 								mobile() && expandedSection() === "settings"
@@ -965,6 +965,8 @@ function Volume(): JSX.Element {
 // Toggles the MoQ telemetry overlay: live tracks, renditions, simulcast switches, and the connection's PROBE.
 function Inspect(): JSX.Element {
 	const enabled = solid(Settings.debug.tracks);
+	// Phones keep only the icon so the expanded toolbar fits.
+	const mobile = isMobile();
 	return (
 		<Tooltip
 			content={enabled() ? "Hide MoQ telemetry" : "Show live MoQ tracks and simulcast switches"}
@@ -983,7 +985,7 @@ function Inspect(): JSX.Element {
 				}}
 			>
 				<span class="icon-[mdi--magnify-scan] text-xl" />
-				Inspect MoQ
+				<span class={mobile() ? "sr-only" : undefined}>Inspect MoQ</span>
 			</button>
 		</Tooltip>
 	);

@@ -59,6 +59,15 @@ export function About(): JSX.Element {
 						<span class="icon-[mdi--open-in-new]" />
 						moq.dev
 					</a>
+					<a
+						href="https://github.com/moq-dev/moq"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="flex items-center gap-2 px-4 py-2 rounded-xl border border-gray-700 hover:bg-gray-800 transition-colors"
+					>
+						<span class="icon-[mdi--github]" />
+						MoQ libraries
+					</a>
 				</div>
 			</div>
 		</Layout>
