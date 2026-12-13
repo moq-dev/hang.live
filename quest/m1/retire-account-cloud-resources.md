@@ -8,7 +8,7 @@ domains are removed from Cloudflare so no unused state or credentials remain.
 
 ## Plan
 
-- After [delete-accounts-and-persistence](/quest/m1/delete-accounts-and-persistence.md)
+- After the stateless API from [#178](https://github.com/moq-dev/hang.live/pull/178)
   has deployed to both `staging` and `live` and `just smoke` is green:
   - Delete `AUTH_SECRET`, `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, and
     `APPLE_CLIENT_SECRET` from `api-hang-staging` and `api-hang-live` via
@@ -26,7 +26,3 @@ domains are removed from Cloudflare so no unused state or credentials remain.
   resource deletion requires maintainer confirmation). Check: `wrangler d1 list`,
   `wrangler r2 bucket list`, and `wrangler secret list --env live` show none of
   the retired account resources.
-
-## Required
-
-- [Delete accounts, persistence, and favorites; stateless token Worker and per-tab guest identity](/quest/m1/delete-accounts-and-persistence.md) - removes all code bindings before cloud resources are deleted
