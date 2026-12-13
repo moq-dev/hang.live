@@ -131,7 +131,7 @@ async function launch(): Promise<Playwright.Browser> {
 
 console.info(`smoke: ${url.href}`);
 try {
-	const [chromiumA, chromiumB] = await step("launch Chromium", () => Promise.all([launch(), launch()]));
+	const chromiumA = await step("launch A's Chromium", launch);
 	const a = await step("A opens the room", () => open(chromiumA, "Smoke A"));
 	await step("A joins with its camera on", () => join(a));
 	// The room plays this on joining only if its audio already runs, a race, so decode it directly:
@@ -144,6 +144,7 @@ try {
 			await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await response.arrayBuffer());
 		}, TIMEOUT),
 	);
+	const chromiumB = await step("launch B's Chromium", launch);
 	const b = await step("B opens the room", () => open(chromiumB, "Smoke B"));
 	await step("B's join screen lists A", async () => {
 		await b.getByRole("heading", { name: "Hanging Now (1)", exact: true }).waitFor();

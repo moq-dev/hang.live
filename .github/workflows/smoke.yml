@@ -54,8 +54,9 @@ jobs:
           set -o pipefail
           nix develop .#smoke --command bash -c 'bun install --frozen-lockfile && just smoke https://hang.live' 2>&1 | tee "$RUNNER_TEMP/smoke.log"
 
+      # Only production's smoke speaks for production, not a dispatch naming another ref.
       - name: File or update the tracking issue
-        if: failure() && github.ref == 'refs/heads/main'
+        if: failure() && github.ref == 'refs/heads/main' && (inputs.ref || 'release') == 'release'
         # Only the issue steps hold the token, so no dependency `bun install` runs can use it.
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,7 +83,7 @@ jobs:
           fi
 
       - name: Close the tracking issue
-        if: success() && github.ref == 'refs/heads/main'
+        if: success() && github.ref == 'refs/heads/main' && (inputs.ref || 'release') == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
