@@ -88,7 +88,7 @@ jobs:
             exit 1
           fi
 
-      # Migrations, the API Worker, the app Worker, then the site checks and `just smoke`.
+      # The API Worker, the app Worker, then the site checks and `just smoke`.
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

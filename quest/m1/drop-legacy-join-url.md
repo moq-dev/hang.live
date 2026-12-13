@@ -13,7 +13,7 @@ kept joining while the deploy rolled out:
 - `POST /room/:room/join` still returns `url`, the relay URL with the token in
   its `jwt` query (`legacyUrl` in `api/src/room.ts`).
 - The app falls back to `url` when a response has no `relay` or `token`
-  (`app/src/sup.tsx`), so a rollback of the API alone keeps rooms joinable.
+  (`app/src/join.ts`), so a rollback of the API alone keeps rooms joinable.
 - CORS allows the `Authorization` header (`api/src/rpc.ts`), which tabs signed
   in on a build with accounts still send. Remove it only once the account-free
   API from [#178](https://github.com/moq-dev/hang.live/pull/178) has been live

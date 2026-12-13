@@ -66,7 +66,9 @@ export default function Privacy() {
 						Data Storage
 					</h2>
 					<ul class="list-disc pl-6 space-y-2">
-						<li>We store nothing about you on our servers</li>
+						<li>
+							We keep no account or profile data on our servers, only the operational logs described below
+						</li>
 						<li>Your name, avatar, and preferences are stored locally in your browser</li>
 						<li>Video, audio, chat, names, and avatars pass through the relay cache described above</li>
 					</ul>

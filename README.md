@@ -9,7 +9,7 @@ Try it at [hang.live](https://hang.live).
 Hang is a web application built on the open-source [MoQ](https://github.com/moq-dev/moq) media streaming library:
 
 - **app** — Web frontend built with SolidJS, Vite, and Tailwind CSS v4
-- **api** — Backend running on Cloudflare Workers with Hono and Drizzle ORM
+- **api** — Stateless Cloudflare Worker, built with Hono, that signs MoQ relay tokens
 
 The frontend and backend share types via Hono RPC.
 Real-time media is streamed over WebTransport using the MoQ protocol, through [moq.pro](https://moq.pro) relays in production and a local relay in development.
