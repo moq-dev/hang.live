@@ -2,7 +2,7 @@
 
 ## Goal
 
-Run the `deps` audit: `quest audit deps` prints what it checks, what each finding becomes, and how to plan its next run.
+Direct dependencies (package manifests, flake inputs, toolchains, CI actions, pins) are current, healthy, and worth their weight: review releases since the baseline for useful features, used deprecations, and removable workarounds; flag unmaintained upstreams; list held-back majors and what blocks them; drop dead weight. Non-trivial upgrades and replacements are follow-ups. Record the cutoff date below for the next run. When done, keep this quest: update the baseline in `## Plan`, move it into the next milestone's folder (`quest mv`), point `## Required` at the milestone just finished, and set a new `## Scheduled` date.
 
 ## Plan
 
@@ -15,9 +15,9 @@ Run the `deps` audit: `quest audit deps` prints what it checks, what each findin
   - `solid-js` 2 and `@solidjs/router` 2 wait on `vite-plugin-solid` and `babel-preset-solid` supporting Solid 2; Babel 8 waits on `babel-preset-solid` accepting `@babel/core` 8.
 - `just check` runs `fallow dead-code`, so unused dependencies fail the gate; it misses `@types/*` packages whose runtime package is gone and binaries nothing runs, so check those by hand.
 
-## Audit
+## Role
 
-- deps
+- advice
 
 ## Required
 

@@ -93,13 +93,6 @@ starts and stops the work.
 
 ## Waiting
 
-- moq-dev/moq: a `moq/` pin that includes the `transcript` text format and
-  its `@moq/watch` rendering, which landed upstream (`js/watch/src/text/transcript.ts`)
-  after Hang's current pin; [bump-moq-022](/quest/m0/bump-moq-022.md) is
-  expected to bring it. `moq-transcribe` itself landed and then moved to
-  moq.pro ([moq-dev/moq#11334](https://github.com/moq-dev/moq/pull/11334)),
-  so the moq.pro item below covers it. Check:
-  `moq/js/watch/src/text/transcript.ts` exists at Hang's `moq/` gitlink.
 - moq.pro: run hosted transcription with a rule matching Hang's broadcasts.
   The maintainer advances it. Check: subscribing to a Hang broadcast's
   derivative catalog on the production relay lists a transcript rendition.

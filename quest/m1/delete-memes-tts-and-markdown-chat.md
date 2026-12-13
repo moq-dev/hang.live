@@ -54,4 +54,4 @@ Implementation:
 
 ## Related
 
-- [AI voice agent showcase](/quest/m2/ai-voice-agent.md) - parked after dropping local TTS
+- [AI voice agent showcase](/quest/m2/ai-voice-agent.md) - waits on the maintainer to resume it after dropping local TTS
