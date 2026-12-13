@@ -6,7 +6,7 @@ import { Sound } from "./sound";
 import { Space } from "./space";
 
 // Where a demo tile starts and who it claims to be.
-export type FakeBroadcastProps = {
+type FakeBroadcastProps = {
 	position?: Position;
 	user?: User;
 };

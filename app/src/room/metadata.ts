@@ -58,7 +58,7 @@ export type Request = Position & { id?: string };
 export type Point = { x: number; y: number };
 
 /** A peer's window that a drag holds somewhere, addressed by the handle that peer publishes. */
-export type LivePeer = { handle: string; position: Position };
+type LivePeer = { handle: string; position: Position };
 
 /**
  * One datagram of pointer state, superseded by the next one or by the location snapshot.
@@ -129,7 +129,7 @@ const ChatSchema: z.ZodMiniType<ChatValue> = z.object({
 });
 
 /** The catalog's `hang` section, adding Hang's tracks to `@moq/room`'s. */
-export type HangCatalog = Metadata.HangCatalog & {
+type HangCatalog = Metadata.HangCatalog & {
 	/** A snapshot track of `LocationValue`s. */
 	location?: Metadata.TrackRef;
 	/** A datagram track of `LiveValue`s. A broadcast without it updates its window only on release. */
@@ -346,7 +346,7 @@ function serveLive(
 }
 
 /** The location and chat read from a watched broadcast, which stop updating on `close`. */
-export type ConsumedExtras = {
+type ConsumedExtras = {
 	location: LocationFields;
 	/** Whether the broadcast publishes its location, which a tool outside Hang, such as OBS, does not; true until its catalog says. */
 	located: Getter<boolean>;

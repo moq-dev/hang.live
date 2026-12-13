@@ -34,10 +34,10 @@
 		"zod": "^4.1.3"
 	},
 	"devDependencies": {
-		"@babel/core": "7.29.13",
-		"@babel/preset-typescript": "^7.29.0",
+		"@babel/core": "7.29.17",
+		"@babel/preset-typescript": "^7.29.17",
 		"@happy-dom/global-registrator": "21.0.4",
-		"@iconify-json/material-symbols": "^1.2.101",
+		"@iconify-json/material-symbols": "^1.2.102",
 		"@iconify-json/mdi": "^1.2.3",
 		"@iconify/tailwind4": "^1.0.6",
 		"@tailwindcss/typography": "^0.5.16",
@@ -46,10 +46,10 @@
 		"babel-preset-solid": "1.9.19",
 		"playwright": "1.64.1",
 		"typescript": "7.0.2",
-		"vite": "^8.4.0",
+		"vite": "^8.4.1",
 		"vite-plugin-glsl": "^1.6.4",
 		"vite-plugin-solid": "^2.11.17",
-		"wrangler": "^4.168.0"
+		"wrangler": "^4.171.0"
 	},
 	"packageManager": "bun@1.4.2"
 }
