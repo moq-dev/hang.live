@@ -117,7 +117,7 @@ verify env api_version="":
 			exit 1
 		fi
 	else
-		until observed=$(curl -fsS "$VITE_API_URL/health" | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).version)') && [ "$observed" = "$expected" ]; do
+		until observed=$(curl -fsS "$VITE_API_URL/health" | bun -e 'console.log(JSON.parse(await Bun.stdin.text()).version)' 2>/dev/null) && [ "$observed" = "$expected" ]; do
 			if [ "$SECONDS" -ge "$deadline" ]; then
 				echo "error: the API Worker at $VITE_API_URL/health answered version ${observed:-none}, not $expected, within 30 s; roll back the API Worker with: $api" >&2
 				exit 1
