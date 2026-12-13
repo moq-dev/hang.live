@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import * as Moq from "@moq/net";
-import { parse } from "@moq/room";
+import { Paths } from "@moq/room";
 import { Presence } from "./presence";
 
 // Room hands Presence each path's identity as `@moq/room` parses it.
 function identify(value: string) {
 	const path = Moq.Path.from(value);
-	const parsed = parse(path);
+	const parsed = Paths.parse(path);
 	if (!parsed) throw new Error(`not a room path: ${value}`);
 	return [path, parsed.identity] as const;
 }
