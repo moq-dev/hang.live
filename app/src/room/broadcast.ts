@@ -26,7 +26,7 @@ type Position = {
 };
 
 // What a tile is built from.
-export interface BroadcastProps<T extends BroadcastSource = BroadcastSource> {
+interface BroadcastProps<T extends BroadcastSource = BroadcastSource> {
 	/** Where the broadcast sits beneath the room. */
 	path: string;
 	source: T;

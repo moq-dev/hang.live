@@ -14,7 +14,7 @@ export interface Grant {
 export type State = { kind: "pending" } | { kind: "granted" } | { kind: "failed"; error: Error };
 
 /** What a join drives: the room connection, the tokens it presents, and the identity we publish as. */
-export interface JoinProps {
+interface JoinProps {
 	connection: { url: Signal<URL | undefined>; readonly error: Getter<Error | undefined> };
 	tokens: Signal<readonly string[]>;
 	identity: Signal<Moq.Path.Valid>;

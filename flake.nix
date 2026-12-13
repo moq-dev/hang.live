@@ -2,9 +2,13 @@
   description = "hang.live development environment";
 
   nixConfig = {
-    extra-substituters = [ "https://nix.moq.dev" ];
+    extra-substituters = [
+      "https://nix.moq.dev"
+      "https://nix.kixel.quest"
+    ];
     extra-trusted-public-keys = [
       "nix.moq.dev-1:BZ0DtCypDFv1ESX3hxuB42yc0vitSA1YHojSmVwB5bk="
+      "nix.kixel.quest-2:VxG5pPqlpBKsAoH+pudaBvTehL5DRBbkMtblKZnK8qY="
     ];
     fallback = true;
   };
@@ -50,6 +54,20 @@
       {
         devShells.default = pkgs.mkShell {
           inherit PLAYWRIGHT_BROWSERS_PATH;
+          # Names the checkout's root, the nearest directory up holding flake.nix, so `quest test` runs
+          # its tasks here instead of entering the shell again, whose nested TMPDIR gives Chromium a
+          # socket path too long to bind.
+          shellHook = ''
+            QUEST_DEV_SHELL=$PWD
+            while [ ! -f "$QUEST_DEV_SHELL/flake.nix" ] && [ "$QUEST_DEV_SHELL" != / ]; do
+              QUEST_DEV_SHELL=$(dirname "$QUEST_DEV_SHELL")
+            done
+            if [ -f "$QUEST_DEV_SHELL/flake.nix" ]; then
+              export QUEST_DEV_SHELL
+            else
+              unset QUEST_DEV_SHELL
+            fi
+          '';
           nativeBuildInputs = with pkgs; [
             bun
             # Wrangler's local dev server refuses to run under Bun, whose fetch()
