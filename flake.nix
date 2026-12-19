@@ -19,8 +19,6 @@
     # shares build scripts, proc-macros, and the crates built on them across repositories.
     nixpkgs.follows = "quest/nixpkgs";
     flake-utils.follows = "moq/flake-utils";
-    # Quest's CLI, which serves the guide and the skills its stubs call.
-    # Untagged, so flake.lock alone pins it: `nix flake update quest`, then rerun `quest init`.
     quest = {
       url = "github:kixel-ai/quest";
       inputs.flake-utils.follows = "flake-utils";
@@ -35,7 +33,6 @@
       nixpkgs,
       flake-utils,
       moq,
-      quest,
       ...
     }:
     flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (
@@ -79,7 +76,6 @@
             # /usr/bin/git shim (it asks xcrun for git and finds none).
             git
             git-lfs
-            quest.packages.${system}.default
             moq.packages.${system}.moq-relay
             moq.packages.${system}.moq
           ];

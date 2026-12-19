@@ -38,4 +38,16 @@ jobs:
           determinate: false
           extra-conf: |
             accept-flake-config = true
+
+      # Hosted runners do not install Quest on the host; build the locked revision from
+      # flake.lock once per run and log it so release check reruns stay reproducible.
+      - name: Install Quest
+        run: |
+          set -euo pipefail
+          quest_rev=$(nix flake metadata --inputs-from . quest --json | jq -r '.revision')
+          quest_out=$(nix build --no-link --print-out-paths --inputs-from . quest)
+          echo "$quest_out/bin" >> "$GITHUB_PATH"
+          echo "Quest revision: $quest_rev"
+          "$quest_out/bin/quest" --version
+
       - run: nix develop --command bash -c 'just check && just build'

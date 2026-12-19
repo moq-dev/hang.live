@@ -87,12 +87,13 @@ leaving local-only submodule commits.
 
 Run `quest guide` before changing a quest.
 The plans under `quest/` are the backlog. Use `quest skill plan` to scope
-work and `quest check` to validate it. The skills installed for Codex and
-Claude Code are stubs served by the `quest` input in `flake.nix`, which names
-no tag or revision; `flake.lock` alone pins it. A bot opens a PR bumping that
-lock for each quest release. To upgrade by hand, run `nix flake update quest`,
-then `nix develop --command quest init`, so a shell still holding the old
-binary does not write its stubs. There is no `CLAUDE.md`:
+work and `quest check` to validate it. Install
+[`quest`](https://github.com/kixel-ai/quest) once on the host (for example,
+`nix profile add github:kixel-ai/quest`); the dev shell in `flake.nix` does not
+bundle the CLI so it never shadows the host install, keeping the `quest` input
+only for the shared `nixpkgs` pin and the hosted `Check` workflow. Run
+`quest init` after upgrading when you want to refresh the skill stubs. There is
+no `CLAUDE.md`:
 Claude Code reads `AGENTS.md` itself, and a `CLAUDE.md` would stop it from
 loading `app/AGENTS.md` and `api/AGENTS.md`.
 

@@ -24,4 +24,5 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+      # Self-hosted runners provide Quest on PATH, so nix develop uses the runner's install.
       - run: nix develop --command just ci
