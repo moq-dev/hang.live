@@ -1,149 +1,64 @@
 import type { Broadcast } from "../broadcast";
 import audioFragSource from "./audio.frag";
-import audioVertSource from "./audio.vert";
 import type { Camera } from "./camera";
 import type { GLContext } from "./context";
-import { Meshes } from "./mesh";
-import {
-	Deformation,
-	Shader,
-	type Uniform1f,
-	type Uniform2f,
-	type Uniform3f,
-	type Uniform4f,
-	type UniformMatrix4fv,
-} from "./shader";
+import { TileShader, type Uniform1f, type Uniform3f } from "./shader";
 
 // Draws the ring around a tile that pulses with its audio volume.
 export class AudioRenderer {
-	#program: Shader;
-	#meshes: Meshes;
-
-	// Typed uniforms
-	#u_projection: UniformMatrix4fv;
-	#u_bounds: Uniform4f;
-	#u_depth: Uniform1f;
-	#u_radius: Uniform1f;
-	#u_size: Uniform2f;
-	#u_opacity: Uniform1f;
+	#tile: TileShader;
 	#u_volume: Uniform1f;
 	#u_border: Uniform1f;
 	#u_color: Uniform3f;
 	#u_time: Uniform1f;
 	#u_finalAlpha: Uniform1f;
-	#deformation: Deformation;
 
 	constructor(context: GLContext) {
-		this.#program = new Shader(context.gl, audioVertSource, audioFragSource);
-
-		// Initialize typed uniforms
-		this.#u_projection = this.#program.createUniformMatrix4fv("u_projection");
-		this.#u_bounds = this.#program.createUniform4f("u_bounds");
-		this.#u_depth = this.#program.createUniform1f("u_depth");
-		this.#u_radius = this.#program.createUniform1f("u_radius");
-		this.#u_size = this.#program.createUniform2f("u_size");
-		this.#u_opacity = this.#program.createUniform1f("u_opacity");
-		this.#u_volume = this.#program.createUniform1f("u_volume");
-		this.#u_border = this.#program.createUniform1f("u_border");
-		this.#u_color = this.#program.createUniform3f("u_color");
-		this.#u_time = this.#program.createUniform1f("u_time");
-		this.#u_finalAlpha = this.#program.createUniform1f("u_finalAlpha");
-
-		this.#deformation = new Deformation(this.#program);
-
-		this.#meshes = new Meshes(context, this.#program.createAttribute("a_position"));
+		this.#tile = new TileShader(context, audioFragSource);
+		this.#u_volume = this.#tile.program.createUniform1f("u_volume");
+		this.#u_border = this.#tile.program.createUniform1f("u_border");
+		this.#u_color = this.#tile.program.createUniform3f("u_color");
+		this.#u_time = this.#tile.program.createUniform1f("u_time");
+		this.#u_finalAlpha = this.#tile.program.createUniform1f("u_finalAlpha");
 	}
 
 	render(broadcast: Broadcast, camera: Camera, maxZ: number, now: DOMHighResTimeStamp) {
-		const bounds = broadcast.bounds.peek();
-		const scale = broadcast.zoom.peek();
+		const border = 12 * broadcast.zoom.peek();
 		const volume = broadcast.audio.volume;
 
-		this.#program.use();
+		// Expand bounds by 1.5x border to leave room for the ripple, behind all videos.
+		this.#tile.begin(broadcast, camera, maxZ, {
+			expand: border * 1.5,
+			depthOffset: -0.02,
+			opacity: Math.min(10 * volume, 1) * broadcast.opacity,
+		});
 
-		// Set time in seconds, as the shader expects (now is milliseconds)
 		this.#u_time.set(now / 1000);
-
-		// Set projection matrix
-		this.#u_projection.set(camera.projection);
-
-		// Border size (PADDING from old implementation)
-		const border = 12 * scale;
-
-		// Expand bounds to accommodate ripple and line width
-		// Line can extend: lineInset(2) + lineWidth(3) + aaWidth(2) + ripple beyond border
-		const maxExpansion = border * 1.5;
-
-		// Bounds need to include the border expansion plus ripple space
-		this.#u_bounds.set(
-			bounds.position.x - maxExpansion,
-			bounds.position.y - maxExpansion,
-			bounds.size.x + maxExpansion * 2,
-			bounds.size.y + maxExpansion * 2,
-		);
-
-		// Set depth - outline should be behind ALL videos
-		// Videos are in range -0.01 to 0 (based on z-index)
-		// Add a tiny offset to make outlines slightly further
-		const baseDepth = camera.zToDepth(broadcast.position.peek().z, maxZ);
-		const depth = baseDepth - 0.02; // More negative = further away, behind all videos
-		this.#u_depth.set(depth);
-
-		// Set radius for rounded corners
-		this.#u_radius.set(border);
-
-		// Set size for SDF calculation - this is the total quad size (video + 2*maxExpansion)
-		// The shader recovers videoSize by subtracting 2*maxExpansion (3*border) from this
-		this.#u_size.set(bounds.size.x + maxExpansion * 2, bounds.size.y + maxExpansion * 2);
-
-		// Apply opacity based on volume and video online status
-		const opacity = Math.min(10 * volume, 1) * broadcast.opacity;
-		this.#u_opacity.set(opacity);
-
-		// Set volume (smoothed, from 0-1)
 		this.#u_volume.set(volume);
-
-		// Set border size
 		this.#u_border.set(border);
+		this.#u_finalAlpha.set(0.3 + volume * 0.4);
 
-		// Compute final alpha once in TypeScript instead of per pixel
-		const finalAlpha = 0.3 + volume * 0.4;
-		this.#u_finalAlpha.set(finalAlpha);
-
-		// Set color based on volume using HSL from old implementation
-		// hue = 180 + volume * 120
-		const hue = 180 + volume * 120;
-
-		// Convert HSL to RGB
-		const h = hue / 360;
+		// Convert HSL (hue 180..300, s 0.8, l 0.45) to RGB once per tile instead of per pixel.
+		const h = (180 + volume * 120) / 360;
 		const s = 0.8;
 		const l = 0.45;
-
-		const hueToRgb = (p: number, q: number, t: number) => {
-			if (t < 0) t += 1;
-			if (t > 1) t -= 1;
-			if (t < 1 / 6) return p + (q - p) * 6 * t;
-			if (t < 1 / 2) return q;
-			if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
-			return p;
-		};
-
-		// Convert HSL to RGB
 		const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
 		const p = 2 * l - q;
-		const r = hueToRgb(p, q, h + 1 / 3);
-		const g = hueToRgb(p, q, h);
-		const b = hueToRgb(p, q, h - 1 / 3);
+		this.#u_color.set(hueToRgb(p, q, h + 1 / 3), hueToRgb(p, q, h), hueToRgb(p, q, h - 1 / 3));
 
-		this.#u_color.set(r, g, b);
-
-		this.#deformation.set(broadcast);
-
-		this.#meshes.draw(broadcast.deform.active);
+		this.#tile.draw(broadcast);
 	}
 
 	close() {
-		this.#meshes.close();
-		this.#program.cleanup();
+		this.#tile.close();
 	}
+}
+
+function hueToRgb(p: number, q: number, t: number): number {
+	if (t < 0) t += 1;
+	if (t > 1) t -= 1;
+	if (t < 1 / 6) return p + (q - p) * 6 * t;
+	if (t < 1 / 2) return q;
+	if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+	return p;
 }

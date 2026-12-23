@@ -4,7 +4,6 @@ precision highp float;
 in vec2 v_pixel;
 out vec4 fragColor;
 
-uniform vec2 u_resolution;
 uniform float u_time;
 
 const float LINE_SPACING = 28.0;

@@ -54,7 +54,6 @@ export default function Create(): JSX.Element {
 						classList={{
 							"border-red-500": !!roomNameError(),
 							"border-gray-600": !roomNameError() && !roomInput(),
-							"focus-within:border-link-hue": !roomNameError() && !!roomInput(),
 							"border-link-hue": !roomNameError() && !!roomInput(),
 						}}
 					>

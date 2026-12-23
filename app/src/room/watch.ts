@@ -33,7 +33,6 @@ export class WatchBroadcast {
 	readonly located: Getter<boolean>;
 	readonly chat: ChatFields;
 	readonly user: {
-		id: Getter<string | undefined>;
 		name: Getter<string | undefined>;
 		avatar: Getter<string | undefined>;
 		color: Getter<string | undefined>;
@@ -91,28 +90,27 @@ export class WatchBroadcast {
 		this.chat = extras.chat;
 		this.user = metadata.user;
 
-		const decoder = { video: this.#player.video, audio: this.#player.audio };
 		this.signals.run((effect) => {
-			const catalog = effect.get(decoder.video.source.out.catalog);
+			const catalog = effect.get(this.#player.video.source.out.catalog);
 			this.#flip.set(catalog?.flip ?? false);
 		});
 
 		this.video = {
-			frame: decoder.video.out.frame,
-			display: decoder.video.out.display,
-			catalog: decoder.video.source.out.catalog,
+			frame: this.#player.video.out.frame,
+			display: this.#player.video.out.display,
+			catalog: this.#player.video.source.out.catalog,
 			target: this.#target,
-			active: decoder.video.source.out.track,
-			error: decoder.video.out.error,
-			stats: decoder.video.out.stats,
+			active: this.#player.video.source.out.track,
+			error: this.#player.video.out.error,
+			stats: this.#player.video.out.stats,
 			flip: this.#flip,
 		};
 		this.audio = {
-			root: decoder.audio.out.root,
-			catalog: decoder.audio.source.out.catalog,
-			active: decoder.audio.source.out.track,
-			error: decoder.audio.out.error,
-			stats: decoder.audio.out.stats,
+			root: this.#player.audio.out.root,
+			catalog: this.#player.audio.source.out.catalog,
+			active: this.#player.audio.source.out.track,
+			error: this.#player.audio.out.error,
+			stats: this.#player.audio.out.stats,
 		};
 
 		// A decode failure otherwise only shows as a frozen avatar or silence.

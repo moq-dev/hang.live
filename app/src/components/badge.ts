@@ -18,8 +18,6 @@ async function set(count: number): Promise<void> {
  * Uses navigator.setAppBadge() / navigator.clearAppBadge() where supported.
  */
 export class Badge {
-	private current: number = 0;
-
 	#closed = false;
 
 	constructor() {
@@ -37,17 +35,7 @@ export class Badge {
 	 */
 	set(count: number): void {
 		if (this.#closed) throw new Error("closed");
-		this.current = count;
 		pending = pending.then(() => set(count));
-	}
-
-	increment(v = 1): void {
-		if (this.current + v < 0) throw new Error("Badge count cannot be negative");
-		this.set(this.current + v);
-	}
-
-	decrement(v = 1): void {
-		this.increment(-v);
 	}
 
 	close() {

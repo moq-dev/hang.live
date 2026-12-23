@@ -1,4 +1,8 @@
 import type { Broadcast } from "../broadcast";
+import type { Camera } from "./camera";
+import type { GLContext } from "./context";
+import { Meshes } from "./mesh";
+import tileVertSource from "./tile.vert";
 
 // A float uniform.
 export class Uniform1f {
@@ -46,7 +50,7 @@ export class Uniform3f {
 }
 
 // A vec4 uniform.
-export class Uniform4f {
+class Uniform4f {
 	#location: WebGLUniformLocation;
 	#gl: WebGL2RenderingContext;
 
@@ -76,7 +80,7 @@ export class Uniform1i {
 }
 
 // A 4x4 matrix uniform.
-export class UniformMatrix4fv {
+class UniformMatrix4fv {
 	#location: WebGLUniformLocation;
 	#gl: WebGL2RenderingContext;
 
@@ -90,35 +94,73 @@ export class UniformMatrix4fv {
 	}
 }
 
-/** The drag and zoom wobble uniforms `deformation.glsl` reads, shared by every tile renderer. */
-export class Deformation {
-	#dragPoint: Uniform2f;
-	#velocity: Uniform2f;
-	#dragStrength: Uniform1f;
-	#zoomDeform: Uniform1f;
-	#zoomCenter: Uniform2f;
+/** Shared vertex program, meshes, and placement/wobble uniforms for every tile renderer. */
+export class TileShader {
+	readonly program: Shader;
+	#meshes: Meshes;
+	#u_projection: UniformMatrix4fv;
+	#u_bounds: Uniform4f;
+	#u_depth: Uniform1f;
+	#u_radius: Uniform1f;
+	#u_size: Uniform2f;
+	#u_opacity: Uniform1f;
+	#u_dragPoint: Uniform2f;
+	#u_velocity: Uniform2f;
+	#u_zoomDeform: Uniform1f;
+	#u_zoomCenter: Uniform2f;
 
-	constructor(shader: Shader) {
-		this.#dragPoint = shader.createUniform2f("u_dragPoint");
-		this.#velocity = shader.createUniform2f("u_velocity");
-		this.#dragStrength = shader.createUniform1f("u_dragStrength");
-		this.#zoomDeform = shader.createUniform1f("u_zoomDeform");
-		this.#zoomCenter = shader.createUniform2f("u_zoomCenter");
+	constructor(context: GLContext, fragmentSource: string) {
+		this.program = new Shader(context.gl, tileVertSource, fragmentSource);
+		this.#u_projection = this.program.createUniformMatrix4fv("u_projection");
+		this.#u_bounds = this.program.createUniform4f("u_bounds");
+		this.#u_depth = this.program.createUniform1f("u_depth");
+		this.#u_radius = this.program.createUniform1f("u_radius");
+		this.#u_size = this.program.createUniform2f("u_size");
+		this.#u_opacity = this.program.createUniform1f("u_opacity");
+		this.#u_dragPoint = this.program.createUniform2f("u_dragPoint");
+		this.#u_velocity = this.program.createUniform2f("u_velocity");
+		this.#u_zoomDeform = this.program.createUniform1f("u_zoomDeform");
+		this.#u_zoomCenter = this.program.createUniform2f("u_zoomCenter");
+		this.#meshes = new Meshes(context, this.program.createAttribute("a_position"));
 	}
 
-	/** Set the uniforms to `broadcast`'s wobble, for the program in use. */
-	set(broadcast: Pick<Broadcast, "dragPoint" | "zoomCenter" | "deform">) {
+	/** Activate the program and upload the shared tile placement, opacity, and wobble uniforms. */
+	begin(
+		broadcast: Broadcast,
+		camera: Camera,
+		maxZ: number,
+		props: { expand?: number; depthOffset?: number; opacity?: number } = {},
+	) {
+		const bounds = broadcast.bounds.peek();
+		const expand = props.expand ?? 0;
+		const width = bounds.size.x + expand * 2;
+		const height = bounds.size.y + expand * 2;
+
+		this.program.use();
+		this.#u_projection.set(camera.projection);
+		this.#u_bounds.set(bounds.position.x - expand, bounds.position.y - expand, width, height);
+		this.#u_depth.set(camera.zToDepth(broadcast.position.peek().z, maxZ) + (props.depthOffset ?? 0));
+		this.#u_radius.set(12 * broadcast.zoom.peek());
+		this.#u_size.set(width, height);
+		this.#u_opacity.set(props.opacity ?? broadcast.opacity);
+
 		const dragPoint = broadcast.dragPoint.peek();
 		const zoomCenter = broadcast.zoomCenter.peek();
 		const deform = broadcast.deform;
+		this.#u_dragPoint.set(dragPoint.x, dragPoint.y);
+		this.#u_velocity.set(deform.velocity.x, deform.velocity.y);
+		this.#u_zoomDeform.set(deform.zoom);
+		this.#u_zoomCenter.set(zoomCenter.x, zoomCenter.y);
+	}
 
-		this.#dragPoint.set(dragPoint.x, dragPoint.y);
-		// The wobble's own velocity, which decays apart from the physics.
-		this.#velocity.set(deform.velocity.x, deform.velocity.y);
-		// Halved for a subtler effect.
-		this.#dragStrength.set(0.5);
-		this.#zoomDeform.set(deform.zoom);
-		this.#zoomCenter.set(zoomCenter.x, zoomCenter.y);
+	/** Draw the tile using the subdivided grid while wobbling and the plain quad otherwise. */
+	draw(broadcast: Broadcast) {
+		this.#meshes.draw(broadcast.deform.active);
+	}
+
+	close() {
+		this.#meshes.close();
+		this.program.close();
 	}
 }
 
@@ -224,7 +266,7 @@ export class Shader {
 		return this.#getAttribute(name);
 	}
 
-	cleanup() {
+	close() {
 		this.gl.deleteProgram(this.program);
 	}
 }

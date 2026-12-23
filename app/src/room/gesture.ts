@@ -315,7 +315,6 @@ export class Gesture<T extends Tile> {
 			source.location.window.position.update((old) => ({ ...old, ...position }));
 			return;
 		}
-		if (source.role !== "watch") return;
 
 		const window = source.location.window;
 		const handle = window.handle.peek();

@@ -1,7 +1,6 @@
 #version 300 es
 precision highp float;
 
-in vec2 v_texCoord;
 in vec2 v_pos;
 
 uniform sampler2D u_frameTexture;
@@ -33,11 +32,11 @@ void main() {
 	float alpha = 1.0 - smoothstep(-1.0, 0.0, dist);
 
 	// Calculate texture coordinates (flip horizontally if needed for frame)
-	vec2 frameTexCoord = u_flip ? vec2(1.0 - v_texCoord.x, v_texCoord.y) : v_texCoord;
+	vec2 frameTexCoord = u_flip ? vec2(1.0 - v_pos.x, v_pos.y) : v_pos;
 
 	// Sample textures using pre-computed opacity values
 	vec4 frameColor = u_frameOpacity > 0.0 ? texture(u_frameTexture, frameTexCoord) : vec4(0.0, 0.0, 0.0, 1.0);
-	vec4 avatarColor = u_avatarActive && u_frameOpacity < 1.0 ? texture(u_avatarTexture, v_texCoord) : vec4(0.0, 0.0, 0.0, 1.0);
+	vec4 avatarColor = u_avatarActive && u_frameOpacity < 1.0 ? texture(u_avatarTexture, v_pos) : vec4(0.0, 0.0, 0.0, 1.0);
 	vec4 baseColor = mix(avatarColor, frameColor, u_frameOpacity);
 
 	fragColor = vec4(baseColor.rgb, baseColor.a * alpha * u_opacity);

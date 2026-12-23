@@ -144,7 +144,7 @@ export class Canvas {
 		effect.cleanup(() => context.close());
 
 		const background = new BackgroundRenderer(context);
-		effect.cleanup(() => background.cleanup());
+		effect.cleanup(() => background.close());
 
 		effect.run((effect) => {
 			// Only render the canvas when it's visible.

@@ -24,7 +24,7 @@
 		// fallow only warns on these by default.
 		"unused-dev-dependencies": "error",
 		"unused-optional-dependencies": "error",
-		// Methods called through a context object look unused; the `code` audit greps for them instead.
+		// Methods called on values read from signals look unused; the `code` audit greps for them instead.
 		"unused-class-members": "off",
 		// Modules are imported as namespaces, so `Room.join` and `Api.join` never collide.
 		"duplicate-exports": "off"

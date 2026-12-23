@@ -92,12 +92,12 @@ export default function Profile(props: { local: Local; sound?: Sound }): JSX.Ele
  */
 class LocalPreview {
 	canvas: Canvas;
-	space?: Space;
+	#space?: Space;
 
 	// A muted sound of our own, only when the page has none to share.
 	#sound?: Sound;
 
-	signals = new Effect();
+	#signals = new Effect();
 
 	constructor(element: HTMLCanvasElement, camera: HangLocalSource, shared?: Sound) {
 		this.canvas = new Canvas(element);
@@ -111,12 +111,12 @@ class LocalPreview {
 			// Not elegant, but disable some of the functionality for this profile preview.
 			profile: true,
 		});
-		this.space = space;
+		this.#space = space;
 
 		const broadcast = space.add("local", camera);
-		this.signals.cleanup(() => space.remove("local"));
+		this.#signals.cleanup(() => space.remove("local"));
 
-		this.signals.run((effect: Effect) => {
+		this.#signals.run((effect: Effect) => {
 			const position = effect.get(broadcast.position);
 			if (position.x === 0 && position.y === 0 && position.s === 1) return;
 
@@ -133,8 +133,8 @@ class LocalPreview {
 	}
 
 	close() {
-		this.signals.close();
-		this.space?.close();
+		this.#signals.close();
+		this.#space?.close();
 		this.canvas.close();
 		this.#sound?.close();
 	}

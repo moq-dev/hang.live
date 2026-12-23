@@ -360,8 +360,6 @@ export function consumeExtras(
 	datagrams: Getter<boolean>,
 ): ConsumedExtras {
 	const location = locationFields();
-	// Only the peer names its handle; a local one would send moves to a window that never applies them.
-	location.window.handle.set(undefined);
 	const chat = chatFields();
 	const signals = new Effect();
 

@@ -2,7 +2,6 @@ import { Effect, Signal } from "@moq/signals";
 import Settings from "../settings";
 
 const NOTIFICATIONS = {
-	bup: "/notification/bup.opus",
 	chat: [
 		"/notification/chat1.opus",
 		"/notification/chat2.opus",
@@ -40,7 +39,7 @@ type SoundProps = {
 	enabled?: boolean | Signal<boolean>;
 };
 
-const RESUME_EVENTS = ["click", "touchstart", "touchend", "mousedown", "keydown"];
+const RESUME_EVENTS = ["click", "touchstart", "touchend", "mousedown", "keydown"] as const;
 
 /** The app's own audio output: one context and gain for notification sounds. */
 export class Sound {
@@ -64,9 +63,15 @@ export class Sound {
 		if (this.suspended.peek()) {
 			// Listen for any events that might let us unmute the audio context.
 			for (const event of RESUME_EVENTS) {
-				document.addEventListener(
+				this.#signals.event(
+					document,
 					event,
-					() => this.context.resume().then(() => this.suspended.set(this.context.state === "suspended")),
+					() => {
+						void this.context.resume().then(
+							() => this.suspended.set(this.context.state === "suspended"),
+							() => {},
+						);
+					},
 					{ once: true },
 				);
 			}

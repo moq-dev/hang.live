@@ -61,7 +61,8 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 	// Zoom center point in normalized coordinates (0-1) relative to the broadcast
 	zoomCenter = new Signal<Vector>(Vector.create(0.5, 0.5));
 
-	visible: Signal<boolean>;
+	visible = new Signal(true);
+	#visibleTransition: DOMHighResTimeStamp = 0;
 
 	// The target position of the broadcast, while bounds contains the actual position.
 	// This is separate from the source's location window so we can temporarily use our own value.
@@ -74,10 +75,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 	scale: Signal<number>; // room scale, 1 is 100%
 	zoom = new Signal<number>(1.0); // local zoom, 1 is 100%
 
-	online = new Signal<boolean>(true); // false is offline, true is online
-	#onlineTransition: DOMHighResTimeStamp = 0;
-
-	// Computed opacity based on online fade-in/fade-out (0-1)
+	// Computed opacity based on fade-in/fade-out (0-1)
 	opacity: number = 1;
 
 	signals = new Effect();
@@ -86,7 +84,6 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		this.path = props.path;
 		this.source = props.source;
 		this.canvas = props.canvas;
-		this.visible = new Signal(true); // TODO
 		this.scale = props.scale;
 
 		// Unless provided, start them at the center of the screen with a tiiiiny bit of variance to break ties.
@@ -177,7 +174,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 	tick(now: DOMHighResTimeStamp) {
 		this.video.tick(now);
 
-		this.opacity = fade(this.online.peek(), this.#onlineTransition, now);
+		this.opacity = fade(this.visible.peek(), this.#visibleTransition, now);
 	}
 
 	/**
@@ -283,10 +280,10 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		this.velocity = this.velocity.mult(0.5);
 	}
 
-	// Called when online status changes to trigger fade transition
-	setOnline(online: boolean) {
-		this.online.set(online);
-		this.#onlineTransition = timestamp();
+	/** Fly this tile offscreen and fade it out as it leaves the room. */
+	leave() {
+		this.visible.set(false);
+		this.#visibleTransition = timestamp();
 	}
 
 	close() {

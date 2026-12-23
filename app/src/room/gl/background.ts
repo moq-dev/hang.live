@@ -66,10 +66,10 @@ export class BackgroundRenderer {
 		gl.bindVertexArray(null);
 	}
 
-	cleanup() {
+	close() {
 		const gl = this.#glContext.gl;
 		gl.deleteVertexArray(this.#vao);
 		gl.deleteBuffer(this.#positionBuffer);
-		this.#program.cleanup();
+		this.#program.close();
 	}
 }

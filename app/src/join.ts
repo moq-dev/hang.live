@@ -1,14 +1,10 @@
 import * as Moq from "@moq/net";
 import { Effect, type Getter, Signal } from "@moq/signals";
+import type * as Protocol from "./protocol";
 import * as Relay from "./relay";
 
-/** The relay grant `/room/:room/join` returns. */
-export interface Grant {
-	path: string;
-	relay: string;
-	token: string;
-	lifetime?: number;
-}
+/** The relay grant `/room/:room/join` returns, with `lifetime` optional for non-renewing grants. */
+export type Grant = Omit<Protocol.Grant, "lifetime"> & { lifetime?: number };
 
 /** Where the active join attempt stands: awaiting its grant, holding one, or failed to grant or dial. */
 export type State = { kind: "pending" } | { kind: "granted" } | { kind: "failed"; error: Error };

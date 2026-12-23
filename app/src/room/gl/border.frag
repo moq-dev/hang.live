@@ -6,7 +6,6 @@ in vec2 v_pos;
 uniform float u_radius;
 uniform vec2 u_size;
 uniform float u_opacity;
-uniform float u_border; // Border size in pixels
 
 out vec4 fragColor;
 
@@ -15,7 +14,6 @@ out vec4 fragColor;
 void main() {
 	// v_pos is 0-1 in the quad
 	// u_size is the total bounds size (video + border on each side)
-	// u_border is the border width
 
 	// Calculate position from center of the bounds
 	vec2 center = (v_pos - 0.5) * u_size;

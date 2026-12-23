@@ -6,12 +6,10 @@ import { Effect, type Getter, Signal } from "@moq/signals";
 import Settings from "../settings";
 import { type ChatFields, chatFields, type LocationFields, locationFields, serveExtras } from "./metadata";
 
-/** Where and as whom we publish; an omitted name or avatar comes from the stored guest profile. */
+/** Where and as whom we publish. */
 interface LocalProps {
-	connection?: Moq.Connection;
+	connection: Moq.Connection;
 	identity?: Signal<Moq.Path.Valid> | Moq.Path.Valid;
-	name?: Signal<string | undefined> | string;
-	avatar?: Signal<string | undefined> | string;
 }
 
 /**
@@ -25,31 +23,23 @@ export class Local {
 	readonly camera: HangLocalSource;
 	readonly share: HangLocalSource;
 
-	readonly name: Signal<string | undefined>;
-	readonly avatar: Signal<string | undefined>;
-
 	static join = new Signal<boolean>(false);
 
 	#signals = new Effect();
 
-	constructor(props?: LocalProps) {
-		this.identity = Signal.from(props?.identity ?? Moq.Path.from("pending"));
-		this.name = Signal.from(props?.name ?? Settings.account.name);
-		this.avatar = Signal.from(props?.avatar ?? Settings.account.avatar);
-
-		const connection = props?.connection ?? new Moq.Connection({ enabled: false });
-		if (!props?.connection) this.#signals.cleanup(() => connection.close());
+	constructor(props: LocalProps) {
+		this.identity = Signal.from(props.identity ?? Moq.Path.from("pending"));
 
 		this.core = new RoomLocal({
-			origin: connection.origin,
-			bandwidth: connection.allocator,
+			origin: props.connection.origin,
+			bandwidth: props.connection.allocator,
 			identity: this.identity,
 			enabled: Local.join,
 			camera: { enabled: Settings.camera.enabled },
 			microphone: { enabled: Settings.microphone.enabled },
 			user: {
-				name: this.name,
-				avatar: this.avatar,
+				name: Settings.account.name,
+				avatar: Settings.account.avatar,
 			},
 		});
 		this.#signals.cleanup(() => this.core.close());
@@ -87,10 +77,8 @@ export class Local {
 			videoSource: this.#signals.computed((effect) => effect.get(this.screen.out.source)?.video),
 			audioSource: this.#signals.computed((effect) => effect.get(this.screen.out.source)?.audio),
 			user: {
-				id: this.core.user.id,
 				name: shareName,
 				avatar: this.core.user.avatar,
-				color: this.core.user.color,
 			},
 			flip: false,
 			enabled: this.core.screen.enabled,
@@ -172,10 +160,8 @@ interface HangLocalSourceProps {
 	videoSource: Getter<unknown>;
 	audioSource: Getter<unknown>;
 	user: {
-		id: Getter<string | undefined>;
-		name: Signal<string | undefined>;
+		name: Getter<string | undefined>;
 		avatar: Getter<string | undefined>;
-		color: Getter<string | undefined>;
 	};
 	flip: boolean;
 	enabled: Getter<boolean>;

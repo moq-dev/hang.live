@@ -12,9 +12,7 @@
 :root {
 	/* Slowly rotated via JavaScript. */
 	--link-hue: 140;
-}
 
-:root {
 	font-family: system-ui, sans-serif;
 	line-height: 1.5;
 	font-weight: 400;
@@ -49,16 +47,6 @@ a {
 .decoration-link-hue {
 	text-decoration-color: hsl(var(--link-hue), 75%, 50%);
 }
-
-.bg-link-hue {
-	background-color: hsl(var(--link-hue), 75%, 50%);
-}
-
-/*
-a:hover {
-	text-decoration-color: gold;
-}
-*/
 
 body {
 	margin: 0;

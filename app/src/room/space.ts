@@ -231,8 +231,6 @@ export class Space {
 		// Append the broadcast; the effect below keeps the list sorted by z-index.
 		this.ordered.update((prev) => [...prev, broadcast]);
 
-		broadcast.visible.set(true);
-
 		// Resort the broadcasts when the z-index changes.
 		broadcast.signals.run((effect) => {
 			// Get our z-index so we resort when it changes.
@@ -325,7 +323,7 @@ export class Space {
 		const broadcast = this.lookup.get(path);
 		if (!broadcast) return undefined;
 
-		broadcast.setOnline(false);
+		broadcast.leave();
 
 		this.lookup.delete(path);
 		this.#leave(broadcast);
@@ -333,9 +331,6 @@ export class Space {
 		// Move it from the main list to the rip list.
 		this.ordered.update((prev) => prev.filter((b) => b !== broadcast));
 		this.#rip.push(broadcast);
-
-		// Slowly fade out the offline broadcast.
-		broadcast.visible.set(false);
 
 		// Wait for the fade to complete, roughly.
 		await Clock.sleep(Clock.Duration.secs(1));
@@ -558,9 +553,7 @@ export class Space {
 function handleOf(broadcast: Broadcast, effect: Effect): string | undefined {
 	const source = broadcast.source;
 	if (source.role === "watch") return effect.get(source.location.window.handle);
-	if (source.role === "publish")
-		return effect.get(source.location.window.movable) ? effect.get(source.location.window.handle) : undefined;
-	return undefined;
+	return effect.get(source.location.window.movable) ? effect.get(source.location.window.handle) : undefined;
 }
 
 // Hold `target` at `position` for this run on behalf of `sender`, leaving other senders' holds alone.
