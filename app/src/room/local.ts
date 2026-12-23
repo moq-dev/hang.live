@@ -1,6 +1,6 @@
 import * as Clock from "@moq/clock";
 import * as Moq from "@moq/net";
-import type * as Publish from "@moq/publish";
+import * as Publish from "@moq/publish";
 import { Local as RoomLocal } from "@moq/room";
 import { Effect, type Getter, Signal } from "@moq/signals";
 import Settings from "../settings";
@@ -57,7 +57,7 @@ export class Local {
 
 		this.camera = new HangLocalSource({
 			broadcast: this.core.camera.broadcast,
-			frame: this.#frame(this.core.camera.capture),
+			frame: Publish.latestFrame(this.#signals, this.core.camera.capture.out.frames),
 			display: this.core.camera.capture.out.display,
 			audioRoot: this.core.microphone.root,
 			videoSource: this.webcam.out.source,
@@ -71,7 +71,7 @@ export class Local {
 		const shareName = new Signal<string | undefined>(undefined);
 		this.share = new HangLocalSource({
 			broadcast: this.core.screen.broadcast,
-			frame: this.#frame(this.core.screen.capture),
+			frame: Publish.latestFrame(this.#signals, this.core.screen.capture.out.frames),
 			display: this.core.screen.capture.out.display,
 			audioRoot: this.core.screen.audio.root,
 			videoSource: this.#signals.computed((effect) => effect.get(this.screen.out.source)?.video),
@@ -99,39 +99,6 @@ export class Local {
 			if (!name) return;
 			shareName.set(`${name.endsWith("s") ? `${name}' Screen` : `${name}'s Screen`} (screen)`);
 		});
-	}
-
-	// Keep one owned frame for the spatial renderer, following MoQ's preview pump.
-	#frame(capture: Publish.Video.Capture): Getter<VideoFrame | undefined> {
-		const latest = new Signal<VideoFrame | undefined>(undefined);
-		this.#signals.run((effect) => {
-			const frames = effect.get(capture.out.frames);
-			if (!frames) return;
-
-			const reader = frames.subscribe(effect, 1).getReader();
-			effect.cleanup(() => reader.cancel().catch(() => {}));
-			effect.cleanup(() => {
-				latest.update((previous) => {
-					previous?.close();
-					return undefined;
-				});
-			});
-			effect.spawn(async () => {
-				for (;;) {
-					const { value: frame } = await reader.read();
-					if (!frame) break;
-					if (effect.abort.aborted) {
-						frame.close();
-						break;
-					}
-					latest.update((previous) => {
-						previous?.close();
-						return frame;
-					});
-				}
-			});
-		});
-		return latest;
 	}
 
 	get webcam() {

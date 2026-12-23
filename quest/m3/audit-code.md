@@ -13,7 +13,7 @@ Check first:
 
 - Unused class members: grep each method name (the m2 run found dead `Badge.increment`/`decrement` and `Local.name`/`avatar` this way).
 - Leftover cleanups in files that parallel m2 quests owned during the 2026-12-23 run (`app/src/controls.tsx`, `app/src/settings.tsx`, `app/src/sup.tsx`, `app/src/room/index.ts`): unused `room` props on `Camera` and `Screen` in `controls.tsx` and `Preview` in `sup.tsx`, duplicate device-list picker markup between `Microphone` and `Camera` in `controls.tsx`, redundant `core.chatting.set(true)` and split typing effects in `controls.tsx`'s `Chat`, stale comments (`// Reposition on show` in `controls.tsx`, `// name: props.room,` in `sup.tsx`).
-- Remaining local copies of `@moq/*` primitives once [adopt-moq-frame-api](/quest/m2/adopt-moq-frame-api.md) lands (`watch.ts`, `local.ts`).
+- Remaining local copies of `@moq/*` primitives (`watch.ts`, `local.ts`).
 
 Kept on purpose, so skip them:
 

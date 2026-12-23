@@ -18,6 +18,36 @@ VideoEncoder.prototype.encode = function (this: VideoEncoder, frame: VideoFrame,
 	encoded = Math.max(encoded, frame.timestamp);
 	encode.call(this, frame, options);
 };
+// Every VideoFrame this page's code owns and has not closed, whichever way it got it. Held strongly, so a
+// leaked frame stays counted instead of being released by garbage collection.
+const open = new Set<VideoFrame>();
+const own = <T,>(value: T): T => {
+	if (value instanceof VideoFrame) open.add(value);
+	return value;
+};
+const closeFrame = VideoFrame.prototype.close;
+VideoFrame.prototype.close = function (this: VideoFrame) {
+	open.delete(this);
+	closeFrame.call(this);
+};
+const cloneFrame = VideoFrame.prototype.clone;
+VideoFrame.prototype.clone = function (this: VideoFrame) {
+	return own(cloneFrame.call(this));
+};
+window.VideoFrame = new Proxy(VideoFrame, {
+	construct: (target, args, newTarget) => own(Reflect.construct(target, args, newTarget)),
+});
+window.VideoDecoder = new Proxy(VideoDecoder, {
+	construct: (target, [init]: [VideoDecoderInit], newTarget) =>
+		Reflect.construct(target, [{ ...init, output: (frame: VideoFrame) => init.output(own(frame)) }], newTarget),
+});
+// Captured frames reach us only by reading a stream.
+const read = ReadableStreamDefaultReader.prototype.read;
+ReadableStreamDefaultReader.prototype.read = async function (this: ReadableStreamDefaultReader) {
+	const result = await read.call(this);
+	own(result.value);
+	return result;
+} as typeof read;
 // Tracked per set of textures, since a restored context gives each tile new ones.
 const ids = new WeakMap<Textures, number>();
 let next = 0;
@@ -25,9 +55,14 @@ let next = 0;
 const uploaded = new WeakMap<Textures, number>();
 const drawn = new WeakMap<Textures, number>();
 const errors: number[] = [];
+// Uploads of a frame something had already closed.
+let stale = 0;
 const upload = Textures.prototype.upload;
 Textures.prototype.upload = function (this: Textures, texture: WebGLTexture, source: TexImageSource) {
-	if (texture === this.frame && source instanceof VideoFrame) uploaded.set(this, source.timestamp);
+	if (texture === this.frame && source instanceof VideoFrame) {
+		uploaded.set(this, source.timestamp);
+		if (!open.has(source)) stale++;
+	}
 	upload.call(this, texture, source);
 };
 // Count GL draw calls, so a tile render that skips its draw does not pass.
@@ -77,8 +112,22 @@ const harness = {
 	restore() {
 		lose.restoreContext();
 	},
+	camera(enabled: boolean) {
+		Settings.camera.enabled.set(enabled);
+	},
+	device(id: string) {
+		Settings.camera.device.set(id);
+	},
 	state() {
 		return {
+			open: open.size,
+			stale,
+			// What our own camera tile shows, and the device behind it.
+			local: {
+				showing: !!local.camera.video.frame.peek(),
+				device: local.webcam.device.out.active.peek(),
+			},
+			devices: local.webcam.device.out.available.peek()?.map((device) => device.deviceId) ?? [],
 			context: !!canvas.context.peek(),
 			encoded,
 			errors: [...errors],
@@ -87,9 +136,11 @@ const harness = {
 				.filter((broadcast) => broadcast.source.role === "watch")
 				.map((broadcast) => {
 					const textures = broadcast.video.textures.peek();
-					if (!textures) return {};
+					// The held frame's timestamp, which moves on even while a lost context stops drawing.
+					const frame = broadcast.source.video.frame.peek()?.timestamp;
+					if (!textures) return { frame };
 					if (!ids.has(textures)) ids.set(textures, ++next);
-					return { textures: ids.get(textures), drawn: drawn.get(textures) };
+					return { frame, textures: ids.get(textures), drawn: drawn.get(textures) };
 				}),
 		};
 	},

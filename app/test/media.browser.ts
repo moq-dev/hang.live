@@ -448,6 +448,114 @@ Test.test(
 	60_000,
 );
 
+Test.test(
+	"room closes every video frame as cameras, peers, and the GL context come and go",
+	async () => {
+		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
+		try {
+			const viewport = { width: 320, height: 240 };
+			const errors: string[] = [];
+			const join = async (name: string) => {
+				const page = await browser.newPage({ viewport });
+				page.on("pageerror", (error) => errors.push(error.message));
+				page.on("console", (message) => {
+					if (isRenderError(message.text())) errors.push(message.text());
+				});
+				const url = new URL("test/room.html", base);
+				url.searchParams.set("relay", relayUrl);
+				// Named apart from the other tests' peers, since they share the relay.
+				url.searchParams.set("name", `frames-${name}`);
+				await page.goto(url.href);
+				return page;
+			};
+			const state = (page: Playwright.Page) => page.evaluate(() => window.roomTest.state());
+			// Wait for our tile and each peer's to show video past `since`, or the avatar when it is undefined.
+			const shows = (page: Playwright.Page, local: boolean, remotes: (number | undefined)[]) =>
+				page.waitForFunction(
+					({ local, remotes }) => {
+						const state = window.roomTest.state();
+						return (
+							state.local.showing === local &&
+							state.remotes.length === remotes.length &&
+							state.remotes.every(({ frame }, index) => {
+								const since = remotes[index];
+								return since === undefined ? frame === undefined : (frame ?? -1) > since;
+							})
+						);
+					},
+					{ local, remotes },
+					{ timeout: 15_000 },
+				);
+			// With every camera off, nothing may still hold a frame.
+			const drained = async (page: Playwright.Page, stage: string) => {
+				await page
+					.waitForFunction(() => window.roomTest.state().open === 0, undefined, { timeout: 5_000 })
+					.catch(() => {});
+				Test.expect({ stage, open: (await state(page)).open }).toEqual({ stage, open: 0 });
+			};
+			const cameras = async (pages: [Playwright.Page, Playwright.Page], enabled: boolean) => {
+				await Promise.all(pages.map((page) => page.evaluate((on) => window.roomTest.camera(on), enabled)));
+				// Only media encoded after this point counts, not an earlier capture's.
+				const encoded = await Promise.all(pages.map(async (page) => (await state(page)).encoded));
+				const [first, second] = encoded.map((since) => (enabled ? since : undefined));
+				await Promise.all([shows(pages[0], enabled, [second]), shows(pages[1], enabled, [first])]);
+			};
+
+			const alice = await join("alice");
+			let bob = await join("bob");
+			const both = (): [Playwright.Page, Playwright.Page] => [alice, bob];
+			await cameras(both(), true);
+
+			for (let cycle = 0; cycle < 3; cycle++) {
+				await cameras(both(), false);
+				for (const page of both()) await drained(page, `cameras off ${cycle}`);
+				await cameras(both(), true);
+			}
+
+			// Skip the middle device, a depth camera that can't be encoded.
+			const { devices } = await state(alice);
+			Test.expect(devices).toHaveLength(3);
+			for (const device of [devices[2], devices[0], devices[2]]) {
+				await alice.evaluate((id) => window.roomTest.device(id), device);
+				await alice.waitForFunction((id) => window.roomTest.state().local.device === id, device);
+				await cameras(both(), true);
+			}
+
+			// Frames keep arriving while the context is lost, with no texture to take them.
+			await alice.evaluate(() => window.roomTest.lose());
+			await alice.waitForFunction(() => !window.roomTest.state().context);
+			await cameras(both(), false);
+			await drained(alice, "cameras off without a context");
+			await cameras(both(), true);
+			await alice.evaluate(() => window.roomTest.restore());
+			await alice.waitForFunction(() => window.roomTest.state().context);
+
+			for (let cycle = 0; cycle < 2; cycle++) {
+				await bob.evaluate(() => window.roomTest.close());
+				await drained(bob, `left ${cycle}`);
+				await bob.close();
+				await shows(alice, true, []);
+				bob = await join("bob");
+				await cameras(both(), true);
+			}
+
+			for (const page of both()) {
+				await page.evaluate(() => window.roomTest.close());
+				await drained(page, "closed");
+				const { errors, stale } = await state(page);
+				Test.expect({ errors, stale }).toEqual({ errors: [], stale: 0 });
+			}
+			Test.expect(errors).toEqual([]);
+		} catch (error) {
+			console.error(relayLog);
+			throw error;
+		} finally {
+			await browser.close();
+		}
+	},
+	90_000,
+);
+
 // The budget includes launching Chromium, which a loaded host can stretch past bun's 5 s default.
 Test.test(
 	"a browser without WebGL2 gets the room page's fallback",

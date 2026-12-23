@@ -10,7 +10,7 @@ symbols fails CI immediately.
 ## Plan
 
 - Consuming `@moq/*` as raw Bun workspace source lets Hang import or read
-  `@internal` fields (such as `decoder.video.out.frame`) that npm consumers
+  `@internal` fields (such as the decoder's `out.frame`) that npm consumers
   cannot access when built against published declarations.
 - Emit `stripInternal: true` declarations for every `@moq/*` package Hang
   consumes and run a TypeScript check in `just check`
@@ -18,7 +18,3 @@ symbols fails CI immediately.
 - Keep `just dev` and normal workspace resolution fast and incremental, and
   prove the new check catches an intentional `@internal` reference before
   landing.
-
-## Required
-
-- [Adopt public VideoFrame APIs from @moq/watch and @moq/publish](/quest/m2/adopt-moq-frame-api.md) - removes Hang's current `@internal` `decoder.video.out.frame` usage so the public-declarations check can pass

@@ -95,8 +95,16 @@ export class WatchBroadcast {
 			this.#flip.set(catalog?.flip ?? false);
 		});
 
+		// The fanout outlives any one picture, so when the decoder drops its picture (the peer turned the camera
+		// off or went offline), subscribe afresh to release the held frame and show the avatar.
+		const frames = new Signal(this.#player.video.frames);
+		const showing = this.signals.computed((effect) => effect.get(this.#player.video.out.timestamp) !== undefined);
+		this.signals.run((effect) => {
+			if (effect.get(showing)) effect.cleanup(() => frames.set(this.#player.video.frames, true));
+		});
+
 		this.video = {
-			frame: this.#player.video.out.frame,
+			frame: Watch.latestFrame(this.signals, frames),
 			display: this.#player.video.out.display,
 			catalog: this.#player.video.source.out.catalog,
 			target: this.#target,
