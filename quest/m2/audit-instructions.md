@@ -30,7 +30,3 @@ Check first:
 ## Scheduled
 
 - 2026-12-02 - one week after the first run, so a fast m1 does not rerun it at once
-
-## Required
-
-- [m1](/quest/m1/README.md) - runs once per milestone

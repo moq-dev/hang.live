@@ -16,10 +16,6 @@ All docs outside `quest/` match the code: check claims, examples, commands, and 
 
 - advice
 
-## Required
-
-- [m1](/quest/m1/README.md) - run once per milestone, after m1 finishes
-
 ## Scheduled
 
 - 2026-12-02 - one week after the m1 run, so a fast-closing milestone does not rerun it at once

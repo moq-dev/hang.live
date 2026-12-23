@@ -19,10 +19,6 @@ Direct dependencies (package manifests, flake inputs, toolchains, CI actions, pi
 
 - advice
 
-## Required
-
-- [m1](/quest/m1/README.md) - the audit runs once per milestone
-
 ## Scheduled
 
 - 2026-12-02 - one week after the first run, so a fast milestone does not rerun it at once

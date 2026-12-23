@@ -50,10 +50,6 @@ m1 run landed and closed those gaps, then the fixes merged since 2026-11-25.
 
 - advice
 
-## Required
-
-- [m1](/quest/m1/README.md)
-
 ## Scheduled
 
 - 2026-12-02 - one week after the m1 run
