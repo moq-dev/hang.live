@@ -14,7 +14,7 @@
   };
 
   inputs = {
-    moq.url = "github:moq-dev/moq/c17e69b04d0d3e8042b73a255fdff32f2d73ef50";
+    moq.url = "github:moq-dev/moq/d2118f7454548c1ff1e82cac735868a5e575d8d6";
     # quest's nixpkgs, so every repository's dev shell gets the same C compiler and mbx
     # shares build scripts, proc-macros, and the crates built on them across repositories.
     nixpkgs.follows = "quest/nixpkgs";
@@ -72,6 +72,8 @@
             nodejs_24
             just
             rsync
+            # moq's libav build, run by `just install`, takes its file lock through python3.
+            python3
             # mkShell points DEVELOPER_DIR at Nix's Apple SDK, which breaks macOS's
             # /usr/bin/git shim (it asks xcrun for git and finds none).
             git
@@ -80,7 +82,7 @@
             moq.packages.${system}.moq
           ];
         };
-        # Only what `just smoke` needs, so the hourly smoke skips fetching the relay and CLIs.
+        # Only what `just smoke` needs, so the scheduled smoke skips fetching the relay and CLIs.
         devShells.smoke = pkgs.mkShell {
           inherit PLAYWRIGHT_BROWSERS_PATH;
           nativeBuildInputs = with pkgs; [

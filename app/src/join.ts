@@ -23,15 +23,13 @@ interface JoinProps {
 // Published as until a grant names us, only ever with no relay URL set.
 const PENDING = Moq.Path.from("pending");
 
-type Attempt = { kind: "pending" } | { kind: "granted"; stale?: Error } | { kind: "failed"; error: Error };
-
 /** One room session at a time: each {@link start} retires the previous session before awaiting a new grant. */
 export class Join {
 	/** The active attempt's state, failed too once its granted dial gives up. */
 	readonly state: Getter<State>;
 
 	#props: JoinProps;
-	#attempt = new Signal<Attempt>({ kind: "pending" });
+	#attempt = new Signal<State>({ kind: "pending" });
 	#signals = new Effect();
 
 	constructor(props: JoinProps) {
@@ -40,11 +38,8 @@ export class Join {
 		this.state = state;
 		this.#signals.run((effect) => {
 			const attempt = effect.get(this.#attempt);
-			if (attempt.kind !== "granted") return state.set(attempt);
-			// The connection clears the previous URL's error only once it starts dialing the new one, so an
-			// error still left from before this grant is not its failure.
-			const error = effect.get(props.connection.error);
-			state.set(error && error !== attempt.stale ? { kind: "failed", error } : { kind: "granted" });
+			const error = attempt.kind === "granted" ? effect.get(props.connection.error) : undefined;
+			state.set(error ? { kind: "failed", error } : attempt);
 		});
 	}
 
@@ -76,7 +71,7 @@ export class Join {
 			tokens.set([grant.token]);
 			connection.url.set(new URL(grant.relay));
 
-			if (!granted) this.#attempt.set({ kind: "granted", stale: connection.error.peek() });
+			if (!granted) this.#attempt.set({ kind: "granted" });
 			granted = true;
 		}
 	}

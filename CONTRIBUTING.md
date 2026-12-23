@@ -72,7 +72,7 @@ version, reloads once, as a best effort (the inline script in
 - `just deploy staging` or `just deploy live` deploys the checkout by hand, for
   a hotfix or a rollback. It needs `CLOUDFLARE_API_TOKEN` with the deploy
   token, and Git LFS content (`git lfs pull`).
-- The hourly `Production smoke` runs the smoke from `release`, so it tests
+- The scheduled `Production smoke` runs the smoke from `release`, so it tests
   production with the smoke that shipped with it.
 
 # MoQ updates

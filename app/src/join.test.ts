@@ -12,6 +12,10 @@ afterEach(() => {
 // A join over a stand-in connection whose dial failure the test sets, recording every URL it is pointed at.
 function harness() {
 	const connection = { url: new Signal<URL | undefined>(undefined), error: new Signal<Error | undefined>(undefined) };
+	// As MoQ does, clearing the URL clears the error it left.
+	connection.url.subscribe((url) => {
+		if (!url) connection.error.set(undefined);
+	});
 	const tokens = new Signal<readonly string[]>([]);
 	const identity = new Signal(Moq.Path.from("pending"));
 	const join = new Join({ connection, tokens, identity });
@@ -102,7 +106,7 @@ test("a dial failure after the grant fails the join, and retrying redials the sa
 	await settle();
 	expect(join.state.peek()).toEqual({ kind: "failed", error: refused });
 
-	// Retry: the connection still holds the old error until it starts dialing the new grant.
+	// Retry
 	first.abort();
 	const retry = pending();
 	join.start(retry.sign, new AbortController().signal);
@@ -115,7 +119,6 @@ test("a dial failure after the grant fails the join, and retrying redials the sa
 	expect(urls).toEqual(["https://relay.test/a", undefined, "https://relay.test/a"]);
 
 	// That dial failing is this attempt's failure.
-	connection.error.set(undefined);
 	const again = new Error("connection closed");
 	connection.error.set(again);
 	await settle();
