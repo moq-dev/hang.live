@@ -10,9 +10,13 @@ Decided 2026-12-13 (maintainer, `/quest-run`): ✅ fold the room-token API into 
 
 - The code is on `main`; no deploy touches the API Workers anymore, and their last versions keep serving `api.hang.live` and `api.new.hang.live`.
 - Tabs loaded from earlier builds keep renewing there for as long as they stay open, and never reload. A tab still open when its API Worker is deleted drops when its token expires and recovers on reload.
+- `hang-live` needs `RELAY_SECRET` before a build with the signer deploys there, or the deploy fails before anything changes. The key is `hang-live-relay-key` in `bws` (project `Deploy`), checked on 2026-12-23 against a live token.
 - Rolling `hang.live` back past the release that switches it also needs `api.hang.live`.
 
 ## Waiting
 
-- Maintainer (action): before merging the next release PR, give the `hang-live` Worker the relay key: `cd app && bun wrangler secret put RELAY_SECRET --env live`, then paste it. Cloudflare never shows the copy on `api-hang-live` again, but a writer of moq.pro's `hang` project can download the shared key there. Do it after the last deploy of an older build to `hang-live`, since those builds have no script and their deploy drops the secret. Check: `bun wrangler secret list --env live` lists `RELAY_SECRET`. Without it the release's deploy fails before anything changes; set it and rerun the deploy.
-- Maintainer (action): once `hang.live` runs that release and the request logs of `api-hang-live` and `api-hang-staging` show no more `/room/*/join` calls, delete both: `bun wrangler delete --name api-hang-live` and `bun wrangler delete --name api-hang-staging`. Check: `https://api.hang.live/health` and `https://api.new.hang.live/health` no longer answer, and `just smoke https://hang.live` passes. Delete this quest then.
+- Maintainer (action): once `hang.live` signs its own tokens and the request logs of `api-hang-live` and `api-hang-staging` show no more `/room/*/join` calls, delete both: `bun wrangler delete --name api-hang-live` and `bun wrangler delete --name api-hang-staging`. Check: `https://api.hang.live/health` and `https://api.new.hang.live/health` no longer answer, and `just smoke https://hang.live` passes. Delete this quest then.
+
+## Required
+
+- [Ship every merge to production](/quest/m2/ship-every-merge.md) - its first production deploy moves `hang.live` onto its own signer
