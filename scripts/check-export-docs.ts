@@ -1,8 +1,8 @@
-// Fails on any top-level export in app/src or api/src without a comment on the line directly above it.
+// Fails on any top-level export in app/src or app/worker without a comment on the line directly above it.
 // Neither TypeScript nor Biome has a missing-docs rule, and one rule doesn't justify a second linter.
 import { Glob } from "bun";
 
-const roots = ["api/src", "app/src"];
+const roots = ["app/src", "app/worker"];
 const missing: string[] = [];
 
 for (const root of roots) {

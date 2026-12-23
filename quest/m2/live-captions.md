@@ -31,7 +31,7 @@ Decided 2026-12-12 (maintainer, `/quest-run`):
   the room root; (c) a second subscribe-only connection for transcripts).
   Why: one connection and one token can grant several prefixes, so Hang does
   not depend on where moq.pro names the derivative, and it changes only
-  `api/src/room.ts` and the paths the app joins. Version the join contract so
+  `app/worker/room.ts` and the paths the app joins. Version the join contract so
   a tab already in a call keeps receiving grants under the old room root at
   renewal (a changed `grant.path` reloads it, `app/src/sup.tsx`), and only
   updated clients opt into the new root. If upstream names the derivative

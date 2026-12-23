@@ -6,10 +6,9 @@ default:
 	bun install
 	bun run --cwd ../app deps
 	@just dev auth-key
-	bun concurrently --kill-others --names api,app,types,relay,auth \
-		"just api dev" \
+	bun concurrently --kill-others --names app,worker,relay,auth \
 		"just app dev" \
-		"bun run --cwd ../api watch" \
+		"just app worker" \
 		"just dev root" \
 		"just dev auth"
 

@@ -8,9 +8,9 @@ paced by the relay.
 
 ## Plan
 
-In `api/src/room.ts` `signExternal`, grant `{ path: [path], rate }` instead of
+In `app/worker/room.ts` `external`, grant `{ path: [path], rate }` instead of
 `[path]`, with `rate` around 10 Mbps (room for OBS at 1080p60), and assert the
-cap in `api/test/room.test.ts`. Validate against cdn.moq.dev, not only the dev
+cap in `app/worker/room.test.ts`. Validate against cdn.moq.dev, not only the dev
 relay: mint, then publish with the `moq.sh` CLI.
 
 The relay paces only QUIC sessions to a cap and refuses a capped grant over

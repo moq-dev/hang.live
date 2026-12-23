@@ -4,7 +4,6 @@
 	"type": "module",
 	"workspaces": [
 		"app",
-		"api",
 		"moq/js/auth",
 		"moq/js/browser",
 		"moq/js/clock",
@@ -25,7 +24,7 @@
 	"scripts": {
 		"build": "bun run --cwd app build",
 		"dev": "just dev",
-		"check": "bun scripts/check-export-docs.ts && bun run --cwd api check && bun run --cwd app check",
+		"check": "bun scripts/check-export-docs.ts && bun run --cwd app check",
 		"deploy": "just deploy"
 	},
 	"devDependencies": {

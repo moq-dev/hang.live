@@ -42,6 +42,8 @@ export default defineConfig(() => {
 			open: true,
 			strictPort: true,
 			hmr: false,
+			// `just app worker` signs room tokens, on the page's own origin as when deployed.
+			proxy: { "^/room/": "http://localhost:3000" },
 			fs: {
 				allow: [
 					".",

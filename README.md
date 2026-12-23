@@ -8,17 +8,15 @@ Try it at [hang.live](https://hang.live).
 
 Hang is a web application built on the open-source [MoQ](https://github.com/moq-dev/moq) media streaming library:
 
-- **app** — Web frontend built with SolidJS, Vite, and Tailwind CSS v4
-- **api** — Stateless Cloudflare Worker, built with Hono, that signs MoQ relay tokens
+- **app/src** — Web frontend built with SolidJS, Vite, and Tailwind CSS v4
+- **app/worker** — Stateless Cloudflare Worker that serves the frontend and signs its MoQ relay tokens
 
-The frontend and backend share types via Hono RPC.
 Real-time media is streamed over WebTransport using the MoQ protocol, through [moq.pro](https://moq.pro) relays in production and a local relay in development.
 
 ## Project Structure
 
 ```
-app/        Web frontend (SolidJS + Vite)
-api/        Backend API (Cloudflare Workers + Hono)
+app/        Web frontend (SolidJS + Vite) and the Cloudflare Worker serving it
 dev/        Local relay and auth service config
 moq/        Pinned MoQ submodule, consumed as Bun workspaces
 quest/      Planned work (see quest/README.md)
@@ -44,9 +42,8 @@ In an existing checkout, run `git submodule update --init` first.
 
 `just dev` starts these processes concurrently:
 
-- **api** — Cloudflare Workers dev server (via wrangler) on port 3000
-- **app** — Vite dev server on port 1420
-- **types** — Watch API declarations for frontend RPC types
+- **app** — Vite dev server on port 1420, passing token requests on to the Worker
+- **worker** — Cloudflare Workers dev server (via wrangler) on port 3000
 - **relay** — MoQ relay server on port 4443
 - **auth** — Local token verification service
 
@@ -54,12 +51,12 @@ In an existing checkout, run `git submodule update --init` first.
 
 | Command | Description |
 | --- | --- |
-| `just install` | Install workspaces, decoder assets, and API declarations |
+| `just install` | Install workspaces and decoder assets |
 | `just dev` | Run all dev servers |
 | `just check` | Run quest validation, the unused-code and export-comment checks, type checks, linting, and tests |
 | `just fix` | Auto-fix formatting and lint issues |
 | `just build` | Build all packages |
-| `just deploy <env>` | Deploy the API and app to `staging` or `live` by hand, then check the site |
+| `just deploy <env>` | Deploy the app and its Worker to `staging` or `live` by hand, then check the site |
 | `just release` | Open the PRs that release `main` to production |
 
 `just --list` shows the rest.

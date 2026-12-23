@@ -2,10 +2,9 @@
 
 set fallback
 
-# Build the packages
-build env="development":
-	bun run deps
-	bun vite build --mode "{{env}}"
+# Build the app, the same for every environment.
+build:
+	bun run build
 
 # Refuse to ship the Git LFS pointer files a checkout without LFS content holds in place of media.
 lfs:
@@ -14,3 +13,9 @@ lfs:
 # Run the app in development mode
 dev:
 	bun vite dev
+
+# Sign room tokens for the local relay, which `dev` proxies to. It also serves the last build, if any.
+worker:
+	just ../dev/auth-key
+	mkdir -p dist
+	bun wrangler dev --var "RELAY_SECRET:$(cat ../dev/root.jwk)"

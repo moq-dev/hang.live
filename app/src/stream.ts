@@ -3,16 +3,7 @@
 
 import * as Moq from "@moq/net";
 import { Paths } from "@moq/room";
-
-/** What the API mints for a tool outside Hang. */
-export interface External {
-	relay: string;
-	/** The fresh identity the publish token streams beneath. */
-	path: string;
-	publish: string;
-	subscribe: string;
-	lifetime: number;
-}
+import type { External } from "./protocol";
 
 /** The relay URL carrying `token`, which OBS, moq-studio, and the CLI all read. */
 export function url(relay: string, token: string): string {

@@ -1,7 +1,7 @@
 # Development
 
-Hang uses Bun workspaces, a SolidJS frontend (`app/`), and a Hono API on
-Cloudflare Workers (`api/`). Media libraries live in
+Hang uses Bun workspaces and a SolidJS frontend (`app/`), served by a
+Cloudflare Worker (`app/worker/`) that signs room tokens. Media libraries live in
 the pinned `moq/` submodule. The Nix relay and JS libraries use the same MoQ
 revision.
 
@@ -14,36 +14,32 @@ just build
 ```
 
 The Nix shell supports Linux and Apple Silicon macOS, matching MoQ.
-The API generates MoQ auth declarations before type-checking so Worker code
-retains its stricter compiler settings without rechecking dependency internals.
-The app reads the API's generated declarations so Worker globals do not collide
-with browser DOM types. `just install` prepares both declaration boundaries.
-The emits are incremental. App checks and builds refresh them, and `just dev`
-watches API source changes so RPC types stay current during development.
 
 `just check` runs Quest validation, a check for unused files, exports, types,
 and dependencies (`fallow`), a check that every export in `app/src` and
-`api/src` has a comment above it, TypeScript, Biome, and API, app, and media tests.
+`app/worker` has a comment above it, TypeScript, Biome, and Worker, app, and media tests.
 `just check` and `just ci` run them as the tests in `quest.toml`, through
 `quest test`, which gates each one and skips any whose inputs match a pass
 recorded on this host. When a check reads a new file, add it to that test's
 `paths`, or a stale pass can hide its failure; `just ci --no-cache` reruns them all.
 
 Run `quest gate just build` for a standalone build.
-`just fix` applies formatting and lint fixes. `just dev` starts the API,
-frontend, local relay, and auth service.
+`just fix` applies formatting and lint fixes. `just dev` starts the
+frontend, its Worker, a local relay, and the auth service.
 App builds also refresh the pinned decoder assets, including through `just deploy`.
 
 # Releases
 
 `main` is the trunk and `release` is what ships. Every merge to `main` deploys
 staging (`new.hang.live`), and every change to `release` deploys production
-(`hang.live`): the API Worker, then the app Worker. Each deploy
-then waits until the API's `/health` reports the Worker version it just
-deployed and the site serves the exact build it shipped, and `just smoke`
+(`hang.live`), each the app and its Worker as one version. Each deploy
+then waits until every answer comes from that version (its `deploy.txt`) and
+checks the site serves the exact build it shipped, and `just smoke`
 joins a room from two browsers. Any failure fails
 the run: a failed deploy or site check prints the `wrangler rollback`
-commands, and a failed join, which may be the relay's, says so. Staging signs
+command, and a failed join, which may be the relay's, says so. A deploy to a
+Worker without the `RELAY_SECRET` that `app/wrangler.jsonc` requires fails
+before it changes anything. Staging signs
 with the key of its own project, "hang.live staging", on moq.pro's staging
 relay (`cdn.kixel.wtf`), so it needs that relay up and cannot reach production
 rooms.
@@ -51,7 +47,7 @@ rooms.
 Cloudflare serves the old and new app versions side by side for up to a
 minute after a deploy, and a version answers a file it lacks with
 `index.html`. So `just ship` deploys the app twice: first the live page with
-both releases' hashed `assets/`, then, once every answer comes from that
+both releases' hashed `assets/` and the new Worker, then, once every answer comes from that
 version (`scripts/spread.ts`), the new page. It finds the live release's
 assets in the `release.txt` that `just package` writes, and keeps them beside
 the new ones for pages already open. A page whose entry bundle or a lazy chunk
@@ -100,7 +96,7 @@ only for the shared `nixpkgs` pin and the hosted `Check` workflow. Run
 `quest init` after upgrading when you want to refresh the skill stubs. There is
 no `CLAUDE.md`:
 Claude Code reads `AGENTS.md` itself, and a `CLAUDE.md` would stop it from
-loading `app/AGENTS.md` and `api/AGENTS.md`.
+loading `app/AGENTS.md`.
 
 # Pull requests
 

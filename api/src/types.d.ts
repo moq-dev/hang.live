@@ -1,1 +1,0 @@
-type Env = Cloudflare.Env;

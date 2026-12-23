@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import type { External } from "./protocol";
 import * as Stream from "./stream";
 
-const external: Stream.External = {
+const external: External = {
 	relay: "https://relay.example/hang/friends",
 	path: "external/abc",
 	publish: "pub.lish.token",

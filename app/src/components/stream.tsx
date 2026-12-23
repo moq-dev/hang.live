@@ -2,13 +2,14 @@ import { Effect, Signal } from "@moq/signals";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "../api";
+import type { External } from "../protocol";
 import type { Room } from "../room";
 import { fallbackName } from "../room/name";
 import * as Stream from "../stream";
 import { solid } from "../util/solid";
 import Tooltip from "./tooltip";
 
-type Minted = { external: Stream.External; expires: Date };
+type Minted = { external: External; expires: Date };
 type Choice = { path: string; label: string };
 
 // Whether a watched catalog section lists a rendition not marked `enabled: false`, as a camera turned off leaves its last one.
@@ -23,9 +24,7 @@ const minting = new Map<string, Promise<Minted>>();
 async function mint(room: string): Promise<Minted> {
 	// Counted from before the request, so the tokens are retired no later than the API's signed expiry.
 	const sent = Date.now();
-	const response = await Api.routes.room[":room"].external.$post({ param: { room } });
-	if (!response.ok) throw new Error(response.statusText || `HTTP ${response.status}`);
-	const external = await response.json();
+	const external = await Api.external(room);
 	return { external, expires: new Date(sent + external.lifetime * 1000) };
 }
 

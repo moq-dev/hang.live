@@ -1,6 +1,6 @@
 name: Production smoke
 
-# Joins hang.live from two headless browsers every 6 hours, so a site, API, or relay outage
+# Joins hang.live from two headless browsers every 6 hours, so a site, signer, or relay outage
 # between deploys surfaces; each deploy (deploy.yml) runs the same `just smoke` after it ships.
 on:
   schedule:

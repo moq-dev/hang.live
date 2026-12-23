@@ -2,28 +2,57 @@
 	// Check the configuration file schema, the main reason why we're not using TOML.
 	"$schema": "./node_modules/wrangler/config-schema.json",
 
-	// Cloudflare Workers static assets serving the built app.
+	// The built app, behind the Worker that signs its room tokens.
 	"name": "hang-dev",
+	"main": "worker/index.ts",
 	"compatibility_date": "2025-07-09",
+	"workers_dev": false,
 
-	"assets": {
-		"directory": "./dist",
-		"not_found_handling": "single-page-application"
+	"observability": {
+		"logs": {
+			"enabled": true
+		}
 	},
 
-	// `wrangler dev` previews the built app on Vite's port, the only origin the local API allows.
+	// Every environment inherits these. Only the token routes run the Worker ahead of an asset.
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": ["/room/*"]
+	},
+
+	// `just dev` signs here, behind Vite's proxy.
 	"dev": {
-		"port": 1420
+		"port": 3000
+	},
+
+	// Vars and secrets do not inherit, so each environment repeats them. A deploy to a Worker without a required
+	// secret fails before it changes anything; set one with: bun wrangler secret put RELAY_SECRET --env <env>
+	"vars": {
+		"RELAY_URL": "http://localhost:4443",
+		"RELAY_PREFIX": "demo"
+	},
+	"secrets": {
+		"required": ["RELAY_SECRET"]
 	},
 
 	"env": {
-		// Staging, deployed from every merge to main.
+		// Staging, deployed from every merge to main, on moq.pro's staging relay.
 		"staging": {
 			"name": "hang-staging",
 			"account_id": "dd618f5dbd5da77b8296f1613c301f5c",
 			"route": {
 				"pattern": "new.hang.live",
 				"custom_domain": true
+			},
+			"vars": {
+				// The "hang.live staging" project on moq.pro's staging relay, whose key production's relay does not trust.
+				"RELAY_URL": "https://cdn.kixel.wtf",
+				"RELAY_PREFIX": "p4155jsey318f"
+			},
+			"secrets": {
+				"required": ["RELAY_SECRET"]
 			}
 		},
 
@@ -34,6 +63,13 @@
 			"route": {
 				"pattern": "hang.live",
 				"custom_domain": true
+			},
+			"vars": {
+				"RELAY_URL": "https://cdn.moq.dev",
+				"RELAY_PREFIX": "hang"
+			},
+			"secrets": {
+				"required": ["RELAY_SECRET"]
 			}
 		}
 	}

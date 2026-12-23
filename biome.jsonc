@@ -1,7 +1,7 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"files": {
-		"includes": ["**", "!**/worker-configuration.d.ts", "!**/*.svg", "!moq"]
+		"includes": ["**", "!**/*.svg", "!moq"]
 	},
 	"vcs": {
 		"enabled": true,

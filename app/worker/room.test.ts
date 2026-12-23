@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import * as MoqAuth from "@moq/auth";
-import { isValidRoom, secret } from "../src/client";
-import * as Room from "../src/room";
+import { type External, type Grant, isValidRoom, secret } from "../src/protocol";
+import * as Room from "./room";
 
 // @moq/clock's host clock reads wall time from Date, so pinning it pins token times.
 const START = 1_735_689_600;
@@ -15,29 +15,29 @@ function decode(token: string): Record<string, unknown> {
 	return JSON.parse(atob(payload.replaceAll("-", "+").replaceAll("_", "/")));
 }
 
-async function context() {
+async function relay() {
 	const key = await MoqAuth.Key.generate("HS256");
 	const env = {
 		RELAY_SECRET: JSON.stringify(key),
 		RELAY_PREFIX: "hang",
 		RELAY_URL: "https://relay.example",
 	};
-	return { key, env, room: new Room.Context(env) };
+	return { key, env };
 }
 
 // The room routes over a real signer.
 async function routes() {
-	const { key, env } = await context();
-	const call = (body: object, room = "friends") =>
-		Room.router.request(
-			`/${room}/join`,
-			{ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
-			env,
-		);
+	const { key, env } = await relay();
+	const post = async (path: string, body?: string) => {
+		const response = await Room.route(new Request(`https://hang.example${path}`, { method: "POST", body }), env);
+		if (!response) throw new Error(`${path} is not a room route`);
+		return response;
+	};
+	const call = (body: unknown, room = "friends") => post(`/room/${room}/join`, JSON.stringify(body));
 	const join = async (body: object, room = "friends") => {
 		const response = await call(body, room);
 		expect(response.status).toBe(200);
-		const joined = (await response.json()) as Joined;
+		const joined = (await response.json()) as Grant;
 		// Every join may publish only beneath the path it was given, in the room it asked for.
 		const permissions = MoqAuth.Claims.authorize(await MoqAuth.Key.verify(key, joined.token), `hang/${room}`);
 		expect(permissions.publish.matches(`${joined.path}/camera`)).toBe(true);
@@ -45,21 +45,18 @@ async function routes() {
 		return joined;
 	};
 	const external = async () => {
-		const response = await Room.router.request("/friends/external", { method: "POST" }, env);
+		const response = await post("/room/friends/external");
 		expect(response.status).toBe(200);
 		return (await response.json()) as External;
 	};
-	return { key, call, join, external };
+	return { key, env, post, call, join, external };
 }
 
-type Joined = { relay: string; token: string; lifetime: number; path: string };
-type External = { relay: string; path: string; publish: string; subscribe: string; lifetime: number };
-
 test("join grants publishing only beneath the participant identity", async () => {
-	const { key, room } = await context();
-	const grant = await room.sign("friends", "guest/alice");
+	const { key, env } = await relay();
+	const grant = await Room.join(env, "friends", "guest/alice");
 	// The relay refuses a path with an empty segment, so no trailing slash.
-	expect(grant.relay.href).toBe("https://relay.example/hang/friends");
+	expect(grant.relay).toBe("https://relay.example/hang/friends");
 	const claims = await MoqAuth.Key.verify(key, grant.token);
 	expect(claims.root).toBe("hang/friends");
 	expect(MoqAuth.Claims.authorize(claims, "hang/friends").publish.matches("guest/alice/camera")).toBe(true);
@@ -74,8 +71,8 @@ test("join grants publishing only beneath the participant identity", async () =>
 });
 
 test("room tokens stop working once their lifetime passes", async () => {
-	const { key, room } = await context();
-	const grant = await room.sign("friends", "guest/alice");
+	const { key, env } = await relay();
+	const grant = await Room.join(env, "friends", "guest/alice");
 	expect(grant.lifetime).toBe(Room.LIFETIME);
 	expect(decode(grant.token).exp).toBe(START + Room.LIFETIME);
 
@@ -159,8 +156,8 @@ test("an external publisher streams only as its fresh identity, until it expires
 });
 
 test("signing rejects a wildcard identity even outside the join route", async () => {
-	const { room } = await context();
-	await expect(room.sign("friends", "guest/**")).rejects.toThrow();
+	const { env } = await relay();
+	await expect(Room.join(env, "friends", "guest/**")).rejects.toThrow();
 });
 
 const dotSegments = [".", "..", "%2e%2e", "%2E", ""];
@@ -176,6 +173,25 @@ test("the join route refuses a name the form would refuse", async () => {
 	const { call } = await routes();
 	// The URL parser collapses dot segments before routing, so only these reach the schema.
 	expect((await call({}, "..%2f")).status).toBe(400);
+	expect((await call({}, "%zz")).status).toBe(400);
 	expect((await call({}, tooLong)).status).toBe(400);
 	expect((await call({}, "a".repeat(100))).status).toBe(200);
+	// An escape a name does not need still names the same room.
+	expect(await (await call({}, "%66riends")).json()).toMatchObject({ relay: "https://relay.example/hang/friends" });
+});
+
+test("a join body that is not a JSON object is refused", async () => {
+	const { call, post } = await routes();
+	expect((await post("/room/friends/join")).status).toBe(400);
+	expect((await post("/room/friends/join", "{")).status).toBe(400);
+	for (const body of [null, "secret", 42]) expect((await call(body)).status).toBe(400);
+});
+
+test("every other request is left to the static assets", async () => {
+	const { env } = await relay();
+	const route = (path: string, method: string) =>
+		Room.route(new Request(`https://hang.example${path}`, { method }), env);
+	for (const path of ["/", "/@friends", "/room/friends", "/room/a/b/join", "/room/friends/join/", "/join"])
+		expect(await route(path, "POST")).toBeUndefined();
+	expect(await route("/room/friends/join", "GET")).toBeUndefined();
 });

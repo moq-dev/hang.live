@@ -1,6 +1,6 @@
-import * as Api from "@hang/api/client";
 import { useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, type JSX, Match, onCleanup, Switch } from "solid-js";
+import * as Protocol from "../protocol";
 import { Local } from "../room/local";
 import * as Random from "../util/random";
 import Dialog from "./dialog";
@@ -29,8 +29,8 @@ export default function Create(): JSX.Element {
 		const name = roomInput().trim();
 		if (!name) return null;
 
-		if (!Api.isValidRoom(name)) {
-			return Api.ROOM_NAME_ERROR;
+		if (!Protocol.isValidRoom(name)) {
+			return Protocol.ROOM_NAME_ERROR;
 		}
 		return null;
 	});
@@ -39,7 +39,7 @@ export default function Create(): JSX.Element {
 		e.preventDefault();
 
 		const name = roomName();
-		if (name && Api.isValidRoom(name)) {
+		if (name && Protocol.isValidRoom(name)) {
 			Local.join.set(true);
 			navigate(`/@${name}`);
 		}

@@ -1,8 +1,0 @@
-{
-	"extends": "./tsconfig.json",
-	"compilerOptions": {
-		"rootDir": ".",
-		"types": ["./worker-configuration.d.ts", "bun"]
-	},
-	"include": ["test"]
-}

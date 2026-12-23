@@ -6,18 +6,14 @@
 	"entry": ["scripts/spread.ts"],
 	// app/test/media.browser.ts loads these pages through Vite by URL.
 	"supportEntry": ["app/test/*.html"],
-	// Check entry exports too, so the API's package surface carries only what the app imports.
 	"includeEntryExports": true,
 	"ignoreExports": [
-		// api/wrangler.jsonc names it as the Worker's handler.
-		{ "file": "api/src/index.ts", "exports": ["default"] }
+		// app/wrangler.jsonc names it as the Worker's handler.
+		{ "file": "app/worker/index.ts", "exports": ["default"] }
 	],
 	"ignoreDependencies": [
 		// dev/justfile runs it by name.
 		"concurrently",
-		// api/tsconfig.json maps @moq/* to generated declarations under moq/, which fallow counts as file imports.
-		"@moq/auth",
-		"@moq/clock",
 		// @iconify/tailwind4 in app/index.css loads these icon sets by name from `icon-[set--name]` classes.
 		"@iconify-json/material-symbols",
 		"@iconify-json/mdi"
@@ -30,7 +26,7 @@
 		"unused-optional-dependencies": "error",
 		// Methods called through a context object look unused; the `code` audit greps for them instead.
 		"unused-class-members": "off",
-		// Modules are imported as namespaces, so `Health.router` and `Room.router` never collide.
+		// Modules are imported as namespaces, so `Room.join` and `Api.join` never collide.
 		"duplicate-exports": "off"
 	}
 }

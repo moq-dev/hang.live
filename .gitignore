@@ -29,3 +29,6 @@ dist-ssr
 *.jwk
 *.jwt
 .wrangler
+
+# Scratch files
+/.tmp
