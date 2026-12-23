@@ -19,13 +19,9 @@
     # shares build scripts, proc-macros, and the crates built on them across repositories.
     nixpkgs.follows = "quest/nixpkgs";
     flake-utils.follows = "moq/flake-utils";
-    quest = {
-      url = "github:kixel-ai/quest";
-      inputs.flake-utils.follows = "flake-utils";
-      # Its own nixpkgs pin only supplies Bun, which ours already matches; following
-      # ours skips fetching a second nixpkgs on every cold shell (~15s).
-      inputs.nixpkgs-bun.follows = "nixpkgs";
-    };
+    # moq's own pin, which the relay and decoder are built with, so a cold shell fetches one
+    # nixpkgs instead of two. Only this pin and the `Check` workflow use it.
+    quest.follows = "moq/quest";
   };
 
   outputs =
@@ -71,7 +67,6 @@
             # ignores Miniflare's dispatcher; `bun wrangler` picks Node from PATH.
             nodejs_24
             just
-            rsync
             # moq's libav build, run by `just install`, takes its file lock through python3.
             python3
             # mkShell points DEVELOPER_DIR at Nix's Apple SDK, which breaks macOS's

@@ -50,4 +50,5 @@ jobs:
           echo "Quest revision: $quest_rev"
           "$quest_out/bin/quest" --version
 
-      - run: nix develop --command bash -c 'just check && just build'
+      # What the merge queue runs, so the build shares the checks' setup.
+      - run: nix develop --command just ci

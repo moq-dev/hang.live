@@ -91,8 +91,9 @@ The plans under `quest/` are the backlog. Use `quest skill plan` to scope
 work and `quest check` to validate it. Install
 [`quest`](https://github.com/kixel-ai/quest) once on the host (for example,
 `nix profile add github:kixel-ai/quest`); the dev shell in `flake.nix` does not
-bundle the CLI so it never shadows the host install, keeping the `quest` input
-only for the shared `nixpkgs` pin and the hosted `Check` workflow. Run
+bundle the CLI so it never shadows the host install. The flake's `quest` input
+follows moq's pin, so it moves with each MoQ update, and only supplies `nixpkgs`
+and the hosted `Check` workflow's `quest`. Run
 `quest init` after upgrading when you want to refresh the skill stubs. There is
 no `CLAUDE.md`:
 Claude Code reads `AGENTS.md` itself, and a `CLAUDE.md` would stop it from
@@ -108,8 +109,7 @@ breaking change with `!` and explain migration.
 No CI runs on pull requests into `main`: `just ci` (`quest.toml`'s checks and
 the build) is the check, so run it locally before every push. Only release PRs run
 `Check` and `Release gate`, which the `release` ruleset requires. Nobody pushes
-a bot's PR (Dependabot, the quest lock bump), so whoever merges one runs `just
-ci` on its head first.
+Dependabot's PRs, so whoever merges one runs `just ci` on its head first.
 
 Open a draft once scope is settled. Run local checks, commit, push the explicit
 branch refspec, and run `quest review --base origin/main` before marking it
