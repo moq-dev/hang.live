@@ -2,7 +2,6 @@ import * as Moq from "@moq/net";
 import * as Signals from "@moq/signals";
 import * as Watch from "@moq/watch";
 import * as SolidWeb from "solid-js/web";
-import * as Capture from "../src/capture";
 import * as Controls from "../src/controls";
 import * as Room from "../src/room/local";
 import * as Settings from "../src/settings";
@@ -29,6 +28,8 @@ const native = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
 const modes: Record<Kind, Mode> = { camera: "live", microphone: "live" };
 if (params.has("missing")) modes[params.get("missing") === "camera" ? "camera" : "microphone"] = "missing";
 const tracks: MediaStreamTrack[] = [];
+// The label of every device a capture opened, in order.
+const opened: string[] = [];
 const held: (() => void)[] = [];
 const hold = () => new Promise<void>((resolve) => held.push(resolve));
 let codec: CodecStage | undefined;
@@ -68,6 +69,7 @@ navigator.mediaDevices.getUserMedia = async (constraints) => {
 	if (mode === "missing") throw new DOMException("Requested device not found", "NotFoundError");
 	const stream = await native(constraints);
 	tracks.push(...stream.getTracks());
+	opened.push(...stream.getTracks().map((track) => track.label));
 	if (mode === "hold") await hold();
 	return stream;
 };
@@ -206,8 +208,9 @@ const harness = {
 			audioContext: context && { state: context.state, time: context.currentTime },
 			encoded: { ...encoded },
 			camera: track("camera")?.id,
-			cameraError: local && Capture.failure(local.webcam.out.state.peek())?.message,
-			microphoneError: local && Capture.failure(local.microphone.out.state.peek())?.message,
+			cameraError: local && Controls.failure(local.webcam.out.state.peek())?.message,
+			microphoneError: local && Controls.failure(local.microphone.out.state.peek())?.message,
+			cameras: local?.webcam.device.out.available.peek()?.map((device) => device.label),
 			cameraDevices: local?.webcam.device.out.available.peek()?.length,
 			microphoneDevices: local?.microphone.device.out.available.peek()?.length,
 			selectedMicrophone: local?.microphone.device.out.available
@@ -216,6 +219,7 @@ const harness = {
 			microphone: track("microphone")?.id,
 			liveTracks: tracks.filter((track) => track.readyState === "live").length,
 			held: held.length,
+			opened: [...opened],
 			video: player?.video.out.timestamp.peek()?.asMillis(),
 			audio: player?.audio.out.timestamp.peek()?.asMillis(),
 			videoFrames: player?.video.out.stats.peek()?.frames,

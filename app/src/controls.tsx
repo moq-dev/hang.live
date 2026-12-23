@@ -1,3 +1,4 @@
+import type { Source } from "@moq/publish";
 import { Computed, type Getter } from "@moq/signals";
 import {
 	type Accessor,
@@ -13,7 +14,6 @@ import {
 	Switch,
 } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
-import * as Capture from "./capture";
 import { StreamButton } from "./components/stream";
 import Tooltip from "./components/tooltip";
 import type { Room } from "./room";
@@ -244,6 +244,22 @@ function deviceToast(available: () => MediaDeviceInfo[] | undefined, kind: "Micr
 	return [() => message() !== "", message] as const;
 }
 
+// The browser's refusal carries no error of its own once the source classifies it.
+const REFUSED = new Error("Permission was refused.");
+
+/** Why a capture failed, a refused permission included, or undefined while it has not. */
+export function failure(state: Source.State): Error | undefined {
+	if (state.kind !== "ended") return undefined;
+	switch (state.reason) {
+		case "error":
+			return state.error;
+		case "dismissed":
+			return REFUSED;
+		case "stopped":
+			return undefined;
+	}
+}
+
 function CaptureStatus(props: {
 	kind: "Camera" | "Microphone";
 	pending: boolean;
@@ -283,18 +299,8 @@ function CaptureStatus(props: {
 
 // The microphone toggle and device picker, which retries a failed capture.
 export function Microphone(props: { local: Local }): JSX.Element {
-	const failed = new Computed((effect) => Capture.failure(effect.get(props.local.microphone.out.state)));
+	const failed = new Computed((effect) => failure(effect.get(props.local.microphone.out.state)));
 	onCleanup(() => failed.close());
-	const retry = new Capture.Retry({
-		enabled: props.local.core.microphone.enabled,
-		error: failed,
-		settings: [
-			Settings.microphone.device,
-			props.local.microphone.device.preferred,
-			props.local.microphone.constraints,
-		],
-	});
-	onCleanup(() => retry.close());
 	const toggle = () => {
 		props.local.core.microphone.enabled.update((prev: boolean) => !prev);
 	};
@@ -352,8 +358,9 @@ export function Microphone(props: { local: Local }): JSX.Element {
 			props.local.core.microphone.enabled.set(false);
 			Settings.microphone.device.set(undefined);
 		} else {
-			// Different device or mic is disabled - enable it
+			// Prefer the device now, not once the saved setting reaches it, so capture never opens another first.
 			Settings.microphone.device.set(deviceId);
+			device.preferred.set(deviceId);
 			props.local.core.microphone.enabled.set(true);
 		}
 	};
@@ -365,7 +372,7 @@ export function Microphone(props: { local: Local }): JSX.Element {
 				pending={state() === "pending"}
 				unavailable={state() === "unavailable"}
 				error={state() === "failed" ? error() : undefined}
-				retry={() => retry.start()}
+				retry={() => props.local.microphone.retry()}
 			/>
 			<Tooltip content={enabled() ? "Disable microphone" : "Enable microphone"} position="top">
 				<button
@@ -516,14 +523,8 @@ export function Microphone(props: { local: Local }): JSX.Element {
 
 // The camera toggle and device picker, which retries a failed capture.
 export function Camera(props: { local: Local; room?: Room }): JSX.Element {
-	const failed = new Computed((effect) => Capture.failure(effect.get(props.local.webcam.out.state)));
+	const failed = new Computed((effect) => failure(effect.get(props.local.webcam.out.state)));
 	onCleanup(() => failed.close());
-	const retry = new Capture.Retry({
-		enabled: props.local.core.camera.enabled,
-		error: failed,
-		settings: [Settings.camera.device, props.local.webcam.device.preferred, props.local.webcam.constraints],
-	});
-	onCleanup(() => retry.close());
 	const toggle = () => {
 		props.local.core.camera.enabled.update((prev: boolean) => !prev);
 	};
@@ -565,24 +566,17 @@ export function Camera(props: { local: Local; room?: Room }): JSX.Element {
 		device.requestPermission();
 	};
 
-	const select = new Capture.Select({
-		enabled: props.local.core.camera.enabled,
-		setting: Settings.camera.device,
-		requested: device.out.requested,
-	});
-	onCleanup(() => select.close());
-
 	// Handle device selection
 	const selectDevice = (deviceId: string) => {
 		if (enabled() && deviceId === Settings.camera.device.peek()) {
 			// Selecting the requested device again disables even a pending capture.
 			props.local.core.camera.enabled.set(false);
 			Settings.camera.device.set(undefined);
-		} else if (enabled()) {
-			// A live capture switches devices on its own.
-			Settings.camera.device.set(deviceId);
 		} else {
-			select.start(deviceId);
+			// Prefer the device now, not once the saved setting reaches it, so capture never opens another first.
+			Settings.camera.device.set(deviceId);
+			device.preferred.set(deviceId);
+			props.local.core.camera.enabled.set(true);
 		}
 	};
 
@@ -598,7 +592,7 @@ export function Camera(props: { local: Local; room?: Room }): JSX.Element {
 				pending={state() === "pending"}
 				unavailable={state() === "unavailable"}
 				error={state() === "failed" ? error() : undefined}
-				retry={() => retry.start()}
+				retry={() => props.local.webcam.retry()}
 			/>
 			<Tooltip
 				content={noCamera() ? "No camera found" : enabled() ? "Disable camera" : "Enable camera"}

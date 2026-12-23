@@ -92,9 +92,10 @@ Test.afterAll(async () => {
 	if (failures.length) throw new AggregateError(failures, "Browser test cleanup failed");
 });
 
-// Fake capture devices stand in for a camera and microphone.
+// Fake capture devices stand in for cameras and a microphone. Chromium fixes each camera's format by its
+// index: I420, then Y16 (a 16-bit depth camera, whose frames no VideoEncoder accepts), then MJPEG.
 const FAKE_MEDIA = [
-	"--use-fake-device-for-media-stream",
+	"--use-fake-device-for-media-stream=device-count=3",
 	"--use-fake-ui-for-media-stream",
 	"--autoplay-policy=no-user-gesture-required",
 ];
@@ -301,6 +302,32 @@ Test.test(
 				await decoded(kind);
 				await off(kind);
 			}
+			// Picking a camera opens only that one, whether capture is off or live on the other.
+			const devices = await publisher.evaluate(() => window.mediaTest.state().cameras ?? []);
+			Test.expect(devices).toHaveLength(3);
+			// Skip the depth camera, which can't be encoded.
+			const cameras = [devices[0], devices[2]];
+			for (const enabled of [false, true]) {
+				for (const label of [...cameras, ...cameras]) {
+					const before = await publisher.evaluate(() => window.mediaTest.state());
+					await publisher.getByRole("button", { name: "Camera settings", exact: true }).click();
+					await publisher.getByRole("button", { name: label, exact: true }).click();
+					await publisher.waitForFunction((previous) => {
+						const track = window.mediaTest.state().camera;
+						return track && track !== previous;
+					}, before.camera);
+					const opened = await publisher.evaluate(() => window.mediaTest.state().opened);
+					Test.expect(opened.slice(before.opened.length)).toEqual([label]);
+					if (!enabled) await off("camera");
+					else await publisher.getByRole("button", { name: "Camera settings", exact: true }).click();
+				}
+				if (!enabled) {
+					await control("camera").click();
+					await live("camera");
+				}
+			}
+			await decoded("camera");
+			await off("camera");
 			for (const kind of ["camera", "microphone"] as const) {
 				await publisher.evaluate((kind) => window.mediaTest.mode(kind, "hold"), kind);
 				await control(kind).click();
