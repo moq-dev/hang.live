@@ -9,9 +9,9 @@ const nameSchema = z.string().refine(isValidRoom, ROOM_NAME_ERROR);
 // A room name that passed `nameSchema`.
 type Name = z.infer<typeof nameSchema>;
 
-// Seconds a room token admits its holder; the app renews it before then.
-// Long, because a session on moq-lite before 07 can only take a renewed token by redialing.
-export const LIFETIME = 2 * 60 * 60;
+// Seconds a room token admits its holder; the app renews it on the live session at half of that. Short, so a leaked
+// token soon stops working, yet the other half must outlast a hidden tab's timers, held back by up to a minute.
+export const LIFETIME = 10 * 60;
 
 // Seconds an external tool's tokens admit it. Longer than LIFETIME, since OBS and the CLI cannot renew and the
 // relay ends a session once its token expires, yet short enough that a leaked token soon stops working.

@@ -1,52 +1,58 @@
 import * as Clock from "@moq/clock";
 
-// The longest wait between renewals once the token expired, as an outage outlasts it.
-const EXPIRED_RETRY = Clock.Duration.secs(60);
+// The waits between failed renewals: doubling from the first up to the last, which bounds how long a participant
+// whose token expired stays out once the API answers again. The connection redials about twice as often.
+const RETRY_MIN = Clock.Duration.secs(1);
+const RETRY_MAX = Clock.Duration.secs(10);
+
+// How often a wait checks whether the host slept, since timers and the monotonic clock may both stop
+// while it does. About as long as the relay's QUIC idle timeout takes to drop a session that slept.
+const SLEEP_CHECK = Clock.Duration.secs(10);
 
 /**
- * Yield each grant `sign` returns until `signal` aborts, asking for the next once a tenth of the
- * latest one's `lifetime` seconds remains; a grant without one ends the renewals. Renewing late
- * matters to a session that can present a new token only when it redials (moq-lite before 07),
- * which then lasts as long as the token it dialed with. A failed renewal is retried at half of
- * what remains, and once the token expired, after as long again as it has been expired, so the
- * connection's redials pick up a token as soon as the API answers again. Only the first sign
- * failing throws.
+ * Yield each grant `sign` returns until `signal` aborts, asking for the next once half of the latest
+ * one's `lifetime` seconds passed; a grant without one ends the renewals. The other half covers a
+ * hidden tab, whose timers a browser may hold back by a minute, and an API outage. A failed renewal is
+ * retried with backoff until one succeeds, even past the token's expiry, as the connection keeps
+ * redialing and takes up a new token once there is one. Only the first sign failing throws.
  */
 export async function* renew<T extends { lifetime?: number }>(
 	sign: () => Promise<T>,
 	signal: AbortSignal,
 ): AsyncGenerator<T, void, undefined> {
-	let expires: Clock.Instant | undefined;
-	let margin = Clock.Duration.ZERO;
+	let signed = false;
+	let retry = RETRY_MIN;
 	for (;;) {
+		// Counted from before the request, so never later than the API's own count.
+		const start = { now: Clock.now(), wall: Clock.wall() };
+		let wait: Clock.Duration;
 		try {
 			const grant = await sign();
 			if (signal.aborted) return;
-			if (grant.lifetime !== undefined) {
-				const lifetime = Clock.Duration.secs(grant.lifetime);
-				expires = Clock.now().saturatingAdd(lifetime);
-				margin = lifetime.div(10);
-			}
 			yield grant;
 			if (grant.lifetime === undefined) return;
+			signed = true;
+			retry = RETRY_MIN;
+			wait = Clock.Duration.secs(grant.lifetime).div(2);
 		} catch (err) {
 			if (signal.aborted) return;
-			if (!expires) throw err;
+			if (!signed) throw err;
 			console.warn("failed to renew the relay token, retrying", err);
+			// From the failure, as the request may have taken a while to fail.
+			start.now = Clock.now();
+			start.wall = Clock.wall();
+			wait = retry;
+			retry = retry.mul(2).min(RETRY_MAX);
 		}
-		if (!expires) return;
 
-		const now = Clock.now();
-		const remaining = expires.since(now);
-		const early = remaining.saturatingSub(margin);
-		// Never sooner than a second, so a token about to expire is not asked for in a burst.
-		const wait = !early.isZero()
-			? early
-			: !remaining.isZero()
-				? remaining.div(2).max(Clock.Duration.secs(1))
-				: now.since(expires).clamp(Clock.Duration.secs(1), EXPIRED_RETRY);
 		try {
-			await Clock.sleep(wait, { signal });
+			for (;;) {
+				// The wall clock counts time asleep, and the monotonic one ignores the wall being set back.
+				const passed = Clock.now().since(start.now).max(Clock.wall().since(start.wall));
+				const left = wait.saturatingSub(passed);
+				if (left.isZero()) break;
+				await Clock.sleep(left.min(SLEEP_CHECK), { signal });
+			}
 		} catch {
 			return;
 		}

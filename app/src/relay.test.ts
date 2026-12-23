@@ -28,7 +28,7 @@ function signer(script: (Grant | Error)[]) {
 	return { calls, sign };
 }
 
-test("renews once a tenth of each token's lifetime remains", async () => {
+test("renews once half of each token's lifetime passed", async () => {
 	const { calls, sign } = signer([
 		{ token: "a", lifetime: 600 },
 		{ token: "b", lifetime: 600 },
@@ -39,7 +39,7 @@ test("renews once a tenth of each token's lifetime remains", async () => {
 	const tokens = [];
 	for (let i = 0; i < 4; i++) tokens.push((await clock.drive(grants.next())).value?.token);
 	expect(tokens).toEqual(["a", "b", "c", "d"]);
-	expect(calls).toEqual([0, 540, 1080, 1170]);
+	expect(calls).toEqual([0, 300, 600, 650]);
 });
 
 test("a failed renewal retries while the token still works", async () => {
@@ -51,31 +51,56 @@ test("a failed renewal retries while the token still works", async () => {
 	const grants = renew(sign, new AbortController().signal);
 	await grants.next();
 	expect((await clock.drive(grants.next())).value?.token).toBe("b");
-	expect(calls).toEqual([0, 540, 570]);
+	expect(calls).toEqual([0, 300, 301]);
 });
 
 test("renewals outlasting the token back off until the API answers again", async () => {
 	const { calls, sign } = signer([
 		{ token: "a", lifetime: 600 },
-		...Array.from({ length: 20 }, () => new Error("offline")),
+		...Array.from({ length: 40 }, () => new Error("offline")),
 		{ token: "b", lifetime: 600 },
+		new Error("offline"),
+		{ token: "c", lifetime: 600 },
 	]);
 	const grants = renew(sign, new AbortController().signal);
 	await grants.next();
 	expect((await clock.drive(grants.next())).value?.token).toBe("b");
+	expect(calls.at(-1)).toBeGreaterThan(600);
+	const gaps = calls.slice(1).map((at, i) => at - (calls[i] ?? 0));
+	expect(gaps).toEqual([300, 1, 2, 4, 8, ...Array.from({ length: 36 }, () => 10)]);
 
-	// Halving what remains, floored at a second, then doubling since expiry: no burst either side.
-	const before = calls.filter((at) => at < 600);
-	expect(before.slice(0, 3)).toEqual([0, 540, 570]);
-	expect(before.length).toBeLessThan(10);
-	const after = calls.filter((at) => at >= 600);
-	const gaps = after.slice(1).map((at, i) => at - (after[i] ?? 0));
-	for (const [i, gap] of gaps.entries()) {
-		expect(gap).toBeGreaterThanOrEqual(1);
-		expect(gap).toBeLessThanOrEqual(60);
-		if (i > 0) expect(gap).toBeGreaterThanOrEqual(gaps[i - 1] ?? 0);
-	}
-	expect(gaps.at(-1)).toBe(60);
+	// A renewal that worked starts the next outage's backoff over.
+	expect((await clock.drive(grants.next())).value?.token).toBe("c");
+	expect(calls.slice(-2).map((at) => at - (calls.at(-3) ?? 0))).toEqual([300, 301]);
+});
+
+test("waking from a sleep past the renewal renews within seconds, retrying soon while the network returns", async () => {
+	const { calls, sign } = signer([
+		{ token: "a", lifetime: 600 },
+		new Error("offline"),
+		{ token: "b", lifetime: 600 },
+	]);
+	const grants = renew(sign, new AbortController().signal);
+	await grants.next();
+	const next = grants.next();
+	await clock.advance(Clock.Duration.secs(60));
+	clock.suspend(Clock.Duration.secs(8 * 60 * 60));
+	expect((await clock.drive(next)).value?.token).toBe("b");
+	expect(calls).toEqual([0, 70, 71]);
+});
+
+test("setting the wall clock back delays no renewal", async () => {
+	const { calls, sign } = signer([
+		{ token: "a", lifetime: 600 },
+		{ token: "b", lifetime: 600 },
+	]);
+	const grants = renew(sign, new AbortController().signal);
+	await grants.next();
+	const next = grants.next();
+	await clock.advance(Clock.Duration.secs(60));
+	clock.stepWall(Clock.Wall.unixMillis(0));
+	expect((await clock.drive(next)).value?.token).toBe("b");
+	expect(calls).toEqual([0, 300]);
 });
 
 test("the first sign failing throws at once", async () => {
