@@ -18,3 +18,4 @@ consumer-product overhead (accounts, persistence, memes, local TTS, E2EE).
 - `m2`: MoQ showcase features (Inspect MoQ / Network X-Ray, OBS/CLI interop,
   live captions) and upstream `@moq/*` SDK adoptions with a public-declarations
   check.
+- `m3`: the recurring audits' next run, once m2 finishes.

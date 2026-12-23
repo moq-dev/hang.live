@@ -6,19 +6,24 @@ Direct dependencies (package manifests, flake inputs, toolchains, CI actions, pi
 
 ## Plan
 
-- Baseline: the first run covered releases through 2026-11-25; review only releases after it.
+- Baseline: the previous run covered releases through 2026-12-23; review only releases after it.
 - Out of scope: the `moq/` submodule and the `moq` flake input track `moq-dev/moq` and move only with a MoQ update (see `CONTRIBUTING.md`), so review their pin, not their dependencies.
-  Advisories that reach Hang only through `moq/js/*` tooling, such as `typedoc`'s `minimatch`, belong upstream.
+  Advisories that reach Hang only through `moq/js/*` tooling, such as `typedoc`'s `minimatch` and `brace-expansion`, belong upstream.
 - Check first:
   - `bun audit --prod` for advisories in runtime dependencies.
   - `playwright` stays pinned to the Nix shell's `playwright-driver` version; move it only with the nixpkgs pin.
-  - `solid-js` 2 and `@solidjs/router` 2 wait on `vite-plugin-solid` and `babel-preset-solid` supporting Solid 2; Babel 8 waits on `babel-preset-solid` accepting `@babel/core` 8.
-- `just check` runs `fallow dead-code`, so unused dependencies fail the gate; it misses `@types/*` packages whose runtime package is gone and binaries nothing runs, so check those by hand.
+  - Solid 2 (`solid-js` 2, `@solidjs/web` 2, `@solidjs/router` 2, `@solidjs/vite-plugin` 3, `@solidjs/babel-plugin` 2) and Babel 8 are no longer blocked on upstream plugins and are tracked in [moq-dev/hang.live#231](https://github.com/moq-dev/hang.live/issues/231).
+  - Watch `DeterminateSystems/nix-installer-action` for removal of `determinate: false` (upstream Nix is now marked unsupported upstream).
+- `just check` runs `fallow dead-code`, so unused dependencies fail the gate; it misses `@types/*` packages whose runtime package is gone, binaries nothing runs, and entries listed in `.fallowrc.jsonc`'s `ignoreDependencies`, so check those by hand.
 
 ## Role
 
 - advice
 
+## Required
+
+- [m2](/quest/m2/README.md) - the audit runs once per milestone
+
 ## Scheduled
 
-- 2026-12-02 - one week after the first run, so a fast milestone does not rerun it at once
+- 2026-12-30 - one week after the previous run, so a fast milestone does not rerun it at once

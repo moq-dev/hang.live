@@ -1,6 +1,5 @@
 @import "@fontsource-variable/montserrat";
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
 
 @plugin "@iconify/tailwind4" {
 	scale: 1.25;
