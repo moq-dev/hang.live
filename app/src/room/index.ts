@@ -88,10 +88,10 @@ export class Room {
 					if (update.kind === "present") {
 						if (remotes.has(path)) continue;
 						remotes.add(path);
-						this.#addRemote(path);
-						this.presence.add(path, parsed.identity);
+						const watch = this.#addRemote(path);
+						this.presence.add(path, parsed.identity, watch.user.name);
 					} else if (remotes.delete(path)) {
-						this.presence.remove(path, parsed.identity);
+						this.presence.remove(path);
 						void this.space.remove(path).then((source) => source?.close());
 					}
 				}
@@ -115,7 +115,7 @@ export class Room {
 		});
 	}
 
-	#addRemote(path: Moq.Path.Valid) {
+	#addRemote(path: Moq.Path.Valid): WatchBroadcast {
 		const watch = new WatchBroadcast({
 			connection: this.connection,
 			name: path,
@@ -138,10 +138,12 @@ export class Room {
 		}
 
 		this.space.add(path, watch);
+		return watch;
 	}
 
 	close() {
 		this.#signals.close();
+		this.presence.close();
 		this.space.close();
 	}
 }

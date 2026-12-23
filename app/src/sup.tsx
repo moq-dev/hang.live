@@ -1,6 +1,6 @@
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
-import { createEffect, createSelector, createSignal, Match, onCleanup, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSelector, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
 import { Badge } from "./components/badge";
@@ -111,7 +111,8 @@ function App(props: {
 	onCleanup(() => element.classList.remove("touch-none"));
 
 	// Badge how many others are here, counting each participant once however many tiles they share.
-	const participants = solid(room.presence.count);
+	const names = solid(room.presence.names);
+	const participants = createMemo(() => names().size);
 	const badge = new Badge();
 	createEffect(() => badge.set(participants()));
 
@@ -120,6 +121,11 @@ function App(props: {
 
 	return (
 		<AppLayout connection={room.connection}>
+			{/* The canvas draws the peers, so list them for screen readers. WebKit drops a list's role without a marker. */}
+			<ul class="sr-only list-disc" aria-label="Others in this hang">
+				{/* Keyed by identity, so a rename updates its entry in place. */}
+				<For each={[...names().keys()]}>{(identity) => <li>{names().get(identity)}</li>}</For>
+			</ul>
 			<Controls name={props.room} room={room} local={props.local} canvas={props.canvas} />
 		</AppLayout>
 	);

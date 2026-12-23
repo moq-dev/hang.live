@@ -17,10 +17,7 @@ reimplementing raw `origin.announced()` capture parsing.
     with `@moq/room`'s headless roster, keeping Hang's single `WatchBroadcast`
     pipeline per remote broadcast.
   - Reuse the roster's grouped participant identities for badge counts and peer
-    listings, replacing `Room.presence` (`app/src/room/presence.ts`).
+    listings, replacing `Room.presence` (`app/src/room/presence.ts`). The roster carries
+    no user names, so keep taking each peer's from its camera's `WatchBroadcast`.
   - Verify join/leave, screen share, reconnect, and alias transitions with
     `just ci` and a two-tab local test (`just dev`).
-
-## Related
-
-- [List the room's peers for screen readers](/quest/m1/room-peer-list.md) - can read participants directly from the roster

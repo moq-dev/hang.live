@@ -1,15 +1,8 @@
 // Joins a deployed hang.live from two headless Chromium pages with fake cameras and checks that each
-// sees the other, reading only what the shipped page shows: A starts the room from the landing page and
+// lists the other by name, reading only what the shipped page shows: A starts the room from the landing page and
 // B opens its link, as a second tab would. Run it as `just smoke <origin>`.
 import * as Playwright from "playwright";
 import { isRenderError } from "./console.ts";
-
-declare global {
-	interface Window {
-		// The count the page last put on its app badge: how many others it shows in the room.
-		smokeBadge?: number;
-	}
-}
 
 const target = process.argv[2];
 if (!target) throw new Error("usage: bun test/smoke.ts <origin> [index.html], such as https://hang.live");
@@ -60,13 +53,6 @@ async function open(browser: Playwright.Browser, name: string, target: URL): Pro
 	await page.addInitScript((name) => {
 		// A returning guest's saved name, so the other page can tell this one apart.
 		localStorage.setItem("settings.account.name", name);
-		// The room puts how many others are in it on the app badge; headless Chromium has no badge to show it on.
-		const badge = (count = 0) => {
-			window.smokeBadge = count;
-			return Promise.resolve();
-		};
-		Object.defineProperty(Navigator.prototype, "setAppBadge", { configurable: true, value: badge });
-		Object.defineProperty(Navigator.prototype, "clearAppBadge", { configurable: true, value: () => badge(0) });
 	}, name);
 	let stale: Error | undefined;
 	if (expected !== undefined) {
@@ -119,8 +105,12 @@ async function join(page: Playwright.Page): Promise<void> {
 	await page.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
 }
 
-async function sees(page: Playwright.Page, others: number): Promise<void> {
-	await page.waitForFunction((others) => window.smokeBadge === others, others);
+// Waits until the room's screen-reader list names `other` and nobody else.
+async function lists(page: Playwright.Page, other: string): Promise<void> {
+	const others = page.getByRole("list", { name: "Others in this hang", exact: true }).getByRole("listitem");
+	await others.and(page.getByText(other, { exact: true })).waitFor();
+	const names = await others.allTextContents();
+	if (names.length !== 1) throw new Error(`expected only ${other} in the room, got ${names.join(", ")}`);
 }
 
 const browsers: Playwright.Browser[] = [];
@@ -165,8 +155,8 @@ try {
 		await b.getByRole("main").getByText("Smoke A", { exact: true }).waitFor();
 	});
 	await step("B joins with its camera on", () => join(b));
-	await step("A and B each see the other in the room", async () => {
-		await Promise.all([sees(a, 1), sees(b, 1)]);
+	await step("A and B each list the other by name", async () => {
+		await Promise.all([lists(a, "Smoke B"), lists(b, "Smoke A")]);
 	});
 	console.info("smoke passed");
 } catch (error) {

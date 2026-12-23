@@ -40,7 +40,7 @@ build:
 	bun install --frozen-lockfile
 	bun run build
 
-# Join a deployed site, such as https://hang.live, from two headless browsers and check each sees the other, and was served the given index.html, if any.
+# Join a deployed site, such as https://hang.live, from two headless browsers and check each lists the other by name, and was served the given index.html, if any.
 smoke origin page="":
 	bun run --cwd app smoke "{{origin}}" "{{ if page == "" { "" } else { absolute_path(page) } }}"
 
