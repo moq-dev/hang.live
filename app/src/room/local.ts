@@ -56,6 +56,7 @@ export class Local {
 		});
 
 		this.camera = new HangLocalSource({
+			connection: props.connection,
 			broadcast: this.core.camera.broadcast,
 			frame: Publish.latestFrame(this.#signals, this.core.camera.capture.out.frames),
 			display: this.core.camera.capture.out.display,
@@ -70,6 +71,7 @@ export class Local {
 
 		const shareName = new Signal<string | undefined>(undefined);
 		this.share = new HangLocalSource({
+			connection: props.connection,
 			broadcast: this.core.screen.broadcast,
 			frame: Publish.latestFrame(this.#signals, this.core.screen.capture.out.frames),
 			display: this.core.screen.capture.out.display,
@@ -120,6 +122,7 @@ export class Local {
 
 /** What a local camera or screen source reads its media and user details from. */
 interface HangLocalSourceProps {
+	connection: Moq.Connection;
 	broadcast: Publish.Broadcast;
 	frame: Getter<VideoFrame | undefined>;
 	display: Getter<{ width: number; height: number } | undefined>;
@@ -137,6 +140,7 @@ interface HangLocalSourceProps {
 /** Publish-side source the spatial renderer reads: room Local plus location/chat. */
 export class HangLocalSource {
 	readonly role = "publish" as const;
+	readonly connection: Moq.Connection;
 	readonly broadcast: Publish.Broadcast;
 	readonly location: LocationFields;
 	readonly chat: ChatFields;
@@ -155,6 +159,7 @@ export class HangLocalSource {
 	readonly signals = new Effect();
 
 	constructor(props: HangLocalSourceProps) {
+		this.connection = props.connection;
 		this.broadcast = props.broadcast;
 		this.enabled = props.enabled;
 		this.location = locationFields();

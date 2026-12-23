@@ -7,8 +7,7 @@ decided whether and how to show it off.
 
 ## Plan
 
-Promote it once health grades land, since a colored grade per tile is what
-reads at a glance; until then the HUD is a developer view.
+Lead with the colored health grade on each tile, which is what reads at a glance.
 
 ## Waiting
 
@@ -16,7 +15,3 @@ reads at a glance; until then the HUD is a developer view.
   then zoom a remote tile to watch the `▲ sd → hd` flash and the sparklines
   respond. Decide whether to promote it (post, demo video, or not at all).
   An agent cannot judge whether it is compelling or write the announcement.
-
-## Required
-
-- [MoQ Network X-Ray](/quest/m2/network-xray.md) - adds the health grades the promotion leads with

@@ -1,10 +1,14 @@
 import { Duration, Instant, now } from "@moq/clock";
+import type { Health } from "@moq/hang";
 import type * as Moq from "@moq/net";
 import { Effect, type Getter, Signal } from "@moq/signals";
 import { formatBitrate, formatFps, formatMillis, graph } from "@moq/ui";
 import * as DOM from "@moq/ui/dom";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
+import { cause, evidence, grade, sent } from "./health";
+import type { HangLocalSource } from "./local";
+import { fallbackName } from "./name";
 import type { WatchBroadcast } from "./watch";
 
 // How often the HUD samples counters into its sparklines, matching MoQ's own stats overlays.
@@ -13,11 +17,19 @@ const POLL = Duration.millis(250);
 // How long a simulcast switch stays highlighted.
 const SWITCH = Duration.secs(3);
 
-// The shortest on-screen tile, in CSS pixels, that fits the sparklines below its video renditions.
-const ROOMY = 240;
-
-// CSS pixels of the tile's width the delivery panel and audio renditions leave free: both insets and a gap.
+// CSS pixels the bottom panel and the column beside it leave free of the tile: both insets and a gap.
 const MARGIN = 12;
+
+// CSS pixels the evidence keeps from the window's edges.
+const INSET = 8;
+
+// Each grade reads by its mark and word as well as its color.
+const GRADES: Record<Health.Verdict, { mark: string; word: string; pill: string; text: string }> = {
+	healthy: { mark: "✓", word: "Healthy", pill: "bg-green-700 text-white", text: "text-green-400" },
+	degraded: { mark: "!", word: "Degraded", pill: "bg-amber-400 text-black", text: "text-amber-400" },
+	unhealthy: { mark: "✕", word: "Unhealthy", pill: "bg-red-700 text-white", text: "text-red-400" },
+	unknown: { mark: "?", word: "Unknown", pill: "bg-gray-600 text-white", text: "text-white/60" },
+};
 
 const BOX = "px-2 py-1 rounded font-mono text-[11px] leading-snug whitespace-nowrap";
 const PANEL = `bg-black/75 text-white ${BOX}`;
@@ -28,6 +40,19 @@ const GRAPHS =
 
 // Milliseconds on the monotonic clock, for turning counters into rates.
 const at = () => now().since(Instant.ZERO).asMillis();
+
+// Numbers the evidence lists, which their pills reference by ID.
+let lists = 0;
+
+function formatBytes(bytes: number): string {
+	if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
+	return `${(bytes / 1_000).toFixed(0)} kB`;
+}
+
+// Assigning equal text still replaces the node, which would move a screen reader's cursor off it.
+function setText(el: HTMLElement, text: string) {
+	if (el.textContent !== text) el.textContent = text;
+}
 
 /** A rendition's catalog entry, as far as the HUD describes it. */
 interface Rendition {
@@ -47,9 +72,10 @@ interface Switch {
 }
 
 /**
- * The per-tile MoQ telemetry overlay shown while Inspect MoQ is on: each rendition with the live one ringed,
- * simulcast switches as they happen, and sparklines of the tile's video delivery beside its decoders' counters.
- * Nothing runs while it is off.
+ * The per-tile MoQ telemetry overlay shown while Inspect MoQ is on. Every tile gets a health grade that opens
+ * onto its evidence. A remote tile adds each rendition with the live one ringed, simulcast switches as they
+ * happen, and sparklines of its delivery beside its decoders' counters; a local tile adds what each rendition
+ * has sent. Nothing runs while it is off.
  */
 export class Debug {
 	broadcast: Broadcast;
@@ -65,27 +91,175 @@ export class Debug {
 	#render(effect: Effect) {
 		if (!effect.get(Settings.debug.tracks)) return;
 
-		// Only a remote tile has a catalog and decoders to report on.
-		const source = this.broadcast.source;
-		if (source.role !== "watch") return;
-
+		// A container, so a small tile's boxes drop the details that would spill over it.
 		const root = DOM.create("div", {
-			className: "fixed pointer-events-none select-none",
+			className: "@container fixed pointer-events-none select-none",
+		});
+		const column = DOM.create("div", {
+			className: "absolute top-1 right-1 max-w-full flex flex-col items-end gap-1",
+		});
+		root.append(column);
+
+		const place = this.#health(effect, root, column);
+
+		const source = this.broadcast.source;
+		const panel = source.role === "watch" ? this.#watched(effect, column, source) : this.#sent(effect, source);
+		root.append(panel);
+
+		// The panel shares the tile with the column, so drop its rows from the last until they fit beside or below
+		// it, which changes with the counters and the active rendition's label.
+		const rows = Array.from(panel.children) as HTMLElement[];
+		const fit = () => {
+			for (const row of rows) row.style.display = "";
+			panel.style.visibility = "";
+			const fits = () =>
+				panel.offsetWidth + MARGIN <= root.clientWidth &&
+				(panel.offsetWidth + column.offsetWidth + MARGIN <= root.clientWidth ||
+					panel.offsetHeight + column.offsetHeight + MARGIN <= root.clientHeight);
+			for (const row of rows.slice(1).reverse()) {
+				if (fits()) return;
+				row.style.display = "none";
+			}
+			// Hidden rather than removed from layout, so its size is still there to measure.
+			if (!fits()) panel.style.visibility = "hidden";
+		};
+		const resize = new ResizeObserver(fit);
+		for (const el of [root, column, panel]) resize.observe(el);
+		effect.cleanup(() => resize.disconnect());
+
+		this.broadcast.overlay(effect, root, (tile) => {
+			root.style.left = `${Math.round(tile.x)}px`;
+			root.style.top = `${Math.round(tile.y)}px`;
+			root.style.width = `${Math.round(tile.width)}px`;
+			root.style.height = `${Math.round(tile.height)}px`;
+			place();
 		});
 
-		// A small tile shows only its renditions, so the sparklines don't bury it. The delivery panel
-		// shares the bottom edge with the audio renditions, so it shows only when both fit side by side
-		// at their rendered widths, which change with the counters and the active rendition's label.
-		let tall = false;
-		const fit = () => {
-			const wide = delivery.offsetWidth + audio.offsetWidth + MARGIN <= root.clientWidth;
-			// Hidden rather than removed from layout, so its width is still there to measure.
-			delivery.style.visibility = tall && wide ? "" : "hidden";
-		};
+		DOM.render(effect, document.body, root);
+	}
 
+	// The tile's grade as a button. Hovering it, or pressing it by touch or keyboard, lists the evidence, which
+	// also describes the button to a screen reader. Returns a function that keeps the open list on screen.
+	#health(parent: Effect, root: HTMLElement, column: HTMLElement): () => void {
+		const source = this.broadcast.source;
+		const health = grade(parent, source);
+
+		const list = DOM.create("ul", {
+			id: `health-evidence-${++lists}`,
+			className: `absolute right-0 z-10 grid grid-cols-[repeat(4,auto)] gap-x-2 bg-black/90 text-white ring-1 ring-white/30 ${BOX}`,
+			attributes: { role: "list" },
+		});
+		const owner = DOM.create("span", { className: "sr-only" });
+		const mark = DOM.create("span", { attributes: { "aria-hidden": "true" } });
+		const word = DOM.create("span");
+		const reason = DOM.create("span", { className: "font-normal" });
+		const pill = DOM.create(
+			"button",
+			{
+				type: "button",
+				attributes: { "aria-controls": list.id, "aria-describedby": list.id },
+			},
+			owner,
+			mark,
+			word,
+			reason,
+		);
+		const wrapper = DOM.create("div", { className: "relative pointer-events-auto" }, pill, list);
+		DOM.render(parent, column, wrapper);
+
+		if (source.role === "publish") {
+			owner.textContent = "Your tile health: ";
+		} else {
+			parent.run((effect) => {
+				const name = effect.get(source.user.name) || fallbackName(this.broadcast.path);
+				setText(owner, `${name}'s tile health: `);
+			});
+		}
+
+		parent.run((effect) => {
+			const current = effect.get(health);
+			const { mark: symbol, word: verdict, pill: color } = GRADES[current.verdict];
+			pill.className = `cursor-pointer font-bold outline-offset-2 focus-visible:outline-2 focus-visible:outline-white ${BOX} ${color}`;
+			setText(mark, `${symbol} `);
+			setText(word, verdict);
+			const worst = cause(current);
+			setText(reason, worst ? ` · ${worst.label} ${worst.value}` : "");
+
+			// Rows are kept while they measure the same things, so reading one isn't interrupted by the next grade.
+			const entries = evidence(current);
+			while (list.children.length > entries.length) list.lastElementChild?.remove();
+			for (const [index, entry] of entries.entries()) {
+				let row = list.children[index];
+				if (!row) {
+					row = DOM.create("li", { className: "col-span-full grid grid-cols-subgrid" });
+					for (const className of ["", "text-white/60", "", "text-right"])
+						row.append(DOM.create("span", { className }));
+					list.append(row);
+				}
+				const [verdict, subject, label, value] = Array.from(row.children) as HTMLElement[];
+				const { mark, word, text } = GRADES[entry.verdict];
+				verdict.className = text;
+				setText(verdict, mark);
+				verdict.role = "img";
+				verdict.ariaLabel = word;
+				setText(subject, entry.subject);
+				setText(label, entry.label);
+				setText(value, entry.value);
+			}
+			place();
+		});
+
+		const hovered = new Signal(false);
+		const pressed = new Signal(false);
+		// A tap also enters, but only its click should open the list, or the next tap couldn't close it.
+		parent.event(wrapper, "pointerenter", (event) => {
+			if (event.pointerType !== "touch") hovered.set(true);
+		});
+		parent.event(wrapper, "pointerleave", () => hovered.set(false));
+		parent.event(pill, "click", () => pressed.update((prev) => !prev));
+		parent.event(wrapper, "keydown", (event) => {
+			if (event.key !== "Escape") return;
+			hovered.set(false);
+			pressed.set(false);
+		});
+		// Leaving the canvas ends a drag, so let one pass beneath the pill.
+		parent.event(window, "mousedown", (event) => {
+			if (event.target instanceof Node && wrapper.contains(event.target)) return;
+			wrapper.style.pointerEvents = "none";
+		});
+		parent.event(window, "mouseup", () => {
+			wrapper.style.pointerEvents = "";
+		});
+
+		parent.run((effect) => {
+			const open = effect.get(hovered) || effect.get(pressed);
+			list.hidden = !open;
+			pill.ariaExpanded = `${open}`;
+			if (!open) return;
+			// Over every other tile's overlay while it is read.
+			DOM.setClass(effect, root, "z-[999]!");
+			place();
+		});
+
+		// Below the pill and flush with its right edge, unless that would leave the window.
+		function place() {
+			if (list.hidden) return;
+			const anchor = pill.getBoundingClientRect();
+			const above = anchor.bottom + list.offsetHeight + INSET > window.innerHeight;
+			list.style.top = above ? "" : "100%";
+			list.style.bottom = above ? "100%" : "";
+			const right = anchor.right - list.offsetWidth;
+			const left = Math.max(INSET, Math.min(right, window.innerWidth - INSET - list.offsetWidth));
+			list.style.transform = `translateX(${left - right}px)`;
+		}
+		return place;
+	}
+
+	// What a remote tile chose and received.
+	#watched(effect: Effect, column: HTMLElement, source: WatchBroadcast): HTMLElement {
 		const switched = this.#switches(effect, source);
 
-		const video = DOM.create("div", { className: "absolute top-1 right-1 flex flex-col items-end gap-1" });
+		const video = DOM.create("div", { className: "contents" });
 		this.#renditions(effect, video, {
 			catalog: source.video.catalog,
 			active: source.video.active,
@@ -101,14 +275,13 @@ export class Debug {
 				return `${rendition.codec.split(".").shift()} ${size}${bitrate}`;
 			},
 		});
-		this.#target(effect, video, source, switched);
-		DOM.render(effect, root, video);
 
-		const audio = DOM.create("div", { className: "absolute bottom-1 right-1 flex flex-col items-end gap-1" });
+		const audio = DOM.create("div", { className: "contents" });
 		this.#renditions(effect, audio, {
 			catalog: source.audio.catalog,
 			active: source.audio.active,
 			error: source.audio.error,
+			minor: true,
 			// Format: "opus 48kHz @ 64 kbps"
 			describe: (rendition) => {
 				const rate = rendition.sampleRate ? ` ${rendition.sampleRate / 1000}kHz` : "";
@@ -116,26 +289,66 @@ export class Debug {
 				return `${rendition.codec}${rate}${bitrate}`;
 			},
 		});
-		DOM.render(effect, root, audio);
 
-		const delivery = this.#delivery(effect, source);
-		DOM.render(effect, root, delivery);
+		const target = DOM.create("div", { className: "contents" });
+		this.#target(effect, target, source, switched);
+		column.append(video, target, audio);
 
-		const resize = new ResizeObserver(fit);
-		for (const el of [root, audio, delivery]) resize.observe(el);
-		effect.cleanup(() => resize.disconnect());
+		return this.#delivery(effect, source);
+	}
 
-		this.broadcast.overlay(effect, root, (tile) => {
-			root.style.left = `${Math.round(tile.x)}px`;
-			root.style.top = `${Math.round(tile.y)}px`;
-			root.style.width = `${Math.round(tile.width)}px`;
-			root.style.height = `${Math.round(tile.height)}px`;
+	// What each of a local tile's renditions has sent, and the bitrate its encoder is asked for.
+	#sent(parent: Effect, source: HangLocalSource): HTMLElement {
+		const wide = "@max-xs:hidden";
+		const columns: [string, string, (stats: ReturnType<typeof sent>[string]) => string][] = [
+			["frames", wide, (stats) => (stats.frames ?? 0).toLocaleString()],
+			["sent", "", (stats) => formatBytes(stats.bytes ?? 0)],
+			// Audio has no keyframes and skips nothing.
+			["keys", wide, (stats) => stats.keyframes?.toLocaleString() ?? "-"],
+			["skipped", "", (stats) => stats.skipped?.toLocaleString() ?? "-"],
+			["target", "", (stats) => (stats.bitrate == null ? "-" : formatBitrate(stats.bitrate))],
+		];
+		const cell = (tag: "th" | "td", className: string, text: string) =>
+			DOM.create(tag, { className: `pl-2 text-right font-normal ${className}` }, text);
 
-			tall = tile.height >= ROOMY;
-			fit();
-		});
+		const body = DOM.create("tbody");
+		const heading = "text-white/60";
+		const table = DOM.create(
+			"table",
+			{},
+			DOM.create(
+				"thead",
+				{ className: heading },
+				DOM.create(
+					"tr",
+					{},
+					DOM.create("th", { className: "text-left font-normal" }, "publish"),
+					...columns.map(([name, className]) => cell("th", className, name)),
+				),
+			),
+			body,
+		);
 
-		DOM.render(effect, document.body, root);
+		const update = () => {
+			body.replaceChildren(
+				...Object.entries(sent(source.broadcast)).map(([id, stats]) =>
+					DOM.create(
+						"tr",
+						{},
+						DOM.create(
+							"th",
+							{ className: "text-left font-normal", scope: "row" },
+							id.split("/").pop() ?? id,
+						),
+						...columns.map(([, className, read]) => cell("td", className, read(stats))),
+					),
+				),
+			);
+		};
+		update();
+		parent.interval(update, POLL);
+
+		return DOM.create("div", { className: `absolute bottom-1 left-1 ${PANEL}` }, table);
 	}
 
 	// The latest simulcast switch while it is fresh, so the HUD can show the tile changing rendition.
@@ -175,6 +388,8 @@ export class Debug {
 			active: Getter<string | undefined>;
 			error: Getter<Error | undefined>;
 			switched?: Getter<Switch | undefined>;
+			/** Leave these off a small tile unless one failed, keeping its room for a graph. */
+			minor?: boolean;
 			describe: (rendition: Rendition) => string;
 		},
 	) {
@@ -187,8 +402,11 @@ export class Debug {
 			const switched = props.switched ? effect.get(props.switched) : undefined;
 
 			for (const [name, rendition] of Object.entries(catalog.renditions)) {
-				let className = PANEL;
-				let content = `${name.split("/").pop()} ${props.describe(rendition)}`;
+				// A small tile names only the selected rendition.
+				const small = name === active && (!props.minor || error);
+				let className = small ? PANEL : `${PANEL} @max-xs:hidden`;
+				const details = DOM.create("span", { className: "@max-xs:hidden" }, ` ${props.describe(rendition)}`);
+				let content = "";
 				if (name === active) {
 					// The source's selection: the decoder may still show the old rendition until this one arrives.
 					content += " · selected";
@@ -201,19 +419,26 @@ export class Debug {
 						className += " ring-2 ring-green-500";
 					}
 				}
-				DOM.render(effect, container, DOM.create("div", { className }, content));
+				DOM.render(
+					effect,
+					container,
+					DOM.create("div", { className }, name.split("/").pop() ?? name, details, content),
+				);
 			}
 		});
 	}
 
-	// What the tile asks of simulcast: the pixel budget its on-screen size and zoom set, and the
-	// latest switch that budget and the downlink caused.
+	// What the tile asks of simulcast: the pixel budget its on-screen size and zoom set, and the share of the
+	// downlink it was granted, so a downgrade reads as one or the other running out. Then the latest switch.
 	#target(parent: Effect, container: HTMLElement, source: WatchBroadcast, switched: Getter<Switch | undefined>) {
 		parent.run((effect) => {
 			const pixels = effect.get(source.video.target)?.pixels;
-			if (pixels === undefined) return;
-			const content = `target ${(pixels / 1_000_000).toFixed(2)} MP`;
-			DOM.render(effect, container, DOM.create("div", { className: PANEL }, content));
+			const grant = effect.get(source.grant);
+			const parts = [];
+			if (pixels !== undefined) parts.push(`target ${(pixels / 1_000_000).toFixed(2)} MP`);
+			if (grant !== undefined) parts.push(`grant ${formatBitrate(grant)}`);
+			if (!parts.length) return;
+			DOM.render(effect, container, DOM.create("div", { className: PANEL }, parts.join(" · ")));
 		});
 
 		parent.run((effect) => {
@@ -232,9 +457,11 @@ export class Debug {
 
 		const bitrate = graph(parent, "Video", { color: "#a855f7", format: formatBitrate });
 		const fps = graph(parent, "Frame rate", { color: "#facc15", format: formatFps });
+		const jitter = graph(parent, "Audio jitter", { color: "#fb7185", format: formatMillis });
 		const videoCounters = DOM.create("div");
 		const audioCounters = DOM.create("div");
-		panel.append(bitrate.el, fps.el, videoCounters, audioCounters);
+		// Most telling first, since a small tile keeps only the rows that fit.
+		panel.append(jitter.el, bitrate.el, fps.el, videoCounters, audioCounters);
 
 		// Start from the counters as they stand, so turning Inspect MoQ on mid-call draws no spike.
 		const counters = () => {
@@ -253,6 +480,7 @@ export class Debug {
 			bitrate.push(bytes !== undefined ? bytes * 8 : undefined);
 			fps.push(rate(current.frames, previous.frames));
 			previous = current;
+			jitter.push(source.audio.jitter?.peek()?.asMillis());
 
 			const video = current.video;
 			videoCounters.textContent = video

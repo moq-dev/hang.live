@@ -3,6 +3,7 @@ import { Effect, Signal } from "@moq/signals";
 import { Broadcast, type BroadcastSource } from "./broadcast";
 import type { Canvas } from "./canvas";
 import { Cursor } from "./cursor";
+import { Debug } from "./debug";
 import * as Gesture from "./gesture";
 import { AudioRenderer } from "./gl/audio";
 import { BorderRenderer } from "./gl/border";
@@ -221,6 +222,12 @@ export class Space {
 
 		// Set profile mode for the name display
 		broadcast.name.setProfile(this.profile);
+
+		// The profile preview has no Inspect MoQ switch, so only a room's tiles show its overlay.
+		if (!this.profile) {
+			const debug = new Debug(broadcast);
+			broadcast.signals.cleanup(() => debug.close());
+		}
 
 		if (this.lookup.has(id)) {
 			throw new Error(`broadcast already exists: ${id}`);

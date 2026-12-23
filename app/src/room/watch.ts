@@ -23,6 +23,10 @@ interface WatchBroadcastProps {
  */
 export class WatchBroadcast {
 	readonly role = "watch" as const;
+	readonly name: Moq.Path.Valid;
+	readonly connection: Moq.Connection;
+	/** This tile's slice of the connection's receive estimate in bits per second, once there is one. */
+	readonly grant: Getter<number | undefined>;
 
 	readonly #player: Watch.Player;
 	readonly #target = new Signal<Watch.Video.Target | undefined>(undefined);
@@ -53,11 +57,16 @@ export class WatchBroadcast {
 		active: Getter<string | undefined>;
 		error: Getter<Error | undefined>;
 		stats: Getter<Watch.Audio.Stats | undefined>;
+		/** How much buffer late arrivals need, while decoding. */
+		jitter: Watch.Audio.Decoder["out"]["jitter"];
 	};
 
 	readonly signals = new Effect();
 
 	constructor(props: WatchBroadcastProps) {
+		this.name = props.name;
+		this.connection = props.connection;
+
 		const visible = new Signal<Watch.Video.Visible>("never");
 		const muted = new Signal(true);
 		this.signals.run((effect) => visible.set(effect.get(props.video) ? "always" : "never"));
@@ -74,6 +83,7 @@ export class WatchBroadcast {
 			viewer: { viewers: props.connection.viewers },
 		});
 		this.signals.cleanup(() => this.#player.close());
+		this.grant = this.#player.out.grant;
 
 		const metadata = Metadata.consume(this.#player.broadcast);
 		// Only WebTransport carries datagrams; over the WebSocket fallback, windows move on release instead.
@@ -119,6 +129,7 @@ export class WatchBroadcast {
 			active: this.#player.audio.source.out.track,
 			error: this.#player.audio.out.error,
 			stats: this.#player.audio.out.stats,
+			jitter: this.#player.audio.out.jitter,
 		};
 
 		// A decode failure otherwise only shows as a frozen avatar or silence.
@@ -131,6 +142,11 @@ export class WatchBroadcast {
 				if (err) console.error(`${props.name}: ${kind} decode failed:`, err);
 			});
 		}
+	}
+
+	/** What was received and played of each rendition so far, by catalog ID. */
+	feedback() {
+		return this.#player.feedback();
 	}
 
 	close() {

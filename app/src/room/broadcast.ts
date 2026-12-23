@@ -3,7 +3,6 @@ import Settings from "../settings";
 import { Audio } from "./audio";
 import { type Canvas, fade, timestamp } from "./canvas";
 import { Chat, text } from "./chat";
-import { Debug } from "./debug";
 import { Bounds, targetPixels, Vector } from "./geometry";
 import type { HangLocalSource } from "./local";
 import type * as Metadata from "./metadata";
@@ -44,7 +43,6 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 	video: Video;
 	chat: Chat;
 	name: Name;
-	debug: Debug;
 
 	// The current chat message, if any.
 	message = new Signal<HTMLElement | undefined>(undefined);
@@ -101,7 +99,6 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		this.audio = new Audio(this, props.sound);
 		this.chat = new Chat(this);
 		this.name = new Name(this);
-		this.debug = new Debug(this);
 
 		const viewport = this.canvas.viewport.peek();
 
@@ -291,7 +288,6 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		this.audio.close();
 		this.chat.close();
 		this.name.close();
-		this.debug.close();
 
 		// NOTE: Don't close the source broadcast; we need it for the local preview.
 		// this.source.close();
