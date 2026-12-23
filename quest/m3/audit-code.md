@@ -13,10 +13,12 @@ Check first:
 
 - Unused class members: grep each method name (the m2 run found dead `Badge.increment`/`decrement` and `Local.name`/`avatar` this way).
 - Leftover cleanups in files that parallel m2 quests owned during the 2026-12-23 run (`app/src/controls.tsx`, `app/src/settings.tsx`, `app/src/sup.tsx`, `app/src/room/index.ts`): unused `room` props on `Camera` and `Screen` in `controls.tsx` and `Preview` in `sup.tsx`, duplicate device-list picker markup between `Microphone` and `Camera` in `controls.tsx`, redundant `core.chatting.set(true)` and split typing effects in `controls.tsx`'s `Chat`, stale comments (`// Reposition on show` in `controls.tsx`, `// name: props.room,` in `sup.tsx`).
-- Remaining local copies of `@moq/*` primitives once [adopt-moq-frame-api](/quest/m2/adopt-moq-frame-api.md) and [adopt-moq-json-primitives](/quest/m2/adopt-moq-json-primitives.md) land (`watch.ts`, `local.ts`, `metadata.ts`).
+- Remaining local copies of `@moq/*` primitives once [adopt-moq-frame-api](/quest/m2/adopt-moq-frame-api.md) lands (`watch.ts`, `local.ts`).
 
 Kept on purpose, so skip them:
 
+- The custom WebGL scene, and moving each other's tiles with its request, confirm, and rollback protocol (maintainer, 2026-12-23).
+- Hang's own live-state repeat and expiry and chat reader in `app/src/room/metadata.ts`: upstream left the first in Hang, and the maintainer chose on 2026-12-23 to keep the second rather than wait for `@moq/json`.
 - `Settings.captions`, `supportsWebGPU()`, and the commented-out `ClosedCaptions` in `app/src/controls.tsx`: [live captions](/quest/m2/live-captions.md) replaces them with a default-off key and re-enables the toggle.
 - The `noStaticElementInteractions` suppression in `app/src/components/tooltip.tsx`: the wrapper only observes its child's focus and hover.
 - The `noControlCharactersInRegex` suppression in `app/src/stream.ts`: matching control characters is the point of `pasteable()`.
@@ -49,7 +51,7 @@ Leave `moq/` alone: its suites are upstream's, and coverage reports list its
 files only because the app imports them.
 
 Check first: coverage of any m2 showcase features (`live-captions`, `network-xray`,
-`ai-voice-agent`, `external-rate-cap`) and fixes merged since 2026-12-23.
+`external-rate-cap`) and fixes merged since 2026-12-23.
 
 ## Role
 

@@ -88,15 +88,9 @@ starts and stops the work.
   fails when no transcript frame arrives in time, reporting the lag above.
   Run it after deploy or on a schedule, not as a PR gate, since it depends on
   moq.pro.
-- The [AI voice agent](/quest/m2/ai-voice-agent.md) publishes a broadcast too,
-  so its speech gets captions the same way, with no work there.
 
 ## Waiting
 
 - moq.pro: run hosted transcription with a rule matching Hang's broadcasts.
   The maintainer advances it. Check: subscribing to a Hang broadcast's
   derivative catalog on the production relay lists a transcript rendition.
-
-## Related
-
-- [AI voice agent](/quest/m2/ai-voice-agent.md) - its broadcast is transcribed like any other

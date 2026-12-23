@@ -17,8 +17,9 @@ on every HD ↔ SD switch, sparklines of video bitrate and frame rate with the
 decoders' late, stall, underrun, and skip counters, and a room-wide panel of
 PROBE round trip, downlink estimate, and PROBE target.
 
-The rest needs APIs the pinned `moq/` lacks (see Waiting). Once they land,
-bump the pin and:
+The `moq/` pin has what the rest needs (moq-dev/moq#12296): `Health` from
+`@moq/hang`, `Watch.Player`'s `grant` and `feedback()`, the audio decoder's
+measured `jitter`, and rendition stats on `@moq/room`'s `Local`. So:
 
 - Grade each remote tile with `Health.viewer` from its player's own feedback
   snapshot and each local tile with `Health.publisher`, every
@@ -33,16 +34,3 @@ bump the pin and:
   through the dropouts it should explain;
   [#64](https://github.com/moq-dev/hang.live/pull/64) dropped that version.
 - Keep the zero-overhead rule: nothing subscribed or timed while Inspect MoQ is off.
-
-## Waiting
-
-- moq-dev/moq: [moq-dev/moq#11492](https://github.com/moq-dev/moq/issues/11492) - export `Health` from `@moq/hang` (it lives in
-  `js/hang/src/health.ts` but neither `index.ts` nor the package `exports`
-  name it), give `Watch.Player` a public view of its own feedback
-  snapshot or a graded `health` output (since `Decoder.feedback()` is
-  `@internal`), let `@moq/room` `Local` expose each published rendition's
-  stats (and `stats`/`echoPath`), expose `Watch.Player`'s downlink grant
-  (`holdViewer` in `js/watch/src/player.ts`), and expose the audio decoder's
-  measured ingress jitter (`#measured` in `js/watch/src/audio/decoder.ts`).
-  Check: `moq-dev/moq#11492` is closed and the bumped `moq/` pin exports
-  `Health`, player health/grant, published rendition stats, and audio jitter.
