@@ -1,28 +1,22 @@
-# [M] Finish staging and ship the first release
+# [XS] Ship the first release
 
 ## Goal
 
-Staging at `new.hang.live` passes its whole post-deploy check, and the first release from `release` deploys production at `hang.live`
-through the Deploy workflow, so no quest waits on a manual `just deploy` anymore.
+The first release from `release` deploys production at `hang.live` through the Deploy workflow, so no quest waits on a manual `just deploy` anymore.
 
 ## Plan
 
 Decided 2026-11-27 (maintainer, /quest-merge pick of [#84](https://github.com/moq-dev/hang.live/pull/84)): ✅ keep this follow-up, rewritten to what remains (rejected: drop).
-Decided 2026-12-12 (maintainer, `/quest-plan`): accounts, OAuth, D1, and R2 are removed (by [#178](https://github.com/moq-dev/hang.live/pull/178)), so staging sign-in checks are no longer required.
+Decided 2026-12-23 (maintainer, `/quest-yolo`): ✅ staging signs with a normal project key on moq.pro's staging relay, `cdn.kixel.wtf`: project `p4155jsey318f` ("hang.live staging"). Rejected: a separate `hang-staging` project on the live relay; a `hang/staging` prefix inside the production `hang` project; and, on 2026-12-17, having moq.pro trust a one-off `root: staging` key. Accepted cost: releases depend on moq.pro's staging relay being up, and staging no longer exercises the production relay.
 
-Built by [#84](https://github.com/moq-dev/hang.live/pull/84): the `staging` Wrangler environments (`api-hang-staging` on `api.new.hang.live` with D1 `db-hang-staging` and R2 `public-hang-staging` on `public.new.hang.live`, `hang-staging` on `new.hang.live`), `just deploy <env>` and `just verify <env>`, the `Deploy` and `Release gate` workflows, the `staging` and `live` GitHub environments, the `release` branch with its ruleset, and the hourly smoke checking out `release`.
-Staging's `RELAY_SECRET` is an EdDSA key (kid `343c51e9d4c0672b`) whose JWK carries the scope `root: staging`, publish and subscribe everything beneath it, so even a relay that trusted it for more would refuse a `hang/` token; its only copy is the Worker secret, so rotating it means generating a new one (`moq auth generate --algorithm EdDSA --root staging --publish "" --subscribe ""`) and having moq.pro trust the new public key.
-
-The old `hang.now` Cloudflare resources are deleted, and the `hang.now` domain no longer resolves.
-
-Remaining, in order:
-- Once moq.pro trusts the staging key, rerun the latest `Deploy` run on `main`; its `just smoke` must pass, which is what the release gate needs.
-- Cut the first release (a PR from `main` into `release`, merged with a merge commit), and watch its `Deploy` run go green on `hang.live`.
-- Automate cutting a release: a `just release` recipe that opens the PR merging `release` into `main` when `main` lacks it, then the release PR, so no person runs the two-PR sequence `CONTRIBUTING.md` describes.
+- Run `just release`, merge the PR it opens into `release` with a merge commit once `Check` and `Release gate` pass, and watch its `Deploy` run go green on `hang.live`.
+- `hang.live` publishes no `release.txt` yet, so this one deploy cannot publish its assets ahead of its page: for up to a minute, a visitor may get the new page without its script, which reloads once.
 
 ## Waiting
 
-- moq.pro: trust Hang's staging relay public key for the `staging` root only, and nothing under `hang`. The key is `{"alg":"EdDSA","key_ops":["verify"],"kty":"OKP","crv":"Ed25519","x":"_sG71kOdh2PjtCrOlKth1HSTLkkqUOf6D7TYMbC8Gsk","kid":"343c51e9d4c0672b","scope":{"root":"staging","publish":["**"],"subscribe":["**"]}}`; the staging API already signs with its private half. Check: two tabs joining a `new.hang.live` room see each other (`just smoke https://new.hang.live` passes).
+- Maintainer: cut the first release, deploying everything on `main` to production at `hang.live`? Staging's latest `Deploy` run on `main` must be green first.
+  - Release now (Recommended) - production still runs an old build, and later quests wait on it
+  - Hold - production stays on its old build, and every quest that needs the first release keeps waiting
 
 ## Related
 

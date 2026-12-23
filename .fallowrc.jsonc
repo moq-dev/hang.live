@@ -2,6 +2,8 @@
 	"$schema": "./node_modules/fallow/schema.json",
 	// moq/ is upstream's tree, checked by its own fallow config.
 	"ignorePatterns": ["moq/**", ".direnv/**"],
+	// The justfile runs it by path.
+	"entry": ["scripts/spread.ts"],
 	// app/test/media.browser.ts loads these pages through Vite by URL.
 	"supportEntry": ["app/test/*.html"],
 	// Check entry exports too, so the API's package surface carries only what the app imports.

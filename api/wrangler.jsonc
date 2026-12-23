@@ -34,7 +34,7 @@
 	},
 
 	"env": {
-		// Staging, deployed from every merge to main, signing only for its own relay prefix.
+		// Staging, deployed from every merge to main, on moq.pro's staging relay.
 		"staging": {
 			"name": "api-hang-staging",
 			"version_metadata": {
@@ -48,9 +48,9 @@
 			"vars": {
 				"APP_URL": "https://new.hang.live",
 
-				// Staging rooms live under their own root, which staging's relay key alone can sign for.
-				"RELAY_URL": "https://cdn.moq.dev",
-				"RELAY_PREFIX": "staging"
+				// The "hang.live staging" project on moq.pro's staging relay, whose key production's relay does not trust.
+				"RELAY_URL": "https://cdn.kixel.wtf",
+				"RELAY_PREFIX": "p4155jsey318f"
 				// "RELAY_SECRET": bun wrangler secret put RELAY_SECRET --env staging
 			}
 		},

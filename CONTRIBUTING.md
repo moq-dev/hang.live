@@ -43,26 +43,31 @@ then waits until the API's `/health` reports the Worker version it just
 deployed and the site serves the exact build it shipped, and `just smoke`
 joins a room from two browsers. Any failure fails
 the run: a failed deploy or site check prints the `wrangler rollback`
-commands, and a failed join, which may be the relay's, says so. Staging has
-its own relay key, which can only sign tokens for `staging/` rooms.
+commands, and a failed join, which may be the relay's, says so. Staging signs
+with the key of its own project, "hang.live staging", on moq.pro's staging
+relay (`cdn.kixel.wtf`), so it needs that relay up and cannot reach production
+rooms.
 
-Cloudflare serves the old and new app versions side by side for seconds after
-a deploy, each with only its own hashed `assets/`. So `just package` lists the
-build's assets in `release.txt`, and `just ship` downloads the files the live
-site's `release.txt` names into `app/dist/assets/` before deploying, keeping
-one previous release beside the new one. A page whose entry bundle or a lazy
-chunk still fails to load, such as new HTML reaching a machine on the old
-version, reloads once, as a best effort (the inline script in
-`app/index.html`).
+Cloudflare serves the old and new app versions side by side for up to a
+minute after a deploy, and a version answers a file it lacks with
+`index.html`. So `just ship` deploys the app twice: first the live page with
+both releases' hashed `assets/`, then, once every answer comes from that
+version (`scripts/spread.ts`), the new page. It finds the live release's
+assets in the `release.txt` that `just package` writes, and keeps them beside
+the new ones for pages already open. A page whose entry bundle or a lazy chunk
+still fails to load, such as at a location that updates late, reloads once, as
+a best effort (the inline script in `app/index.html`).
 
-- Cut a release in two PRs, each merged with a merge commit. First merge
-  `release` into `main` through a PR into `main`, since `release` must be up
-  to date to merge and each release leaves a merge commit `main` lacks; its
-  tree is `main`'s unless `release` holds a backport. Skip it while `main`
-  already contains `release`. Then open a PR from `main` into `release`. The
-  `Release gate` check passes only when the merged tree matches a `main`
+- Cut a release with `just release`, which opens a PR from `main` into
+  `release`; merge it with a merge commit (`gh pr merge --merge`). `release`
+  must be up to date to merge, and each release leaves a merge commit `main`
+  lacks, so the recipe first opens a PR merging `release` into `main` when
+  needed; land that one first with `quest merge`. It comes from
+  `quest-sync/stable-to-main`, the one branch the merge queue does not squash.
+  The `Release gate` check passes only when the merged tree matches a `main`
   commit whose staging deploy succeeded; a release PR opened before that
-  deploy finishes passes once the deploy reruns it.
+  deploy finishes passes once the deploy reruns it. `just release dry-run`
+  prints what it would open.
 - Open release PRs against `release`. A PR retargeted there runs no gate until
   it is closed and reopened, which also reruns `Check` against `release`.
 - Land a serious fix on `main` first, then port it onto `release` as its own

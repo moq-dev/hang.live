@@ -4,8 +4,8 @@
 declare namespace Cloudflare {
 	interface Env {
 		APP_URL: "http://localhost:1420" | "https://new.hang.live" | "https://hang.live";
-		RELAY_URL: "http://localhost:4443" | "https://cdn.moq.dev";
-		RELAY_PREFIX: "demo" | "staging" | "hang";
+		RELAY_URL: "http://localhost:4443" | "https://cdn.kixel.wtf" | "https://cdn.moq.dev";
+		RELAY_PREFIX: "demo" | "p4155jsey318f" | "hang";
 		RELAY_SECRET: string;
 		VERSION: WorkerVersionMetadata;
 	}

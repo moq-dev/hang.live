@@ -31,13 +31,11 @@
 	<meta name="keywords" content="hang, chat, live, video conferencing, Media over QUIC, MoQ, WebTransport, QUIC, real-time communication, low latency, web conferencing" />
 
 	<script>
-		// While a deploy spreads, Cloudflare serves the old and new app versions side by side, each with only its
-		// own hashed assets/, and answers a missing file with this page, so the entry bundle or a lazy chunk can
-		// fail to load. Reload once, as a best effort: the guard remembers every entry bundle that already reloaded,
+		// While a deploy spreads, Cloudflare serves the old and new app versions side by side and answers a file
+		// the version lacks with this page, so the entry bundle or a lazy chunk can fail to load. Reload once, as a best effort: the guard remembers every entry bundle that already reloaded,
 		// so the same page failing again shows its error instead of looping (even when old and new pages alternate),
-		// while a page from a later deploy (another entry bundle) may reload again. Workers are not covered:
-		// `just ship` keeps the previous release's assets, so only a page whose entry came from a new machine and
-		// its worker from an old one can miss one.
+		// while a page from a later deploy (another entry bundle) may reload again. `just ship` publishes a page only
+		// after its assets spread, so this covers what its check cannot see, such as a location that updates late.
 		(() => {
 			// Vite injects the entry bundle, and in development its client, as same-origin module scripts; a failing
 			// third-party script, such as one an extension or Cloudflare injects, is not a deploy's.

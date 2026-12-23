@@ -47,6 +47,50 @@ smoke origin page="":
 # Deploy the API and app to an environment, staging or live, then check the deployed site.
 deploy env: (package env) (ship env)
 
+# Open the PRs that release main to production, merging release back into main first if main lacks any of it. Safe to rerun; `just release dry-run` changes nothing.
+release mode="":
+	#!/usr/bin/env bash
+	set -euo pipefail
+	run=()
+	case "{{mode}}" in "") ;; dry-run) run=(echo "would run:") ;; *) echo "error: usage: just release [dry-run]" >&2; exit 1 ;; esac
+	export GH_REPO=moq-dev/hang.live
+	# How many commits $2 has that $1 lacks.
+	lacks() { gh api "repos/$GH_REPO/compare/$1...$2" --jq .ahead_by; }
+	# The URL of the open PR from $1 into $2, if there is one, leaving out forks' branches of the same name.
+	pr() { gh pr list --head "$1" --base "$2" --json url,isCrossRepository --jq 'map(select(.isCrossRepository | not))[0].url // empty'; }
+	new=$(lacks release main)
+	if [ "$new" = 0 ]; then
+		echo "error: release already has all of main, so there is nothing to release" >&2
+		exit 1
+	fi
+	if [ "$(lacks main release)" != 0 ]; then
+		# The merge queue squashes every PR into main but one from this branch, and only a merge commit makes main contain release.
+		sync=quest-sync/stable-to-main
+		tip=$(gh api "repos/$GH_REPO/git/ref/heads/release" --jq .object.sha)
+		if [ -z "$(gh api "repos/$GH_REPO/git/matching-refs/heads/$sync" --jq ".[] | select(.ref == \"refs/heads/$sync\") | .ref")" ]; then
+			"${run[@]}" gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$sync" -f sha="$tip" --silent
+		elif [ "$(lacks "$sync" release)" != 0 ]; then
+			# Only a fast-forward, so a conflict someone resolved on the branch is never lost.
+			"${run[@]}" gh api -X PATCH "repos/$GH_REPO/git/refs/heads/$sync" -f sha="$tip" -F force=false --silent
+		fi
+		url=$(pr "$sync" main)
+		if [ -z "$url" ]; then
+			"${run[@]}" gh pr create --head "$sync" --base main --title "chore: merge release into main" \
+				--body "Brings the release branch's commits back into main, which the next release needs. Land it with \`quest merge\`, which keeps this branch's merge commit."
+		else
+			echo "$url"
+		fi
+		echo "Land the PR into main first; the release PR below then updates itself."
+	fi
+	url=$(pr main release)
+	if [ -z "$url" ]; then
+		"${run[@]}" gh pr create --head main --base release --title "chore: release $(date -u +%F)" \
+			--body "Deploys main to https://hang.live: https://github.com/$GH_REPO/compare/release...main"
+	else
+		echo "$url"
+	fi
+	echo "Once Check and Release gate pass, merge the release PR with a merge commit (gh pr merge --merge), which deploys production."
+
 # Build the app for an environment, staging or live, without credentials or deploying anything.
 package env:
 	@case "{{env}}" in staging|live) ;; *) echo "error: deploy to staging or live, not {{env}}" >&2; exit 1 ;; esac
@@ -75,17 +119,24 @@ ship env:
 	api="(cd api && bun wrangler rollback --env {{env}})"
 	app="(cd app && bun wrangler rollback --env {{env}})"
 	trap 'echo "error: deploying {{env}} failed before any Worker changed" >&2' ERR
-	# Cloudflare serves the previous and new app versions side by side while a deploy spreads, so ship the live
-	# release's assets beside this build's: a page the live site served can then still load its lazy chunks and
-	# workers from a machine already on this version. Content-hashed names never collide, and this build wins the
-	# few that are not hashed. The single-page fallback answers a missing file with index.html, which no asset is.
+	# While a deploy spreads, Cloudflare answers each request from the previous or the new app version, and a version
+	# answers a file it lacks with index.html. So ship the live release's assets beside this build's, for the pages
+	# the live site already served, and below, this build's assets beside the live page before switching the page.
+	# Content-hashed names never collide, and this build wins the few that are not hashed.
+	stage=false
 	live=$(mktemp -d)
 	trap 'rm -rf "$live"' EXIT
 	curl -fsS -o "$live/index.html" "$VITE_APP_URL/"
 	curl -fsS -o "$live/release.txt" "$VITE_APP_URL/release.txt"
 	if cmp -s "$live/release.txt" "$live/index.html"; then
-		echo "warning: $VITE_APP_URL publishes no release.txt yet, so this deploy keeps no previous assets" >&2
+		echo "warning: $VITE_APP_URL publishes no release.txt yet, so this deploy keeps no previous assets and switches the page at once" >&2
 	else
+		# Until an earlier deploy finishes spreading, the page and the list can come from different releases.
+		if ! grep -qxF "$(sed -n 's/.*<script type="module"[^>]* src="\/assets\/\([^"]*\)".*/\1/p' "$live/index.html")" "$live/release.txt"; then
+			echo "error: $VITE_APP_URL serves a page whose script its release.txt does not list; deploy again once the last deploy finished spreading" >&2
+			exit 1
+		fi
+		if grep -qvxFf "$live/release.txt" app/dist/release.txt; then stage=true; fi
 		while IFS= read -r name; do
 			if ! [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
 				echo "error: $VITE_APP_URL/release.txt names an invalid asset: $name" >&2
@@ -103,6 +154,18 @@ ship env:
 	# A Worker's version changes only once its upload succeeds, after which only its trigger update can still fail.
 	trap 'echo "error: deploying {{env}} failed; roll back the API Worker with: $api only if the output above shows it uploaded a version" >&2' ERR
 	(cd api && bun wrangler deploy --env "{{env}}")
+	# Without an asset the live release lacks, the live site already serves all that the new page needs. The live
+	# release.txt stays, since it lists the page's release.
+	if [ "$stage" = true ]; then
+		trap 'echo "error: publishing the new assets to {{env}} failed, so its page is unchanged; roll back the API Worker with: $api" >&2' ERR
+		cp -r app/dist "$live/dist"
+		cp "$live/index.html" "$live/release.txt" "$live/dist/"
+		# An earlier version may already serve some of the assets, so wait for a file only this version has.
+		marker="stage-$(date +%s)-$$.txt"
+		echo "$marker" > "$live/dist/$marker"
+		(cd app && bun wrangler deploy --env "{{env}}" --assets "$live/dist")
+		bun scripts/spread.ts "$VITE_APP_URL/$marker" "$live/dist/$marker"
+	fi
 	trap 'echo "error: deploying {{env}} failed; roll back the API Worker with: $api, and the app Worker with: $app only if the output above shows it uploaded a version" >&2' ERR
 	(cd app && bun wrangler deploy --env "{{env}}")
 	trap 'echo "error: {{env}} deployed, but reading its API Worker version failed; check it with: (cd api && bun wrangler deployments status --env {{env}}), then run just verify {{env}} <version-id>" >&2' ERR
@@ -130,10 +193,8 @@ verify env api_version="":
 		echo "error: app/dist/index.html names no module script; roll back the app Worker with: $app" >&2
 		exit 1
 	fi
-	# Cloudflare spreads a deployment over seconds with no signal when it is done, and meanwhile even one
-	# location answers from the old and new versions side by side (https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/),
-	# so wait until the edge has served each version, allowing ten times the "few seconds" Cloudflare documents.
-	# The single-page fallback answers any missing path with index.html, so only this build's exact bytes prove the deploy.
+	# The new version's /health may take a while to answer: allow ten times the "few seconds" Cloudflare documents
+	# (https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/).
 	deadline=$((SECONDS + 30))
 	expected="{{api_version}}"
 	if [ -z "$expected" ]; then
@@ -149,20 +210,12 @@ verify env api_version="":
 			fi
 			sleep 0.5
 		done
-		# A slow API must not use up the app Worker's window, or its delay would blame the app.
-		deadline=$((SECONDS + 30))
 	fi
-	serves() {
-		until curl -fsS "$VITE_APP_URL$1" | cmp -s - "app/dist$2"; do
-			if [ "$SECONDS" -ge "$deadline" ]; then
-				echo "error: $VITE_APP_URL$1 did not serve this build's app/dist$2 within 30 s; roll back the app Worker with: $app" >&2
-				exit 1
-			fi
-			sleep 0.5
-		done
-	}
-	serves / /index.html
-	serves "$bundle" "$bundle"
+	# Only this build's exact bytes prove the deploy, since the single-page fallback answers any missing path.
+	if ! bun scripts/spread.ts "$VITE_APP_URL/" app/dist/index.html || ! curl -fsS "$VITE_APP_URL$bundle" | cmp - "app/dist$bundle"; then
+		echo "error: $VITE_APP_URL does not serve this build; roll back the app Worker with: $app" >&2
+		exit 1
+	fi
 	# The site serves this build, so a failed join may be the relay's (or its trust of this env's key), not the deploy's.
 	if ! just smoke "$VITE_APP_URL" app/dist/index.html; then
 		echo "error: {{env}} serves this build, but two browsers could not join a room; check the app, the API, and the relay before rolling back" >&2

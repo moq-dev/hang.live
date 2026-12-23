@@ -60,6 +60,7 @@ In an existing checkout, run `git submodule update --init` first.
 | `just fix` | Auto-fix formatting and lint issues |
 | `just build` | Build all packages |
 | `just deploy <env>` | Deploy the API and app to `staging` or `live` by hand, then check the site |
+| `just release` | Open the PRs that release `main` to production |
 
 `just --list` shows the rest.
 
