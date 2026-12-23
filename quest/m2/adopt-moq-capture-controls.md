@@ -8,15 +8,12 @@ failed capture and selecting a device before enabling.
 
 ## Plan
 
-- Once [moq-dev/moq#11494](https://github.com/moq-dev/moq/issues/11494) lands
-  and the `moq/` pin is bumped:
+- [moq-dev/moq#11494](https://github.com/moq-dev/moq/issues/11494) is in the
+  `moq/` pin: `Camera` and `Microphone` have `retry()`, and setting a device's
+  `preferred` updates `requested` synchronously.
   - Replace `Retry` and `Select` callers in `app/src/controls.tsx` /
     `app/src/settings.tsx` with `@moq/publish`'s atomic retry and device
     selection methods.
   - Delete `app/src/capture.ts` and update `app/src/capture.test.ts` (or drop
     tests covered upstream while keeping a Hang UI test for retry/device switch).
   - Verify camera and microphone retry and device-switch flows with `just ci`.
-
-## Waiting
-
-- moq-dev/moq: [moq-dev/moq#11494](https://github.com/moq-dev/moq/issues/11494) - expose atomic `retry()` and device selection on `@moq/publish` capture sources. Check: `moq-dev/moq#11494` is closed and the bumped `moq/` pin exports atomic retry and device selection.

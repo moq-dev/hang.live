@@ -28,3 +28,7 @@ promote the legacy accounts/FakeRoom site first).
 - Keep Hang's own landing links pointing to `https://moq.dev`,
   `https://github.com/moq-dev/moq`, and `https://github.com/moq-dev/hang.live` so visitors can move cleanly between both
   sites.
+
+## Required
+
+- [Finish staging and ship the first release](/quest/m1/deploy-staging-and-release.md) - the simplified site must reach `hang.live` before it is promoted, and a release needs a green staging deploy

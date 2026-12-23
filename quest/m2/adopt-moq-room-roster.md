@@ -11,8 +11,8 @@ reimplementing raw `origin.announced()` capture parsing.
 - Today `app/src/room/index.ts:63-103` reimplements broadcast discovery because
   `@moq/room`'s `Room` creates a canvas-backed `Watch.Player` per remote
   broadcast that Hang's WebGL renderer does not want.
-- Once upstream `moq-dev/moq` ships `quest/0.22.x/room-roster.md` and the
-  `moq/` pin is bumped:
+- The `moq/` pin exports `Roster` from `@moq/room`, which discovers participants
+  without a `Watch.Player`:
   - Replace the custom `origin.announced()` loop in `app/src/room/index.ts`
     with `@moq/room`'s headless roster, keeping Hang's single `WatchBroadcast`
     pipeline per remote broadcast.
@@ -20,10 +20,6 @@ reimplementing raw `origin.announced()` capture parsing.
     listings, replacing `Room.presence` (`app/src/room/presence.ts`).
   - Verify join/leave, screen share, reconnect, and alias transitions with
     `just ci` and a two-tab local test (`just dev`).
-
-## Waiting
-
-- moq-dev/moq: headless room roster ([moq-dev/moq `quest/0.22.x/room-roster.md`](https://github.com/moq-dev/moq/blob/main/quest/0.22.x/room-roster.md) on `moq-dev/moq` `main`) lands and is bumped into Hang's `moq/` pin. Check: `quest/0.22.x/room-roster.md` is deleted on `moq-dev/moq` `main` and the bumped `moq/js/room/src/` exports a headless roster that discovers participants without constructing `Watch.Player`.
 
 ## Related
 
