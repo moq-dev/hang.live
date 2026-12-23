@@ -129,28 +129,28 @@ ship env:
 	curl -fsS -o "$live/index.html" "$VITE_APP_URL/"
 	curl -fsS -o "$live/release.txt" "$VITE_APP_URL/release.txt"
 	if cmp -s "$live/release.txt" "$live/index.html"; then
-		echo "warning: $VITE_APP_URL publishes no release.txt yet, so this deploy keeps no previous assets and switches the page at once" >&2
-	else
-		# Until an earlier deploy finishes spreading, the page and the list can come from different releases.
-		if ! grep -qxF "$(sed -n 's/.*<script type="module"[^>]* src="\/assets\/\([^"]*\)".*/\1/p' "$live/index.html")" "$live/release.txt"; then
-			echo "error: $VITE_APP_URL serves a page whose script its release.txt does not list; deploy again once the last deploy finished spreading" >&2
+		echo "error: $VITE_APP_URL/release.txt answers with the page instead of the live release's asset list, so this deploy would break pages already open; roll back to an app Worker version that serves it with: $app" >&2
+		exit 1
+	fi
+	# Until an earlier deploy finishes spreading, the page and the list can come from different releases.
+	if ! grep -qxF "$(sed -n 's/.*<script type="module"[^>]* src="\/assets\/\([^"]*\)".*/\1/p' "$live/index.html")" "$live/release.txt"; then
+		echo "error: $VITE_APP_URL serves a page whose script its release.txt does not list; deploy again once the last deploy finished spreading" >&2
+		exit 1
+	fi
+	if grep -qvxFf "$live/release.txt" app/dist/release.txt; then stage=true; fi
+	while IFS= read -r name; do
+		if ! [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+			echo "error: $VITE_APP_URL/release.txt names an invalid asset: $name" >&2
 			exit 1
 		fi
-		if grep -qvxFf "$live/release.txt" app/dist/release.txt; then stage=true; fi
-		while IFS= read -r name; do
-			if ! [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
-				echo "error: $VITE_APP_URL/release.txt names an invalid asset: $name" >&2
-				exit 1
-			fi
-			[ -e "app/dist/assets/$name" ] && continue
-			curl -fsS -o "$live/asset" "$VITE_APP_URL/assets/$name"
-			if cmp -s "$live/asset" "$live/index.html"; then
-				echo "error: $VITE_APP_URL/assets/$name is missing from the live site" >&2
-				exit 1
-			fi
-			mv "$live/asset" "app/dist/assets/$name"
-		done < "$live/release.txt"
-	fi
+		[ -e "app/dist/assets/$name" ] && continue
+		curl -fsS -o "$live/asset" "$VITE_APP_URL/assets/$name"
+		if cmp -s "$live/asset" "$live/index.html"; then
+			echo "error: $VITE_APP_URL/assets/$name is missing from the live site" >&2
+			exit 1
+		fi
+		mv "$live/asset" "app/dist/assets/$name"
+	done < "$live/release.txt"
 	# A Worker's version changes only once its upload succeeds, after which only its trigger update can still fail.
 	trap 'echo "error: deploying {{env}} failed; roll back the API Worker with: $api only if the output above shows it uploaded a version" >&2' ERR
 	(cd api && bun wrangler deploy --env "{{env}}")
