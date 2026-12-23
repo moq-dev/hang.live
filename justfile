@@ -27,13 +27,13 @@ fix:
 	bun install
 	bun run --cwd app fix
 
-# Upgrade any tooling
+# Update npm dependencies and list any still outdated.
 upgrade:
 	# Update the NPM dependencies
 	bun update
 	bun outdated
 
-# Build the packages
+# Build the app and its decoder assets.
 build:
 	bun install --frozen-lockfile
 	bun run build

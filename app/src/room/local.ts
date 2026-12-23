@@ -6,7 +6,7 @@ import { Effect, type Getter, Signal } from "@moq/signals";
 import Settings from "../settings";
 import { type ChatFields, chatFields, type LocationFields, locationFields, serveExtras } from "./metadata";
 
-/** Where and as whom we publish; an omitted name or avatar comes from the stored account. */
+/** Where and as whom we publish; an omitted name or avatar comes from the stored guest profile. */
 interface LocalProps {
 	connection?: Moq.Connection;
 	identity?: Signal<Moq.Path.Valid> | Moq.Path.Valid;
@@ -16,7 +16,7 @@ interface LocalProps {
 
 /**
  * Local camera and screen, wrapping `@moq/room` Local and adding hang.live
- * location/chat catalog extras plus the 3D-layer source shape.
+ * location/chat catalog extras plus the spatial renderer's source shape.
  */
 export class Local {
 	readonly core: RoomLocal;
@@ -181,7 +181,7 @@ interface HangLocalSourceProps {
 	enabled: Getter<boolean>;
 }
 
-/** Publish-side source the 3D layer reads: room Local plus location/chat. */
+/** Publish-side source the spatial renderer reads: room Local plus location/chat. */
 export class HangLocalSource {
 	readonly role = "publish" as const;
 	readonly broadcast: Publish.Broadcast;

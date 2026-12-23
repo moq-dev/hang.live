@@ -100,7 +100,6 @@ class LocalPreview {
 	signals = new Effect();
 
 	constructor(element: HTMLCanvasElement, camera: HangLocalSource, shared?: Sound) {
-		// Create a minimal canvas without the background effects
 		this.canvas = new Canvas(element);
 		if (!this.canvas.supported) return;
 

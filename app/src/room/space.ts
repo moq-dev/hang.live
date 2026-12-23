@@ -152,8 +152,7 @@ export class Space {
 		const dragging = this.#gesture.dragging;
 
 		const broadcast = this.#gesture.wheel(mouse, e.deltaY);
-		// Not over a broadcast, so don't do anything.
-		// TODO prevent default when not on the demo.
+		// Not over a broadcast, so let the page scroll.
 		if (!broadcast) return;
 
 		if (!dragging) this.#hover(broadcast);
@@ -229,7 +228,7 @@ export class Space {
 
 		this.lookup.set(id, broadcast);
 
-		// Insert the broadcast into the room based on it's z-index.
+		// Append the broadcast; the effect below keeps the list sorted by z-index.
 		this.ordered.update((prev) => [...prev, broadcast]);
 
 		broadcast.visible.set(true);

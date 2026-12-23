@@ -39,13 +39,10 @@ export class Camera {
 		this.projection[15] = 1;
 	}
 
-	// Convert z-index to depth value
-	// Higher z-index = closer to camera (lower depth value for LEQUAL test)
+	// Convert z-index to view-space depth in [-0.01, 0].
+	// Projection flips z (near=-100, far=100), so higher depth (closer to 0) maps to a smaller NDC z (closer to camera).
 	zToDepth(z: number, maxZ: number): number {
-		// Normalize z-index to 0-1 range, then map to depth range
-		// We use a small range to keep everything mostly 2D
-		// Invert so higher z = more negative (closer to camera)
 		const normalized = maxZ > 0 ? z / maxZ : 0;
-		return -(1.0 - normalized) * 0.01; // Higher z = closer to 0 (front)
+		return -(1.0 - normalized) * 0.01;
 	}
 }

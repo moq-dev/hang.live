@@ -50,8 +50,6 @@ export class Textures {
 
 /** A tile's video: the latest frame, or the avatar without one. */
 export class Video {
-	// We don't use the Video renderer that comes with hang because it assumes a single video source.
-	// So we use the Video class directly to get individual frames.
 	broadcast: Broadcast;
 
 	// The avatar URL last shown, kept while the user details are missing.
@@ -99,7 +97,7 @@ export class Video {
 	}
 
 	#runAvatar(effect: Effect) {
-		// The peer chose this URL, so load it only from our own origins; anywhere else would learn our IP.
+		// The peer chose this URL, so load it only from our own origin; anywhere else would learn our IP.
 		const safe = Sanitize.peerAvatar(effect.get(this.broadcast.source.user.avatar));
 
 		// Keep the last avatar while the user details are missing, and pick a random one only for a tile that never had one.
@@ -150,7 +148,7 @@ export class Video {
 
 		const avatar = effect.get(this.avatarSize);
 		if (avatar) {
-			// If the avatar is larger than 256x256, then shrink it to match the target area.
+			// Scale the avatar to match a 256x256 target area, preserving its aspect ratio.
 			const ratio = Math.sqrt(avatar.x * avatar.y) / 256;
 			this.targetSize.set(avatar.div(ratio));
 			return;

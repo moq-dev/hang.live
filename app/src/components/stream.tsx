@@ -22,7 +22,7 @@ function live(section: { renditions: Record<string, { enabled?: boolean }> } | u
 const minting = new Map<string, Promise<Minted>>();
 
 async function mint(room: string): Promise<Minted> {
-	// Counted from before the request, so the tokens are retired no later than the API's signed expiry.
+	// Counted from before the request, so the tokens are retired no later than the Worker's signed expiry.
 	const sent = Date.now();
 	const external = await Api.external(room);
 	return { external, expires: new Date(sent + external.lifetime * 1000) };

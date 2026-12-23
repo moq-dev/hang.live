@@ -45,7 +45,7 @@ In an existing checkout, run `git submodule update --init` first.
 - **app** — Vite dev server on port 1420, passing token requests on to the Worker
 - **worker** — Cloudflare Workers dev server (via wrangler) on port 3000
 - **relay** — MoQ relay server on port 4443
-- **auth** — Local token verification service
+- **auth** — Local token verification service on port 4440
 
 ## Commands
 
@@ -55,7 +55,7 @@ In an existing checkout, run `git submodule update --init` first.
 | `just dev` | Run all dev servers |
 | `just check` | Run quest validation, the unused-code and export-comment checks, type checks, linting, and tests |
 | `just fix` | Auto-fix formatting and lint issues |
-| `just build` | Build all packages |
+| `just build` | Build the app and its decoder assets |
 | `just deploy <env>` | Deploy the app and its Worker to `staging` or `live` by hand, then check the site |
 | `just release` | Open the PRs that release `main` to production |
 

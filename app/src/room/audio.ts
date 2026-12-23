@@ -52,7 +52,7 @@ export class Audio {
 			if (!root) return;
 
 			// We analyze the audio to get the volume before gain/pan.
-			// NOTE: fftSize is always twice the buffer length.
+			// getByteTimeDomainData reads the first buffer-length (1024) samples of the 2048-sample window.
 			const analyser = new AnalyserNode(root.context, { fftSize: 2 * this.#analyserBuffer.length });
 			this.#analyser = analyser;
 			root.connect(analyser);

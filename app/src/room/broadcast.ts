@@ -16,7 +16,7 @@ import { WatchBroadcast } from "./watch";
 // Anything a tile can show: a remote broadcast or one of ours.
 export type BroadcastSource = WatchBroadcast | HangLocalSource;
 
-// Catalog.Position but all fields are required.
+// Metadata.Position with all fields required.
 type Position = {
 	x: number;
 	y: number;

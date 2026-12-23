@@ -91,7 +91,7 @@ export class Debug {
 			active: source.video.active,
 			error: source.video.error,
 			switched,
-			// Format: "hd avc1 1280x720 @ 2.5Mb/s"
+			// Format: "avc1 1280x720 @ 2.5 Mbps"
 			describe: (rendition) => {
 				const size =
 					rendition.codedWidth && rendition.codedHeight

@@ -100,7 +100,7 @@ async function start(page: Playwright.Page): Promise<void> {
 async function join(page: Playwright.Page): Promise<void> {
 	await page.getByRole("switch", { name: "Toggle camera", exact: true }).click();
 	await page.locator('[role="switch"][aria-label="Toggle camera"][data-state="live"]').waitFor();
-	// The button stays disabled until the API granted a token and the relay connection is up.
+	// The button stays disabled until the Worker granted a token and the relay connection is up.
 	await page.getByRole("button", { name: "Join", exact: true }).click();
 	await page.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
 }

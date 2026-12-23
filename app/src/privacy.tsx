@@ -6,7 +6,7 @@ export default function Privacy() {
 		<Layout>
 			<div class="max-w-4xl mx-auto px-6 py-12">
 				<h1 class="text-3xl font-bold mb-8">Privacy Policy</h1>
-				<p class="text-sm text-gray-600 mb-8">Last Updated: December 13, 2026</p>
+				<p class="text-sm text-gray-600 mb-8">Last Updated: December 23, 2026</p>
 
 				<section class="mb-8">
 					<h2 class="text-2xl font-semibold mb-4 underline decoration-link-hue underline-offset-2">
@@ -36,7 +36,7 @@ export default function Privacy() {
 						<li>
 							<strong>Relay Cache</strong>: Relays cache what you share so others can catch up. Someone
 							joining can replay up to 30 seconds of your video and audio, chat from the last 10 seconds,
-							and your name and avatar from up to a day before.
+							your current tile positions, and your name and avatar from up to a day before.
 						</li>
 					</ul>
 				</section>
@@ -70,7 +70,10 @@ export default function Privacy() {
 							We keep no account or profile data on our servers, only the operational logs described below
 						</li>
 						<li>Your name, avatar, and preferences are stored locally in your browser</li>
-						<li>Video, audio, chat, names, and avatars pass through the relay cache described above</li>
+						<li>
+							Video, audio, chat, tile positions, names, and avatars pass through the relay cache
+							described above
+						</li>
 					</ul>
 				</section>
 
@@ -83,8 +86,8 @@ export default function Privacy() {
 					</p>
 					<ul class="list-disc pl-6 space-y-2">
 						<li>
-							<strong>Cloudflare</strong> hosts the website and API. Cloudflare processes your requests,
-							including your IP address, and our API keeps operational logs.
+							<strong>Cloudflare</strong> hosts the website and its room-token Worker. Cloudflare
+							processes your requests, including your IP address, and the Worker keeps operational logs.
 						</li>
 						<li>
 							<strong>Cloudflare Web Analytics</strong> counts page views and measures page performance in
@@ -92,8 +95,9 @@ export default function Privacy() {
 						</li>
 						<li>
 							<strong>MoQ relays</strong> (<code>cdn.moq.dev</code>) carry everything you share in a hang:
-							video, audio, screen shares, chat messages, your name, and your avatar. The relays forward
-							it to other participants live and keep only the relay cache described above.
+							video, audio, screen shares, chat messages, cursors, tile positions, your name, and your
+							avatar. The relays forward it to other participants live and keep only the relay cache
+							described above.
 						</li>
 					</ul>
 				</section>

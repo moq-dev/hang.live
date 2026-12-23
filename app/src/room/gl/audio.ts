@@ -93,7 +93,7 @@ export class AudioRenderer {
 		this.#u_radius.set(border);
 
 		// Set size for SDF calculation - this is the total quad size (video + 2*maxExpansion)
-		// The shader will calculate videoSize by subtracting 2*border from this
+		// The shader recovers videoSize by subtracting 2*maxExpansion (3*border) from this
 		this.#u_size.set(bounds.size.x + maxExpansion * 2, bounds.size.y + maxExpansion * 2);
 
 		// Apply opacity based on volume and video online status

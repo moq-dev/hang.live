@@ -1,7 +1,7 @@
 import * as Clock from "@moq/clock";
 
 // The waits between failed renewals: doubling from the first up to the last, which bounds how long a participant
-// whose token expired stays out once the API answers again. The connection redials about twice as often.
+// whose token expired stays out once the Worker answers again. The connection redials about twice as often.
 const RETRY_MIN = Clock.Duration.secs(1);
 const RETRY_MAX = Clock.Duration.secs(10);
 
@@ -12,7 +12,7 @@ const SLEEP_CHECK = Clock.Duration.secs(10);
 /**
  * Yield each grant `sign` returns until `signal` aborts, asking for the next once half of the latest
  * one's `lifetime` seconds passed; a grant without one ends the renewals. The other half covers a
- * hidden tab, whose timers a browser may hold back by a minute, and an API outage. A failed renewal is
+ * hidden tab, whose timers a browser may hold back by a minute, and a Worker outage. A failed renewal is
  * retried with backoff until one succeeds, even past the token's expiry, as the connection keeps
  * redialing and takes up a new token once there is one. Only the first sign failing throws.
  */
@@ -23,7 +23,7 @@ export async function* renew<T extends { lifetime?: number }>(
 	let signed = false;
 	let retry = RETRY_MIN;
 	for (;;) {
-		// Counted from before the request, so never later than the API's own count.
+		// Counted from before the request, so never later than the Worker's own count.
 		const start = { now: Clock.now(), wall: Clock.wall() };
 		let wait: Clock.Duration;
 		try {

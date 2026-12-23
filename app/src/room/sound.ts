@@ -86,7 +86,7 @@ export class Sound {
 		fade(this.gain.gain, volume, this.context);
 	}
 
-	// Return a buffer for the sound, randomly selecting one if there are multiple.
+	// Return a source node for the sound, randomly selecting one if there are multiple.
 	async notificationNode(sound: NotificationSound): Promise<AudioBufferSourceNode> {
 		let load = this.#notifications.get(sound);
 		if (!load) {
