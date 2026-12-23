@@ -1,13 +1,12 @@
 import * as Clock from "@moq/clock";
-import * as Moq from "@moq/net";
-import { Paths } from "@moq/room";
+import type * as Moq from "@moq/net";
 import { Effect } from "@moq/signals";
 import type { Canvas } from "./canvas";
 import { NetworkDebug } from "./debug";
 import { Local } from "./local";
 import { Locator } from "./locator";
 import * as Peers from "./peers";
-import { Presence } from "./presence";
+import { Remotes } from "./remotes";
 import type { Sound } from "./sound";
 import { Space } from "./space";
 import { WatchBroadcast } from "./watch";
@@ -26,7 +25,7 @@ export class Room {
 	local: Local;
 	space: Space;
 	/** The remote participants, one per identity however many broadcasts each publishes. */
-	presence: Presence;
+	remotes: Remotes;
 
 	#signals = new Effect();
 
@@ -34,7 +33,6 @@ export class Room {
 		this.connection = props.connection;
 		this.local = props.local;
 		this.space = new Space(props.canvas, props.sound);
-		this.presence = new Presence();
 
 		const network = new NetworkDebug(this.connection);
 		this.#signals.cleanup(() => network.close());
@@ -58,44 +56,16 @@ export class Room {
 			});
 		}
 
-		// Discover remote broadcasts ourselves: `@moq/room`'s roster would open a second watch per
-		// broadcast, painting to a canvas Hang does not use.
-		this.#signals.run((effect) => {
-			if (!effect.get(Local.join)) return;
-			const origin = effect.get(this.connection.origin);
-			if (!origin) return;
-			const local = effect.get(this.local.identity);
-
-			// The connection URL already carries the room, so the whole origin is the room.
-			const announced = origin.announced(Moq.Path.empty());
-			effect.cleanup(() => announced.close());
-
-			const remotes = new Set<Moq.Path.Valid>();
-			effect.cleanup(() => {
-				this.presence.clear();
-				for (const path of remotes) void this.space.remove(path).then((source) => source?.close());
-			});
-
-			effect.spawn(async () => {
-				for (;;) {
-					const update = await effect.race([announced.next()]);
-					if (!update) break;
-
-					const path = update.prefix;
-					const parsed = Paths.parse(path);
-					if (!parsed || parsed.identity === local) continue;
-
-					if (update.kind === "present") {
-						if (remotes.has(path)) continue;
-						remotes.add(path);
-						const watch = this.#addRemote(path);
-						this.presence.add(path, parsed.identity, watch.user.name);
-					} else if (remotes.delete(path)) {
-						this.presence.remove(path);
-						void this.space.remove(path).then((source) => source?.close());
-					}
-				}
-			});
+		// The connection URL already carries the room, so the whole origin is the room.
+		this.remotes = new Remotes({
+			origin: this.connection.origin,
+			identity: this.local.identity,
+			enabled: Local.join,
+			watch: (effect, path) => {
+				const watch = this.#addRemote(path);
+				effect.cleanup(() => void this.space.remove(path).then((source) => source?.close()));
+				return watch.user.name;
+			},
 		});
 
 		this.#signals.run((effect) => {
@@ -143,7 +113,7 @@ export class Room {
 
 	close() {
 		this.#signals.close();
-		this.presence.close();
+		this.remotes.close();
 		this.space.close();
 	}
 }

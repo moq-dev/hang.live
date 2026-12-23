@@ -111,7 +111,7 @@ function App(props: {
 	onCleanup(() => element.classList.remove("touch-none"));
 
 	// Badge how many others are here, counting each participant once however many tiles they share.
-	const names = solid(room.presence.names);
+	const names = solid(room.remotes.names);
 	const participants = createMemo(() => names().size);
 	const badge = new Badge();
 	createEffect(() => badge.set(participants()));

@@ -67,8 +67,8 @@ export class WatchBroadcast {
 		this.#player = new Watch.Player({
 			origin: props.connection.origin,
 			name: props.name,
-			// The room only creates this once the broadcast is announced.
-			follow: false,
+			// The roster keeps a peer across our reconnect, so follow it onto the new session rather than request it once.
+			follow: true,
 			video: { target: this.#target, visible },
 			audio: { muted, volume: 0 },
 			// Share the connection's receive estimate with every other tile, so ABR and probing see the whole room.
