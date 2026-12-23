@@ -7,9 +7,5 @@
 
 ## Plan
 
-- Once staging (`new.hang.live`) and live (`hang.live`) both serve `/release.txt` as a list rather than `index.html`, turn the warning branch in `just ship` into an error naming the URL.
+- Staging (`new.hang.live`) and live (`hang.live`) both serve `/release.txt` as a list since the 2026-12-23 release ([#213](https://github.com/moq-dev/hang.live/pull/213)), so turn the warning branch in `just ship` into an error naming the URL.
 - Check with `curl -fsS https://hang.live/release.txt` and `curl -fsS https://new.hang.live/release.txt` before starting.
-
-## Waiting
-
-- Maintainer (action): ship a release containing #165 to `hang.live`, so the live site publishes `release.txt`; verify with `curl -fsS https://hang.live/release.txt | head`, which lists `assets/` file names instead of HTML.

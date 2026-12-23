@@ -13,7 +13,3 @@ The production smoke reads it on both pages to check each lists the other by nam
   Extend `Room.presence` (`app/src/room/presence.ts`), which already groups broadcasts by identity for the badge, to expose each participant's latest name.
 - Switch the last step of `app/test/smoke.ts` from the badge count to each page listing the other by name, in the same PR.
   The required quest points the hourly smoke at `release` and runs the smoke each deploy ships, so no production build older than the list meets the new check.
-
-## Required
-
-- [Deploy staging on merge and production on release](/quest/m1/deploy-staging-and-release.md) - runs the hourly smoke from `release`, so changing it with the page never fails against an older production build
