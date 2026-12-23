@@ -100,10 +100,7 @@ stop it from loading `app/AGENTS.md`.
 
 # Pull requests
 
-Target `main` with conventional-commit titles. Keep the description short,
-with Problem, Approach, Impact, Alternatives, Follow-ups, and Validation.
-Report public API and wire impact, including when there is none. Mark a
-breaking change with `!` and explain migration.
+Target `main`. `quest context pr` says what the title and description record.
 
 No CI runs on pull requests into `main`, so run `just ci` (`quest.toml`'s checks
 and the build) locally before pushing; the candidate merge queue (`Queue / Check`
