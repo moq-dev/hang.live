@@ -54,6 +54,106 @@
 					}
 				}
 			}
+		},
+		{
+			// The app reaches its Worker only through HTTP in app/src/api.ts.
+			"includes": ["app/src/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["**/worker", "**/worker/**"],
+										"message": "The app reaches its Worker only through app/src/api.ts; share types/helpers via app/src/protocol.ts."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			// Worker code imports only app/src/protocol.ts from app/src/ and runs without DOM globals.
+			"includes": ["app/worker/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["../src/**", "!../src/protocol", "!../src/protocol.ts"],
+										"message": "Worker code may import only app/src/protocol.ts from app/src/."
+									},
+									{
+										"group": ["solid-js", "solid-js/**", "@solidjs/**"],
+										"message": "Worker code runs on Cloudflare Workers and cannot import SolidJS browser modules."
+									}
+								]
+							}
+						},
+						"noRestrictedGlobals": {
+							"level": "error",
+							"options": {
+								"deniedGlobals": {
+									"window": "Worker code runs on Cloudflare Workers, not in the browser",
+									"document": "Worker code runs on Cloudflare Workers, not in the browser",
+									"localStorage": "Worker code runs on Cloudflare Workers, not in the browser",
+									"sessionStorage": "Worker code runs on Cloudflare Workers, not in the browser",
+									"HTMLElement": "Worker code runs on Cloudflare Workers, not in the browser"
+								}
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			// app/src/protocol.ts is shared by app and Worker, so it stays free of browser and Worker APIs.
+			"includes": ["app/src/protocol.ts"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["**/worker", "**/worker/**"],
+										"message": "app/src/protocol.ts is shared by app and Worker and cannot import Worker code."
+									},
+									{
+										"group": ["solid-js", "solid-js/**", "@solidjs/**"],
+										"message": "app/src/protocol.ts is shared by app and Worker and cannot import SolidJS browser modules."
+									}
+								]
+							}
+						},
+						"noRestrictedGlobals": {
+							"level": "error",
+							"options": {
+								"deniedGlobals": {
+									"window": "app/src/protocol.ts must stay free of browser APIs",
+									"document": "app/src/protocol.ts must stay free of browser APIs",
+									"navigator": "app/src/protocol.ts must stay free of browser APIs",
+									"location": "app/src/protocol.ts must stay free of browser APIs",
+									"localStorage": "app/src/protocol.ts must stay free of browser APIs",
+									"sessionStorage": "app/src/protocol.ts must stay free of browser APIs",
+									"HTMLElement": "app/src/protocol.ts must stay free of browser APIs",
+									"caches": "app/src/protocol.ts must stay free of Worker APIs",
+									"HTMLRewriter": "app/src/protocol.ts must stay free of Worker APIs",
+									"WebSocketPair": "app/src/protocol.ts must stay free of Worker APIs"
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	],
 	"css": {

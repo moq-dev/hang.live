@@ -95,9 +95,8 @@ bundle the CLI so it never shadows the host install. The flake's `quest` input
 follows moq's pin, so it moves with each MoQ update, and only supplies `nixpkgs`
 and the hosted `Check` workflow's `quest`. Run
 `quest init` after upgrading when you want to refresh the skill stubs. There is
-no `CLAUDE.md`:
-Claude Code reads `AGENTS.md` itself, and a `CLAUDE.md` would stop it from
-loading `app/AGENTS.md`.
+no `CLAUDE.md`: Claude Code reads `AGENTS.md` itself, and a `CLAUDE.md` would
+stop it from loading `app/AGENTS.md`.
 
 # Pull requests
 
@@ -106,13 +105,14 @@ with Problem, Approach, Impact, Alternatives, Follow-ups, and Validation.
 Report public API and wire impact, including when there is none. Mark a
 breaking change with `!` and explain migration.
 
-No CI runs on pull requests into `main`: `just ci` (`quest.toml`'s checks and
-the build) is the check, so run it locally before every push. Only release PRs run
-`Check` and `Release gate`, which the `release` ruleset requires. Nobody pushes
-Dependabot's PRs, so whoever merges one runs `just ci` on its head first.
+No CI runs on pull requests into `main`, so run `just ci` (`quest.toml`'s checks
+and the build) locally before pushing; the candidate merge queue (`Queue / Check`
+on `quest-queue/main/candidate`) runs `just ci` before landing on `main`. Release
+PRs into `release` run `Check` and `Release gate`, which the `release` ruleset
+requires.
 
 Open a draft once scope is settled. Run local checks, commit, push the explicit
 branch refspec, and run `quest review --base origin/main` before marking it
 ready. Fix or refute findings with evidence and review the changed head again.
-Record the implementing model and effort, the review, and any checks that
-could not run. Do not rebase or force-push a published branch.
+Record the PR's size, the review, and any checks that could not run. Do not
+rebase or force-push a published branch.

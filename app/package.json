@@ -9,7 +9,9 @@
 		"check": "tsc --noEmit && biome check",
 		"deps": "bun run --cwd ../moq/js/libav build",
 		"fix": "biome check --fix",
-		"test": "bun test worker && bun test src --isolate --conditions=browser --preload ./test/setup.ts",
+		"test": "bun run test:worker && bun run test:app src",
+		"test:worker": "bun test worker",
+		"test:app": "bun test --isolate --conditions=browser --preload ./test/setup.ts",
 		"smoke": "bun test/smoke.ts",
 		"test:media": "bun run deps && tsc --project test/tsconfig.json && bun test ./test/media.browser.ts"
 	},
