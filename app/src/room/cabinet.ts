@@ -47,13 +47,13 @@ type Fit = Record<"roomy" | "above", Signal<boolean>>;
 export class Cabinet {
 	readonly #tile: Broadcast<Game>;
 	readonly #game: Game;
-	readonly #hide: () => void;
+	readonly #close: () => void;
 	readonly #signals = new Effect();
 
-	constructor(tile: Broadcast<Game>, hide: () => void) {
+	constructor(tile: Broadcast<Game>, close: () => void) {
 		this.#tile = tile;
 		this.#game = tile.source;
-		this.#hide = hide;
+		this.#close = close;
 		this.#signals.run(this.#render.bind(this));
 		this.#signals.run(this.#runPlacement.bind(this));
 	}
@@ -144,7 +144,7 @@ export class Cabinet {
 
 		const [title, detail] = input
 			? ["Arrows move · X is A · Z is B", "Enter is Start · Shift is Select · Esc stops"]
-			: ["Play while you wait", "MoQ Boy, streamed live. Anyone online can press its buttons."];
+			: ["MoQ Boy, streamed live", "Anyone online can press its buttons."];
 		const caption = DOM.create(
 			"div",
 			{},
@@ -192,11 +192,11 @@ export class Cabinet {
 		if (playing) {
 			leave.append(DOM.create("span", { className: "px-3 text-sm font-bold", textContent: "Done" }));
 		} else {
-			leave.title = "Hide the game";
+			leave.title = "Close the game";
 			leave.setAttribute("aria-label", leave.title);
 			leave.append(DOM.create("span", { className: "icon-[mdi--close]" }));
 		}
-		effect.event(leave, "click", () => (playing ? game.input.set(undefined) : this.#hide()));
+		effect.event(leave, "click", () => (playing ? game.input.set(undefined) : this.#close()));
 
 		row.append(sound, leave);
 		DOM.render(effect, root, row);

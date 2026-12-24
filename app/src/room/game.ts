@@ -43,7 +43,7 @@ interface GameProps {
 }
 
 /**
- * A live MoQ Boy game shown as a tile while a visitor is alone. It holds its own connection to the public demo
+ * A live MoQ Boy game shown as a tile while a visitor is alone and asked for it. It holds its own connection to the public demo
  * from construction until `close`.
  */
 export class Game {

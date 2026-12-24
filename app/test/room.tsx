@@ -103,7 +103,7 @@ if (!lose) throw new Error("Missing WEBGL_lose_context");
 const sound = new Sound({ enabled: false });
 const local = new Local({ connection, identity: Moq.Path.from(params.get("name") ?? "") });
 Local.join.set(true);
-const room = new Room({ connection, canvas, sound, local });
+const room = new Room({ connection, canvas, sound, local, demo: params.get("demo") ?? undefined });
 
 const harness = {
 	lose() {

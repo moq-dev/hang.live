@@ -11,7 +11,7 @@ let input: Signal<Input | undefined>;
 let position: Signal<typeof HOME>;
 let viewport: Signal<Vector>;
 let held: Set<Button>;
-let hidden: number;
+let closed: number;
 let chat: HTMLInputElement;
 let cabinet: Cabinet;
 
@@ -23,7 +23,7 @@ beforeEach(async () => {
 	position = new Signal(HOME);
 	viewport = new Signal(Vector.create(400, 800));
 	held = new Set();
-	hidden = 0;
+	closed = 0;
 	chat = document.createElement("input");
 	document.body.append(chat);
 
@@ -41,7 +41,7 @@ beforeEach(async () => {
 		video: { targetSize: new Signal(Vector.create(480, 432)) },
 		overlay: () => () => {},
 	};
-	cabinet = new Cabinet(tile as unknown as Broadcast<Game>, () => hidden++);
+	cabinet = new Cabinet(tile as unknown as Broadcast<Game>, () => closed++);
 	await settle();
 });
 afterEach(() => {
@@ -95,7 +95,7 @@ test("moving to the chat stops the game", async () => {
 	expect([...held]).toEqual([]);
 });
 
-test("Escape and Done both stop the game, and only then can it be hidden", async () => {
+test("Escape and Done both stop the game, and only then can it be closed", async () => {
 	input.set("keys");
 	await settle();
 	key("keydown", "Escape");
@@ -104,13 +104,13 @@ test("Escape and Done both stop the game, and only then can it be hidden", async
 
 	input.set("keys");
 	await settle();
-	expect(button("Hide the game")).toBeUndefined();
+	expect(button("Close the game")).toBeUndefined();
 	button("Done")?.click();
 	await settle();
 	expect(input.peek()).toBeUndefined();
 
-	button("Hide the game")?.click();
-	expect(hidden).toBe(1);
+	button("Close the game")?.click();
+	expect(closed).toBe(1);
 });
 
 test("playing by touch enlarges the tile, then puts it back unless it was moved", async () => {

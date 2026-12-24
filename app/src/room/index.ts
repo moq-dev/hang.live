@@ -5,9 +5,10 @@ import { whileAlone } from "./alone";
 import { Cabinet } from "./cabinet";
 import type { Canvas } from "./canvas";
 import { NetworkDebug } from "./debug";
-import { Game } from "./game";
+import { Game, type Input } from "./game";
 import { Local } from "./local";
 import { Locator } from "./locator";
+import { offer } from "./offer";
 import * as Peers from "./peers";
 import { Remotes } from "./remotes";
 import type { Sound } from "./sound";
@@ -23,7 +24,7 @@ interface RoomProps {
 	canvas: Canvas;
 	sound: Sound;
 	local: Local;
-	/** The MoQ Boy relay whose game keeps a lone visitor company, or undefined for none. */
+	/** The MoQ Boy relay whose game a lone visitor is offered, or undefined for none. */
 	demo?: string;
 }
 
@@ -35,8 +36,8 @@ export class Room {
 	/** The remote participants, one per identity however many broadcasts each publishes. */
 	remotes: Remotes;
 
-	// Whether the visitor hid the game, for as long as they stay in this room.
-	#hidden = new Signal(false);
+	// Whether the visitor turned the game down, for as long as they stay in this room.
+	#declined = new Signal(false);
 	// Whether the visitor has played it.
 	#played = new Signal(false);
 
@@ -105,28 +106,42 @@ export class Room {
 		});
 	}
 
-	// Keep a lone visitor company with a game, connecting to it only once we know nobody else is here.
+	// Offer a lone visitor a game, connecting to it only once they ask.
 	#runGame(relay: string, effect: Effect) {
-		if (!effect.get(Local.join) || effect.get(this.#hidden)) return;
+		if (!effect.get(Local.join) || effect.get(this.#declined)) return;
 
-		whileAlone(effect, { origin: this.connection.origin, names: this.remotes.names }, (effect) =>
-			this.#playGame(relay, effect),
-		);
+		whileAlone(effect, { origin: this.connection.origin, names: this.remotes.names }, (effect) => {
+			const asked = new Signal<Input | undefined>(undefined);
+			effect.run((effect) => {
+				const input = effect.get(asked);
+				if (input) this.#playGame(relay, input, () => asked.set(undefined), effect);
+				else offer(effect, { play: (input) => asked.set(input), dismiss: () => this.#declined.set(true) });
+			});
+		});
 	}
 
-	#playGame(relay: string, effect: Effect) {
+	// Connect to the game and hand it to a visitor who asked with `input`, until they `stop`.
+	#playGame(relay: string, input: Input, stop: () => void, effect: Effect) {
 		const game = new Game({ relay, video: this.space.canvas.visible, audio: this.space.sound.enabled });
 		let left: Promise<unknown> = Promise.resolve();
+		let started = false;
 
-		// The tile waits for the first frame, so a visitor sees nothing at all while the demo is down.
+		// The tile waits for the first frame, and gives way to the same line again if the demo goes down.
 		effect.run((effect) => {
-			if (!effect.get(game.live)) return;
+			if (!effect.get(game.live)) {
+				offer(effect, { dismiss: stop });
+				return;
+			}
 			const tile = this.space.add(GAME_TILE, game);
 			// Beside the visitor's own tile, or below it in a tall window, clear of the arrow that points it out.
 			const viewport = this.space.canvas.viewport.peek();
 			const beside = viewport.x > viewport.y ? { x: -0.2, y: 0 } : { x: 0, y: 0.2 };
 			tile.position.update((prev) => ({ ...prev, ...beside }));
-			const cabinet = new Cabinet(tile, () => this.#hidden.set(true));
+			const cabinet = new Cabinet(tile, stop);
+			// They asked to play, so hand it over, unless they moved on to something else while it connected.
+			const idle = !document.activeElement || document.activeElement === document.body;
+			if (!started && idle) game.input.set(input);
+			started = true;
 			effect.cleanup(() => {
 				cabinet.close();
 				left = this.space.remove(GAME_TILE);

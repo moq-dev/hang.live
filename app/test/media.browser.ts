@@ -590,6 +590,50 @@ Test.test(
 	60_000,
 );
 
+Test.test(
+	"a lone visitor is offered a game, which connects only once they accept",
+	async () => {
+		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
+		try {
+			const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
+			page.setDefaultTimeout(10_000);
+			const demo = `${relayUrl}/demo`;
+			let dials = 0;
+			page.on("websocket", (socket) => {
+				if (new URL(socket.url()).pathname === "/demo") dials++;
+			});
+			const url = new URL("test/room.html", base);
+			url.searchParams.set("relay", `${relayUrl}/lone`);
+			url.searchParams.set("name", "lone");
+			url.searchParams.set("demo", demo);
+			await page.goto(url.href);
+
+			const play = page.getByRole("button", { name: "Play a game over MoQ while you wait?" });
+			await play.waitFor();
+			Test.expect(dials).toBe(0);
+
+			// This relay runs no game, so it stays connecting until the visitor gives up.
+			// By keyboard, since this page has no styles to lift the offer above the canvas.
+			const dialed = page.waitForEvent("websocket", (socket) => new URL(socket.url()).pathname === "/demo");
+			await play.press("Enter");
+			await Promise.all([page.getByText("Connecting to the game…").waitFor(), dialed]);
+			Test.expect(dials).toBe(1);
+			await page.getByRole("button", { name: "Cancel" }).press("Enter");
+			await play.waitFor();
+
+			await page.getByRole("button", { name: "No thanks" }).press("Enter");
+			await play.waitFor({ state: "detached" });
+			await page.evaluate(() => window.roomTest.close());
+		} catch (error) {
+			console.error(relayLog);
+			throw error;
+		} finally {
+			await browser.close();
+		}
+	},
+	45_000,
+);
+
 // The budget includes launching Chromium, which a loaded host can stretch past bun's 5 s default.
 Test.test(
 	"a browser without WebGL2 gets the room page's fallback",
