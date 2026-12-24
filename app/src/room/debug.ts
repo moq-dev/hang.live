@@ -91,6 +91,10 @@ export class Debug {
 	#render(effect: Effect) {
 		if (!effect.get(Settings.debug.tracks)) return;
 
+		// The demo game isn't a participant, so it has no health to grade.
+		const source = this.broadcast.source;
+		if (source.role === "game") return;
+
 		// A container, so a small tile's boxes drop the details that would spill over it.
 		const root = DOM.create("div", {
 			className: "@container fixed pointer-events-none select-none",
@@ -100,9 +104,8 @@ export class Debug {
 		});
 		root.append(column);
 
-		const place = this.#health(effect, root, column);
+		const place = this.#health(effect, source, root, column);
 
-		const source = this.broadcast.source;
 		const panel = source.role === "watch" ? this.#watched(effect, column, source) : this.#sent(effect, source);
 		root.append(panel);
 
@@ -140,8 +143,12 @@ export class Debug {
 
 	// The tile's grade as a button. Hovering it, or pressing it by touch or keyboard, lists the evidence, which
 	// also describes the button to a screen reader. Returns a function that keeps the open list on screen.
-	#health(parent: Effect, root: HTMLElement, column: HTMLElement): () => void {
-		const source = this.broadcast.source;
+	#health(
+		parent: Effect,
+		source: WatchBroadcast | HangLocalSource,
+		root: HTMLElement,
+		column: HTMLElement,
+	): () => void {
 		const health = grade(parent, source);
 
 		const list = DOM.create("ul", {

@@ -4,6 +4,8 @@ import { Broadcast, type BroadcastSource } from "./broadcast";
 import type { Canvas } from "./canvas";
 import { Cursor } from "./cursor";
 import { Debug } from "./debug";
+import type { Game, Input } from "./game";
+import type { Vector } from "./geometry";
 import * as Gesture from "./gesture";
 import { AudioRenderer } from "./gl/audio";
 import { BorderRenderer } from "./gl/border";
@@ -18,6 +20,9 @@ import type { Sound } from "./sound";
 type SpaceProps = {
 	profile?: boolean;
 };
+
+// How far a press may wander, in canvas pixels, and still be a tap.
+const TAP = 8;
 
 // The tiles laid out in the room: their order, physics, and drag and touch input.
 export class Space {
@@ -37,6 +42,8 @@ export class Space {
 	#hovering: Broadcast | undefined = undefined;
 	#stack = new Gesture.Stack();
 	#gesture: Gesture.Gesture<Broadcast>;
+	// Where the current press landed on a game's tile, until it moves far enough to be a drag.
+	#tap?: { game: Game; point: Vector };
 	// Where the mouse is over the canvas, in room coordinates, streamed to peers each frame.
 	#pointer?: Point;
 
@@ -67,7 +74,7 @@ export class Space {
 		this.#signals.event(canvas.element, "mousedown", this.#onMouseDown.bind(this));
 		this.#signals.event(canvas.element, "mousemove", this.#onMouseMove.bind(this));
 		// Releasing the button and leaving the canvas both end a drag.
-		this.#signals.event(canvas.element, "mouseup", this.#onMouseRelease.bind(this));
+		this.#signals.event(canvas.element, "mouseup", this.#onMouseUp.bind(this));
 		this.#signals.event(canvas.element, "mouseleave", this.#onMouseLeave.bind(this));
 		this.#signals.event(canvas.element, "wheel", this.#onMouseWheel.bind(this), { passive: false });
 
@@ -108,8 +115,38 @@ export class Space {
 	}
 
 	#onMouseDown(e: MouseEvent) {
-		const broadcast = this.#gesture.down(this.canvas.relative(e.clientX, e.clientY));
+		const point = this.canvas.relative(e.clientX, e.clientY);
+		const broadcast = this.#gesture.down(point);
+		this.#press(broadcast, point);
+		// Dragging the game being played must not take the keyboard from it.
+		if (broadcast?.source.role === "game") e.preventDefault();
 		if (broadcast) document.body.style.cursor = Gesture.locked(broadcast) ? "not-allowed" : "grabbing";
+	}
+
+	// Start a tap if `tile` is a game, and stop playing any other.
+	#press(tile: Broadcast | undefined, point: Vector) {
+		const game = tile?.source.role === "game" ? tile.source : undefined;
+		this.#tap = game && { game, point };
+		for (const { source } of this.lookup.values()) {
+			if (source.role === "game" && source !== game) source.input.set(undefined);
+		}
+	}
+
+	// A press that wandered this far, in canvas pixels, is a drag.
+	#wander(point: Vector) {
+		if (this.#tap && point.sub(this.#tap.point).length() > TAP) this.#tap = undefined;
+	}
+
+	// Play the game a press landed on and lifted from without dragging it.
+	#play(input: Input) {
+		const game = this.#tap?.game;
+		this.#tap = undefined;
+		if (game && !game.input.peek()) game.input.set(input);
+	}
+
+	#onMouseUp() {
+		this.#onMouseRelease();
+		this.#play("keys");
 	}
 
 	#onMouseRelease() {
@@ -118,6 +155,7 @@ export class Space {
 
 	#onMouseLeave() {
 		this.#pointer = undefined;
+		this.#tap = undefined;
 		this.#onMouseRelease();
 	}
 
@@ -130,6 +168,7 @@ export class Space {
 
 	#onMouseMove(e: MouseEvent) {
 		const mouse = this.canvas.relative(e.clientX, e.clientY);
+		this.#wander(mouse);
 		const viewport = this.canvas.viewport.peek();
 		// Before the first resize the viewport is empty, and dividing by it would publish NaN.
 		this.#pointer =
@@ -141,7 +180,9 @@ export class Space {
 		const broadcast = this.#gesture.at(mouse);
 		if (broadcast) {
 			this.#hover(broadcast);
-			if (!Gesture.locked(broadcast)) document.body.style.cursor = "grab";
+			if (broadcast.source.role === "game" && !broadcast.source.input.peek()) {
+				document.body.style.cursor = "pointer";
+			} else if (!Gesture.locked(broadcast)) document.body.style.cursor = "grab";
 		} else {
 			this.#hover(undefined);
 			document.body.style.cursor = "default";
@@ -170,24 +211,34 @@ export class Space {
 
 	// Cancel a touch only while a gesture holds a tile, so a swipe on no tile scrolls the profile page. The joined room's
 	// canvas sets `touch-action: none` instead (`App` in `sup.tsx`), which keeps its background swipes from the browser.
+	// Only fingers that began on the canvas count, not one holding a game's buttons.
 	#onTouchStart(e: TouchEvent) {
-		if (this.#gesture.touchStart(this.#fingers(e.touches))) e.preventDefault();
+		const fingers = this.#fingers(e.targetTouches);
+		if (this.#gesture.touchStart(fingers)) e.preventDefault();
+		// A second finger pinches, and one on no tile is a thumb that missed the game's buttons, which must not end it.
+		const tile = this.#gesture.dragging;
+		if (fingers.length === 1 && tile) this.#press(tile, fingers[0].point);
+		else this.#tap = undefined;
 	}
 
 	#onTouchMove(e: TouchEvent) {
-		if (this.#gesture.touchMove(this.#fingers(e.touches))) e.preventDefault();
+		const fingers = this.#fingers(e.targetTouches);
+		if (this.#gesture.touchMove(fingers)) e.preventDefault();
+		if (fingers.length === 1) this.#wander(fingers[0].point);
 	}
 
 	#onTouchEnd(e: TouchEvent) {
 		const ended = Array.from(e.changedTouches, (touch) => touch.identifier);
-		this.#release(this.#gesture.touchEnd(ended, this.#fingers(e.touches)));
+		this.#release(this.#gesture.touchEnd(ended, this.#fingers(e.targetTouches)));
 
 		// Cancel the last finger's lift even when no tile was held, so a tap on the canvas sends no emulated mouse
 		// events: they would leave a ghost cursor for peers. Scrolling has started by then, which cancels nothing.
-		if (e.touches.length === 0 && e.cancelable) e.preventDefault();
+		if (e.targetTouches.length === 0 && e.cancelable) e.preventDefault();
+		if (e.targetTouches.length === 0) this.#play("touch");
 	}
 
 	#onTouchCancel() {
+		this.#tap = undefined;
 		this.#release(this.#gesture.touchCancel());
 	}
 
@@ -463,8 +514,9 @@ export class Space {
 					force = force.mult(10);
 				}
 
-				a.velocity = a.velocity.add(force);
-				b.velocity = b.velocity.sub(force);
+				// A game being played stays clear of its touch buttons, so only the other tile gives way.
+				if (!playing(a)) a.velocity = a.velocity.add(force);
+				if (!playing(b)) b.velocity = b.velocity.sub(force);
 			}
 		}
 	}
@@ -556,10 +608,15 @@ export class Space {
 	}
 }
 
+// Whether `tile` is a game the visitor is playing.
+function playing(tile: Broadcast): boolean {
+	return tile.source.role === "game" && !!tile.source.input.peek();
+}
+
 // The handle a window publishes for peers to address its moves, if it takes any.
 function handleOf(broadcast: Broadcast, effect: Effect): string | undefined {
 	const source = broadcast.source;
-	if (source.role === "watch") return effect.get(source.location.window.handle);
+	if (source.role !== "publish") return effect.get(source.location.window.handle);
 	return effect.get(source.location.window.movable) ? effect.get(source.location.window.handle) : undefined;
 }
 

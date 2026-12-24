@@ -173,7 +173,8 @@ function Details(props: {
 		const choices: Choice[] = [];
 		for (const broadcast of effect.get(props.room.space.ordered)) {
 			const source = broadcast.source;
-			if (!Stream.pasteable(broadcast.path)) continue;
+			// The game streams from outside the room, where the room's tokens can't reach it.
+			if (source.role === "game" || !Stream.pasteable(broadcast.path)) continue;
 
 			const media =
 				source.role === "watch"

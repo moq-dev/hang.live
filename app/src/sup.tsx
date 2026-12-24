@@ -13,6 +13,7 @@ import WebLayout from "./layout/web";
 import { PreviewRoom } from "./preview";
 import { Room } from "./room";
 import type { Canvas } from "./room/canvas";
+import { DEMO } from "./room/game";
 import { Local } from "./room/local";
 import { solid } from "./util/solid";
 
@@ -101,6 +102,7 @@ function App(props: {
 		local: props.local,
 		sound: props.sound,
 		connection: props.connection,
+		demo: DEMO,
 	});
 	onCleanup(() => room.close());
 

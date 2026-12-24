@@ -15,7 +15,7 @@ export class Textures {
 	/** The avatar shown without video. */
 	avatar: WebGLTexture;
 
-	constructor(context: GLContext) {
+	constructor(context: GLContext, pixelated = false) {
 		const gl = context.gl;
 		this.gl = gl;
 		this.frame = gl.createTexture();
@@ -29,7 +29,7 @@ export class Textures {
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, pixelated ? gl.NEAREST : gl.LINEAR);
 		}
 		gl.bindTexture(gl.TEXTURE_2D, null);
 	}
@@ -80,7 +80,8 @@ export class Video {
 		// Set up texture upload effects
 		this.broadcast.signals.run(this.#runTextures.bind(this));
 		this.broadcast.signals.run(this.#runFrame.bind(this));
-		this.broadcast.signals.run(this.#runAvatar.bind(this));
+		// A game is nobody, so it stays black until its first frame.
+		if (broadcast.source.role !== "game") this.broadcast.signals.run(this.#runAvatar.bind(this));
 		this.broadcast.signals.run(this.#runTargetSize.bind(this));
 
 		this.broadcast.signals.run(this.#runRenderSize.bind(this));
@@ -91,7 +92,7 @@ export class Video {
 		const context = effect.get(this.broadcast.canvas.context);
 		if (!context) return;
 
-		const textures = new Textures(context);
+		const textures = new Textures(context, this.broadcast.source.role === "game");
 		effect.cleanup(() => textures.close());
 		effect.set(this.textures, textures);
 	}
@@ -159,6 +160,8 @@ export class Video {
 
 	#runFrame(effect: Effect) {
 		const frame = effect.get(this.broadcast.source.video.frame);
+		// With no avatar to fall back to, a game holds its last picture through a brief gap.
+		if (!frame && this.broadcast.source.role === "game") return;
 
 		if (!!frame !== this.frameActive) {
 			this.#frameTransition = timestamp();

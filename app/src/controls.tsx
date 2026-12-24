@@ -82,10 +82,11 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 				`}
 			</style>
 
+			{/* These sit above what floats over the tiles (`Broadcast.overlay`), which would cover an open menu. */}
 			{/* Left: Publish section */}
 			<div
 				ref={publishRef}
-				class="fixed bottom-0 left-0 z-[11] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
+				class="fixed bottom-0 left-0 z-[901] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
 				style={{
 					width: mobile() && expandedSection() === "publish" ? "100vw" : "fit-content",
 					opacity: mobile() && expandedSection() && expandedSection() !== "publish" ? "0" : "1",
@@ -149,7 +150,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 
 			{/* Center: Chat */}
 			<div
-				class="fixed bottom-0 left-1/2 z-[10] -translate-x-1/2 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out flex items-end"
+				class="fixed bottom-0 left-1/2 z-[900] -translate-x-1/2 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out flex items-end"
 				style={{
 					opacity: mobile() && expandedSection() ? "0" : "1",
 					"pointer-events": mobile() && expandedSection() ? "none" : "auto",
@@ -161,7 +162,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 			{/* Right: Settings section */}
 			<div
 				ref={settingsRef}
-				class="fixed bottom-0 right-0 z-[11] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
+				class="fixed bottom-0 right-0 z-[901] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
 				style={{
 					width: mobile() && expandedSection() === "settings" ? "100vw" : "fit-content",
 					"justify-content": mobile() && expandedSection() === "settings" ? "flex-end" : "flex-start",

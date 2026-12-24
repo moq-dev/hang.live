@@ -1,6 +1,7 @@
 import * as Clock from "@moq/clock";
 import { Effect, Signal } from "@moq/signals";
 import Settings from "../settings";
+import { animate } from "./animate";
 import { type Bounds, Vector } from "./geometry";
 import { BackgroundRenderer } from "./gl/background";
 import { Camera } from "./gl/camera";
@@ -168,18 +169,13 @@ export class Canvas {
 				return;
 			}
 
-			let cancel: number;
-			const render = (now: DOMHighResTimeStamp) => {
+			animate(effect, (now) => {
 				try {
 					draw(now);
 				} catch (err) {
 					console.error("render error", err);
 				}
-				cancel = requestAnimationFrame(render);
-			};
-
-			cancel = requestAnimationFrame(render);
-			effect.cleanup(() => cancelAnimationFrame(cancel));
+			});
 		});
 	}
 

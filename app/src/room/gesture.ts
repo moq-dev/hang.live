@@ -22,9 +22,9 @@ export type Local = {
 	location: { window: Pick<LocationFields["window"], "position">; peers: LocationFields["peers"] };
 };
 
-/** A remote peer's broadcast, which we move by asking its peer. */
+/** A remote peer's broadcast, which we move by asking its peer, or a game, which no peer owns. */
 export type Remote = {
-	role: "watch";
+	role: "watch" | "game";
 	location: { window: Pick<LocationFields["window"], "position" | "handle" | "applied"> };
 	/** Whether the peer publishes its location; a tile from a tool outside Hang, such as OBS, moves only locally. */
 	located: Getter<boolean>;
