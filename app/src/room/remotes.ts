@@ -64,7 +64,7 @@ export class Remotes {
 			});
 		});
 
-		// Hang names the user only on the camera.
+		// The screen names itself, such as "Ada's Screen (screen)", so the user's name comes only from the camera.
 		effect.run((effect) => {
 			const path = effect.get(participant.screen);
 			if (path) this.#watch(effect, path);

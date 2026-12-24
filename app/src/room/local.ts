@@ -1,7 +1,7 @@
 import * as Clock from "@moq/clock";
 import * as Moq from "@moq/net";
 import * as Publish from "@moq/publish";
-import { Local as RoomLocal } from "@moq/room";
+import { Metadata, Local as RoomLocal } from "@moq/room";
 import { Effect, type Getter, Signal } from "@moq/signals";
 import Settings from "../settings";
 import { type ChatFields, chatFields, type LocationFields, locationFields, serveExtras } from "./metadata";
@@ -69,7 +69,19 @@ export class Local {
 		});
 		this.#signals.cleanup(() => this.camera.close());
 
-		const shareName = new Signal<string | undefined>(undefined);
+		const shareUser = {
+			...this.core.user,
+			name: this.#signals.computed((effect) => {
+				const name = effect.get(this.core.user.name);
+				return name && `${name.endsWith("s") ? `${name}'` : `${name}'s`} Screen (screen)`;
+			}),
+		};
+		// `@moq/room` names the user only on the camera, and viewers label each tile from its own broadcast.
+		const shareMetadata = Metadata.serve(this.core.screen.broadcast, {
+			user: shareUser,
+			preview: this.core.out.preview,
+		});
+		this.#signals.cleanup(() => shareMetadata.close());
 		this.share = new HangLocalSource({
 			connection: props.connection,
 			broadcast: this.core.screen.broadcast,
@@ -78,10 +90,7 @@ export class Local {
 			audioRoot: this.core.screen.audio.root,
 			videoSource: this.#signals.computed((effect) => effect.get(this.screen.out.source)?.video),
 			audioSource: this.#signals.computed((effect) => effect.get(this.screen.out.source)?.audio),
-			user: {
-				name: shareName,
-				avatar: this.core.user.avatar,
-			},
+			user: shareUser,
 			flip: false,
 			enabled: this.core.screen.enabled,
 		});
@@ -94,12 +103,6 @@ export class Local {
 			effect.timer(() => {
 				this.camera.chat.message.latest.set("");
 			}, Clock.Duration.millis(10000));
-		});
-
-		this.#signals.run((effect) => {
-			const name = effect.get(Settings.account.name);
-			if (!name) return;
-			shareName.set(`${name.endsWith("s") ? `${name}' Screen` : `${name}'s Screen`} (screen)`);
 		});
 	}
 

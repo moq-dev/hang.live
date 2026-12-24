@@ -556,6 +556,40 @@ Test.test(
 	90_000,
 );
 
+Test.test(
+	"viewers label a screen share with its owner's name",
+	async () => {
+		// Fake UI also accepts the screen picker.
+		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
+		try {
+			const join = async (name: string) => {
+				const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
+				await page.addInitScript((name) => localStorage.setItem("settings.account.name", name), name);
+				const url = new URL("test/room.html", base);
+				url.searchParams.set("relay", relayUrl);
+				url.searchParams.set("name", `share-${name}`);
+				await page.goto(url.href);
+				return page;
+			};
+			const ada = await join("Ada");
+			const bob = await join("Bob");
+			await ada.evaluate(() => window.roomTest.share());
+			// Labels stay transparent until hovered, so wait for the text rather than for it to be visible.
+			await bob
+				.getByText("Ada's Screen (screen)", { exact: true })
+				.first()
+				.waitFor({ state: "attached", timeout: 15_000 });
+			for (const page of [ada, bob]) await page.evaluate(() => window.roomTest.close());
+		} catch (error) {
+			console.error(relayLog);
+			throw error;
+		} finally {
+			await browser.close();
+		}
+	},
+	60_000,
+);
+
 // The budget includes launching Chromium, which a loaded host can stretch past bun's 5 s default.
 Test.test(
 	"a browser without WebGL2 gets the room page's fallback",

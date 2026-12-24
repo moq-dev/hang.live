@@ -115,6 +115,9 @@ const harness = {
 	camera(enabled: boolean) {
 		Settings.camera.enabled.set(enabled);
 	},
+	share() {
+		local.core.screen.enabled.set(true);
+	},
 	device(id: string) {
 		Settings.camera.device.set(id);
 	},
