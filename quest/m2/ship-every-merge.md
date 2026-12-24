@@ -1,24 +1,23 @@
-# [L] Ship every merge to production and delete staging
+# [S] Check the first deploy from main and delete staging
 
 ## Goal
 
-A merge to `main` reaches `hang.live` only after every version it serves on the way passed `just smoke` from two browsers before any visitor got it, and nothing of staging, the `release` branch, or the release gate remains. If that check cannot run on an unreleased version, nothing changes and the measurements go to the maintainer.
+`hang.live` serves a build that a merge to `main` deployed, checked before any visitor got it, and nothing of staging, the `release` branch, or the release gate remains.
 
 ## Plan
 
-Decided 2026-12-23 (maintainer, `/quest-yolo`): ✅ try it on one version, then switch if the check passes there (rejected: ask again after the trial, keep staging and releases). This reverses the 2026-11-26 split, made while Hang still had accounts and a database.
+Decided 2026-12-23 (maintainer, `/quest-yolo`): ✅ ship every merge to production and delete staging, after a trial proved two browsers can join through a version's own URL (rejected: keep staging and releases). [#237](https://github.com/moq-dev/hang.live/pull/237) made the switch and holds the trial's numbers; what is left could only follow its merge.
 
-Trial first, changing nothing visitors see:
+Run `wrangler` as `bun wrangler` in `app/` inside `nix develop`, with `CLOUDFLARE_API_TOKEN` from `cloudflare-hang-staging` in `bws`. In order:
 
-- Upload `main` to `hang-live` without traffic (`wrangler versions upload`) and run `just smoke` on its [Version URL](https://developers.cloudflare.com/workers/versions-and-deployments/version-urls/). The version needs `RELAY_SECRET`: the key is `hang-live-relay-key` in `bws` (project `Deploy`), and `hang-live` had no script when it last deployed, so attach the secret to the uploaded version instead of deploying one just to hold it.
-- Two browsers must join through the production relay from that URL. Measure the time from merge to live against today's staging deploy (about 120 s).
-
-If it passes, in the same PR:
-
-- `just ship` keeps its two steps, since a new page served before its assets have spread fails to load: first the live page with both builds' assets and the new Worker, then the new page. Upload both versions without traffic, run `just smoke` on each one's Version URL, and only then move traffic to the first and, once it has spread, the second. Keep printing the rollback command.
-- `main` deploys production, so the `live` GitHub environment admits `main` instead of `release`. Keep its token out of install and build steps, as `deploy.yml` does now.
-- Production smoke runs `main`'s smoke.
-- Delete `release-gate.yml`, `check.yml`, the `just release` recipe, the `staging` environment in `app/wrangler.jsonc`, the staging parts of `deploy.yml`, and the Releases docs they leave behind.
-- After the first production deploy from `main` passes, delete the `hang-staging` Worker with `new.hang.live`, the `staging` GitHub environment, the `release` branch and its ruleset, and the `hang.live staging` project on `cdn.kixel.wtf`.
-
-A tab open since the last release still renews through `api.hang.live`, so leave both API Workers alone: [their retirement](/quest/m2/merge-api-into-app-worker.md) follows this.
+1. Before the merge, the `live` GitHub environment was opened to `main`, which the first deploy needs. Check: `gh api repos/moq-dev/hang.live/environments/live/deployment-branch-policies` lists `main`. If not, add it with `gh api -X POST` to the same path, `-f name=main -f type=branch`, and run `gh workflow run deploy.yml`.
+2. Check the first deploy: the `Deploy` run of the merge (or of a later one, since a run `main` has moved past skips itself) is green and its log ends in `Deployed.`; `curl https://hang.live/deploy.txt` answers one line starting with a number, not a page; `just smoke https://hang.live` passes; and `curl -X POST -d '{}' https://hang.live/room/hang-smoke-check/join` answers a `cdn.moq.dev` relay, which only the app's own Worker does.
+   - If the run failed, its last error says what visitors get. `no visitor has a new version` means `hang.live` is untouched. A version without a URL needs `wrangler triggers deploy --env live`; one without `RELAY_SECRET` needs `wrangler versions secret put RELAY_SECRET --env live`, fed `hang-live-relay-key` from `bws` on stdin. Then run `gh workflow run deploy.yml`.
+   - To roll back: `gh workflow disable deploy.yml`, then `gh run cancel <id>` for each run `gh run list --workflow deploy.yml` shows unfinished, so neither a queued run nor the next merge deploys over it. Once they stopped, `wrangler rollback 56c13fad-95b3-4539-b4fd-17dc61fe66e3 --env live --yes`. That build signs through `api.hang.live`, so it needs that Worker. Stop there and leave staging and `release` until a deploy from `main` passes.
+3. Once that deploy passed, delete, looking at each first:
+   - the `Release branch` ruleset, then the branch it protects: `gh api -X DELETE repos/moq-dev/hang.live/rulesets/28228633`, `gh api -X DELETE repos/moq-dev/hang.live/git/refs/heads/release`. It holds nothing `main` lacks but merge commits: `git log --no-merges origin/main..origin/release` lists nothing.
+   - `release` from the `live` environment: `gh api -X DELETE repos/moq-dev/hang.live/environments/live/deployment-branch-policies/68491447`.
+   - the `staging` environment: `gh api -X DELETE repos/moq-dev/hang.live/environments/staging`.
+   - the `hang-staging` Worker, which takes `new.hang.live` with it: `wrangler delete --name hang-staging`. Check: `https://new.hang.live` no longer answers, and `https://hang.live` does. Leave `api-hang-staging` and `api-hang-live` alone: [their retirement](/quest/m2/merge-api-into-app-worker.md) follows this.
+   - the `hang.live staging` project (`p4155jsey318f`) in the dashboard of moq.pro's staging, whose relay is `cdn.kixel.wtf`, and then its key, `hang-staging-relay-key` in `bws`.
+4. Delete this quest.

@@ -42,154 +42,169 @@ build:
 smoke origin page="":
 	bun run --cwd app smoke "{{origin}}" "{{ if page == "" { "" } else { absolute_path(page) } }}"
 
-# Deploy the app and its Worker to an environment, staging or live, then check the deployed site.
-deploy env: (origin env) package (ship env)
-
-# Open the PRs that release main to production, merging release back into main first if main lacks any of it. Safe to rerun; `just release dry-run` changes nothing.
-release mode="":
-	#!/usr/bin/env bash
-	set -euo pipefail
-	run=()
-	case "{{mode}}" in "") ;; dry-run) run=(echo "would run:") ;; *) echo "error: usage: just release [dry-run]" >&2; exit 1 ;; esac
-	export GH_REPO=moq-dev/hang.live
-	# How many commits $2 has that $1 lacks.
-	lacks() { gh api "repos/$GH_REPO/compare/$1...$2" --jq .ahead_by; }
-	# The URL of the open PR from $1 into $2, if there is one, leaving out forks' branches of the same name.
-	pr() { gh pr list --head "$1" --base "$2" --json url,isCrossRepository --jq 'map(select(.isCrossRepository | not))[0].url // empty'; }
-	new=$(lacks release main)
-	if [ "$new" = 0 ]; then
-		echo "error: release already has all of main, so there is nothing to release" >&2
-		exit 1
-	fi
-	if [ "$(lacks main release)" != 0 ]; then
-		# The merge queue squashes every PR into main but one from this branch, and only a merge commit makes main contain release.
-		sync=quest-sync/stable-to-main
-		tip=$(gh api "repos/$GH_REPO/git/ref/heads/release" --jq .object.sha)
-		if [ -z "$(gh api "repos/$GH_REPO/git/matching-refs/heads/$sync" --jq ".[] | select(.ref == \"refs/heads/$sync\") | .ref")" ]; then
-			"${run[@]}" gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$sync" -f sha="$tip" --silent
-		elif [ "$(lacks "$sync" release)" != 0 ]; then
-			# Only a fast-forward, so a conflict someone resolved on the branch is never lost.
-			"${run[@]}" gh api -X PATCH "repos/$GH_REPO/git/refs/heads/$sync" -f sha="$tip" -F force=false --silent
-		fi
-		url=$(pr "$sync" main)
-		if [ -z "$url" ]; then
-			"${run[@]}" gh pr create --head "$sync" --base main --title "chore: merge release into main" \
-				--body "Brings the release branch's commits back into main, which the next release needs. Land it with \`quest merge\`, which keeps this branch's merge commit."
-		else
-			echo "$url"
-		fi
-		echo "Land the PR into main first; the release PR below then updates itself."
-	fi
-	url=$(pr main release)
-	if [ -z "$url" ]; then
-		"${run[@]}" gh pr create --head main --base release --title "chore: release $(date -u +%F)" \
-			--body "Deploys main to https://hang.live: https://github.com/$GH_REPO/compare/release...main"
-	else
-		echo "$url"
-	fi
-	echo "Once Check and Release gate pass, merge the release PR with a merge commit (gh pr merge --merge), which deploys production."
-
-# Print the origin of an environment, staging or live.
-[private]
-origin env:
-	@case "{{env}}" in staging) echo https://new.hang.live ;; live) echo https://hang.live ;; *) echo "error: deploy to staging or live, not {{env}}" >&2; exit 1 ;; esac
+# Deploy the app and its Worker to https://hang.live, then check it.
+deploy: package ship
 
 # Build the app, without credentials or deploying anything.
 package:
 	just app lfs
 	just app build
-	@# The next deploy reads this list from the live site to keep this release's assets beside its own.
+	@# The next deploy reads these from the live site: the assets to keep beside its own, and the commit whose smoke the page passes.
 	ls -1 app/dist/assets > app/dist/release.txt
+	git rev-parse HEAD > app/dist/commit.txt
 
-# Deploy the packaged app and its Worker to an environment, then check the deployed site.
-ship env:
+# No visitor gets a version before two browsers joined a room through it. Failures say whether anything changed.
+# Deploy the packaged app and its Worker to https://hang.live, then check it.
+ship:
 	#!/usr/bin/env bash
 	set -euo pipefail
-	origin=$(just origin "{{env}}")
+	origin=https://hang.live
+	export WRANGLER_HIDE_BANNER=true
 	# Without a token Wrangler falls back to an interactive login, whose default scopes include billing access.
 	: "${CLOUDFLARE_API_TOKEN:?error: export the deploy CLOUDFLARE_API_TOKEN before deploying}"
-	if [ ! -s app/dist/release.txt ]; then
-		echo "error: app/dist has no release.txt; run just package" >&2
+	if [ ! -s app/dist/release.txt ] || [ ! -s app/dist/commit.txt ]; then
+		echo "error: app/dist has no release.txt or commit.txt; run just package" >&2
 		exit 1
 	fi
-	trap 'echo "error: deploying {{env}} failed before anything changed" >&2' ERR
+	# Print the version every visitor gets.
+	live() {
+		(cd app && bun wrangler deployments status --env live --json) | bun -e '
+			const { versions } = JSON.parse(await Bun.stdin.text());
+			if (versions?.length !== 1 || versions[0].percentage !== 100) throw new Error(`expected one version at 100%, got ${JSON.stringify(versions)}`);
+			console.log(versions[0].version_id);
+		'
+	}
 	# This may deploy twice, so name the version to roll back to instead of leaving it to Wrangler's default.
-	previous=$(cd app && bun wrangler deployments status --env "{{env}}" --json | bun -e '
-		const { versions } = JSON.parse(await Bun.stdin.text());
-		if (versions?.length !== 1 || versions[0].percentage !== 100) throw new Error(`expected one version at 100%, got ${JSON.stringify(versions)}`);
-		console.log(versions[0].version_id);
-	')
+	previous=$(live)
+	rollback="(cd app && bun wrangler rollback $previous --env live)"
+	# The version this deploy last left live, and the one it is replacing that with.
+	current=$previous
+	next=$previous
+	work=$(mktemp -d)
+	# Every failure ends by saying what visitors get and what to do. CI's deploys take turns, but one by hand or a rollback
+	# can land during another, and its version must not be rolled back or replaced by this one.
+	finish() {
+		local code=$? now
+		rm -rf "$work"
+		[ $code != 0 ] || return 0
+		now=$(live) || now=$next
+		if [ "$now" != "$current" ] && [ "$now" != "$next" ]; then
+			echo "error: this deploy stopped because another deploy or a rollback made version $now live; it stays live until you deploy again" >&2
+		elif [ "$now" = "$previous" ]; then
+			echo "error: the deploy failed; no visitor has a new version" >&2
+		else
+			echo "error: the deploy failed; visitors may have a new version, so roll back with: $rollback" >&2
+		fi
+	}
+	trap finish EXIT
 	# While a deploy spreads, Cloudflare answers each request from the previous or the new app version, and a version
 	# answers a file it lacks with index.html. So ship the live release's assets beside this build's, for the pages
 	# the live site already served, and below, this build's assets beside the live page before switching the page.
 	# Content-hashed names never collide, and this build wins the few that are not hashed.
 	stage=false
-	live=$(mktemp -d)
-	trap 'rm -rf "$live"' EXIT
-	curl -fsS -o "$live/index.html" "$origin/"
-	curl -fsS -o "$live/release.txt" "$origin/release.txt"
-	if cmp -s "$live/release.txt" "$live/index.html"; then
-		echo "error: $origin/release.txt answers with the page instead of the live release's asset list, so this deploy would break pages already open; roll back to an app Worker version that serves it with: (cd app && bun wrangler rollback <version-id> --env {{env}})" >&2
+	mkdir "$work/live"
+	for file in index.html release.txt commit.txt; do
+		curl -fsS -o "$work/live/$file" "$origin/${file#index.html}"
+	done
+	if cmp -s "$work/live/release.txt" "$work/live/index.html"; then
+		echo "error: $origin/release.txt answers with the page instead of the live release's asset list, so this deploy would break pages already open; roll back to an app Worker version that serves it with: (cd app && bun wrangler rollback <version-id> --env live)" >&2
 		exit 1
 	fi
 	# Until an earlier deploy finishes spreading, the page and the list can come from different releases.
-	if ! grep -qxF "$(sed -n 's/.*<script type="module"[^>]* src="\/assets\/\([^"]*\)".*/\1/p' "$live/index.html")" "$live/release.txt"; then
+	if ! grep -qxF "$(sed -n 's/.*<script type="module"[^>]* src="\/assets\/\([^"]*\)".*/\1/p' "$work/live/index.html")" "$work/live/release.txt"; then
 		echo "error: $origin serves a page whose script its release.txt does not list; deploy again once the last deploy finished spreading" >&2
 		exit 1
 	fi
-	if grep -qvxFf "$live/release.txt" app/dist/release.txt; then stage=true; fi
+	# The live page answers to the smoke it shipped with, since this build's may expect UI only this build has. The site only
+	# names a commit, and only one this checkout already contains runs. For any other, this build's smoke has to do.
+	smoke=app/test/smoke.ts
+	commit=$(cat "$work/live/commit.txt")
+	if [[ "$commit" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$commit" HEAD; then
+		git archive "$commit" app/test | tar -x -C "$work"
+		smoke=$work/app/test/smoke.ts
+	fi
+	if grep -qvxFf "$work/live/release.txt" app/dist/release.txt; then stage=true; fi
 	while IFS= read -r name; do
 		if ! [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
 			echo "error: $origin/release.txt names an invalid asset: $name" >&2
 			exit 1
 		fi
 		[ -e "app/dist/assets/$name" ] && continue
-		curl -fsS -o "$live/asset" "$origin/assets/$name"
-		if cmp -s "$live/asset" "$live/index.html"; then
+		curl -fsS -o "$work/asset" "$origin/assets/$name"
+		if cmp -s "$work/asset" "$work/live/index.html"; then
 			echo "error: $origin/assets/$name is missing from the live site" >&2
 			exit 1
 		fi
-		mv "$live/asset" "app/dist/assets/$name"
-	done < "$live/release.txt"
+		mv "$work/asset" "app/dist/assets/$name"
+	done < "$work/live/release.txt"
 	# Only this deploy's version answers with this file, even when the Worker is all that changed.
 	id="$(date +%s)-$$"
 	echo "$id" > app/dist/deploy.txt
-	# Wrangler refuses the upload when the Worker lacks a secret wrangler.jsonc requires.
-	trap 'echo "error: deploying {{env}} failed; if the output above shows it uploaded a version, roll back with: (cd app && bun wrangler rollback $previous --env {{env}})" >&2' ERR
-	# Without an asset the live release lacks, the live site already serves all that the new page needs. The live
-	# release.txt stays, since it lists the page's release. This already switches the Worker, which must serve the live page too.
-	if [ "$stage" = true ]; then
-		cp -r app/dist "$live/dist"
-		cp "$live/index.html" "$live/release.txt" "$live/dist/"
-		echo "$id assets" > "$live/dist/deploy.txt"
-		(cd app && bun wrangler deploy --env "{{env}}" --assets "$live/dist")
-		bun scripts/spread.ts "$origin/deploy.txt" "$live/dist/deploy.txt"
-	fi
-	(cd app && bun wrangler deploy --env "{{env}}")
-	trap - ERR
-	just verify "{{env}}" "$previous"
 
-# Failures name `previous`, the version to roll back to.
-# Check that an environment serves the version `just ship` last deployed from this checkout, then smoke-join it.
-verify env previous="<version-id>":
-	#!/usr/bin/env bash
-	set -euo pipefail
-	# This only prints the rollback command for the operator to run, never runs it, so the deploy token stays out of the smoke and its browsers.
-	unset CLOUDFLARE_API_TOKEN
-	origin=$(just origin "{{env}}")
-	rollback="(cd app && bun wrangler rollback {{previous}} --env {{env}})"
+	# Run smoke $1 on URL $2, which must serve page $3. It is not given the deploy token, and finds Playwright in the app's packages.
+	join() {
+		env -u CLOUDFLARE_API_TOKEN NODE_PATH="$PWD/app/node_modules" bun "$1" "$2" "$3"
+	}
+	# Upload site directory $2 as version $1, which gets no traffic, and wait for its own URL.
+	upload() {
+		local name=$1 dist=$2
+		(cd app && WRANGLER_OUTPUT_FILE_PATH="$work/$name.json" bun wrangler versions upload --env live --assets "$dist" --message "$name of $(git rev-parse --short HEAD)")
+		bun -e '
+			const lines = (await Bun.file(process.argv[1]).text()).trim().split("\n").map((line) => JSON.parse(line));
+			const { version_id, preview_url } = lines.find(({ type }) => type === "version-upload");
+			if (!preview_url) throw new Error("the version has no URL to check; turn them on with: (cd app && bun wrangler triggers deploy --env live)");
+			await Bun.write(process.argv[2], version_id);
+			await Bun.write(process.argv[3], preview_url);
+		' "$work/$name.json" "$work/$name.id" "$work/$name.url"
+		bun scripts/spread.ts "$(cat "$work/$name.url")/deploy.txt" "$dist/deploy.txt"
+	}
+	# Send every visitor to version $1, and wait until all of them get it, unless someone else's version replaces it.
+	serve() {
+		[ "$(live)" = "$current" ]
+		next=$(cat "$work/$1.id")
+		(cd app && bun wrangler versions deploy "$next@100" --env live --yes)
+		current=$next
+		for _ in {1..10}; do
+			if bun scripts/spread.ts "$origin/deploy.txt" "$2/deploy.txt" 30; then return; fi
+			[ "$(live)" = "$current" ]
+		done
+		return 1
+	}
+
+	# Without an asset the live release lacks, the live site already serves all that the new page needs. The live
+	# release.txt and commit.txt stay, since they describe the page's release. This already switches the Worker, which must
+	# serve the live page too.
+	if [ "$stage" = true ]; then
+		cp -r app/dist "$work/assets"
+		cp "$work/live/"* "$work/assets/"
+		echo "$id assets" > "$work/assets/deploy.txt"
+		upload assets "$work/assets"
+		if ! join "$smoke" "$(cat "$work/assets.url")" "$work/live/index.html"; then
+			if join "$smoke" "$origin" "$work/live/index.html"; then
+				echo "error: the live page works on $origin but not with this build's Worker and assets" >&2
+				exit 1
+			fi
+			# A live page that is already broken, such as by a relay update, must not hold back its fix.
+			echo "The live page fails on $origin too, so skip it and switch straight to the new page, which may take a reload to load until it spread." >&2
+			stage=false
+		fi
+	fi
+	upload page "$PWD/app/dist"
+	join app/test/smoke.ts "$(cat "$work/page.url")" "$PWD/app/dist/index.html"
+
+	if [ "$stage" = true ]; then serve assets "$work/assets"; fi
+	serve page "$PWD/app/dist"
+
+	# Every answer comes from this version, so only exact bytes prove its page, since the single-page fallback answers any missing path.
 	bundle=$(sed -n 's/.*<script type="module"[^>]* src="\([^"]*\)".*/\1/p' app/dist/index.html)
-	if [ -z "$bundle" ]; then
-		echo "error: app/dist/index.html names no module script; roll back with: $rollback" >&2
+	if [ -z "$bundle" ] || ! curl -fsS "$origin/" | cmp - app/dist/index.html || ! curl -fsS "$origin$bundle" | cmp - "app/dist$bundle"; then
+		echo "error: $origin does not serve this build" >&2
 		exit 1
 	fi
-	# Once every answer comes from this version, only exact bytes prove its page, since the single-page fallback answers any missing path.
-	if ! bun scripts/spread.ts "$origin/deploy.txt" app/dist/deploy.txt || ! curl -fsS "$origin/" | cmp - app/dist/index.html || ! curl -fsS "$origin$bundle" | cmp - "app/dist$bundle"; then
-		echo "error: $origin does not serve this build; roll back with: $rollback" >&2
+	# This version passed the smoke on its own URL, so a failed join here may be the relay's, not the deploy's.
+	if ! join app/test/smoke.ts "$origin" "$PWD/app/dist/index.html"; then
+		echo "error: $origin serves this build, but two browsers could not join a room; check the relay before rolling back" >&2
 		exit 1
 	fi
-	# The site serves this build, so a failed join may be the relay's (or its trust of this env's key), not the deploy's.
-	if ! just smoke "$origin" app/dist/index.html; then
-		echo "error: {{env}} serves this build, but two browsers could not join a room; check the app, its Worker, and the relay before rolling back with: $rollback" >&2
-		exit 1
-	fi
+	[ "$(live)" = "$current" ]
+	echo "Deployed. To undo it: $rollback"

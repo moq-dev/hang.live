@@ -1,5 +1,5 @@
 // Waits until a URL answers with a file's exact bytes from everywhere this machine reaches, as `just ship` needs
-// before it publishes a page naming a new asset: bun scripts/spread.ts <url> <file>
+// before it publishes a page naming a new asset: bun scripts/spread.ts <url> <file> [seconds before giving up]
 //
 // Cloudflare gives no signal that a deployment finished spreading, and until then the machines of even one location
 // answer from the old and new versions side by side. Each request opens its own connection, so it can reach another
@@ -9,11 +9,10 @@
 const STREAK = 100;
 // Requests in flight at once, few enough that Cloudflare does not reset them as a flood.
 const PARALLEL = 4;
-// Cloudflare documents "a few seconds", but new.hang.live took 10 to 56 s, so allow several times that before giving up.
-const DEADLINE = 300_000;
-
-const [url, path] = process.argv.slice(2);
-if (!url || !path) throw new Error("usage: bun scripts/spread.ts <url> <file>");
+// Cloudflare documents "a few seconds", but new.hang.live took up to 56 s, so by default allow several times that.
+const [url, path, seconds = "300"] = process.argv.slice(2);
+const DEADLINE = Number(seconds) * 1000;
+if (!url || !path) throw new Error("usage: bun scripts/spread.ts <url> <file> [seconds]");
 const expected = await Bun.file(path).bytes();
 
 const start = performance.now();
@@ -48,9 +47,9 @@ async function poll(): Promise<void> {
 }
 
 await Promise.all(Array.from({ length: PARALLEL }, poll));
-const seconds = Math.round((performance.now() - start) / 1000);
+const took = Math.round((performance.now() - start) / 1000);
 if (streak < STREAK) {
-	console.error(`error: ${url} still did not always serve ${path} after ${seconds} s; last other answer: ${last}`);
+	console.error(`${url} still did not always serve ${path} after ${took} s; last other answer: ${last}`);
 	process.exit(1);
 }
-console.info(`${url} serves ${path} everywhere this machine reaches (${seconds} s, ${stale} stale answers)`);
+console.info(`${url} serves ${path} everywhere this machine reaches (${took} s, ${stale} stale answers)`);

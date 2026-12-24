@@ -56,8 +56,7 @@ In an existing checkout, run `git submodule update --init` first.
 | `just check` | Run quest validation, the unused-code and export-comment checks, type checks, linting, and tests |
 | `just fix` | Auto-fix formatting and lint issues |
 | `just build` | Build the app and its decoder assets |
-| `just deploy <env>` | Deploy the app and its Worker to `staging` or `live` by hand, then check the site |
-| `just release` | Open the PRs that release `main` to production |
+| `just deploy` | Deploy the app and its Worker to hang.live by hand, joining a room through each version before visitors get it |
 
 `just --list` shows the rest.
 

@@ -16,9 +16,13 @@ const expected = process.argv[3] ? await Bun.file(process.argv[3]).text() : unde
 const room = `hang-smoke-${crypto.randomUUID()}`;
 const url = new URL(`/@${room}`, origin);
 const TIMEOUT = 30_000;
-// How long a page may take to be this build's: `just verify` already waited for the deploy to spread, so only a
+// How long a page may take to be this build's: `just ship` already waited for the deploy to spread, so only a
 // machine it did not reach is still on the previous one.
 const PROPAGATION = 30_000;
+
+// Whether a page signs through api.hang.live, as only builds up to 2026-12-23 do, which also predate the list of names.
+// Delete this and what reads it with that API: quest/m2/merge-api-into-app-worker.md.
+let legacy = false;
 
 const errors: string[] = [];
 let current = "start";
@@ -54,6 +58,15 @@ async function open(browser: Playwright.Browser, name: string, target: URL): Pro
 		// A returning guest's saved name, so the other page can tell this one apart.
 		localStorage.setItem("settings.account.name", name);
 	}, name);
+	// `just ship` smokes the live page on a Version URL, whose origin api.hang.live refuses, so ask as hang.live's page would.
+	await page.route("https://api.hang.live/**", async (route) => {
+		legacy = true;
+		const response = await route.fetch({ headers: { ...route.request().headers(), origin: "https://hang.live" } });
+		await route.fulfill({
+			response,
+			headers: { ...response.headers(), "access-control-allow-origin": origin.origin },
+		});
+	});
 	let stale: Error | undefined;
 	if (expected !== undefined) {
 		// A location can serve either build until the deploy reaches all of its machines, so refetch the page
@@ -107,6 +120,7 @@ async function join(page: Playwright.Page): Promise<void> {
 
 // Waits until the room's screen-reader list names `other` and nobody else.
 async function lists(page: Playwright.Page, other: string): Promise<void> {
+	if (legacy) return await page.getByText(other, { exact: true }).first().waitFor();
 	const others = page.getByRole("list", { name: "Others in this hang", exact: true }).getByRole("listitem");
 	await others.and(page.getByText(other, { exact: true })).waitFor();
 	const names = await others.allTextContents();

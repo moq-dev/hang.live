@@ -20,7 +20,7 @@
     nixpkgs.follows = "quest/nixpkgs";
     flake-utils.follows = "moq/flake-utils";
     # moq's own pin, which the relay and decoder are built with, so a cold shell fetches one
-    # nixpkgs instead of two. Only this pin and the `Check` workflow use it.
+    # nixpkgs instead of two. Only the nixpkgs pin above uses it.
     quest.follows = "moq/quest";
   };
 

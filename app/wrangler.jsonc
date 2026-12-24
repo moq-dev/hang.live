@@ -7,6 +7,8 @@
 	"main": "worker/index.ts",
 	"compatibility_date": "2025-07-09",
 	"workers_dev": false,
+	// `just ship` joins a room through each version's own URL before any visitor gets it.
+	"preview_urls": true,
 
 	"observability": {
 		"logs": {
@@ -27,8 +29,8 @@
 		"port": 3000
 	},
 
-	// Vars and secrets do not inherit, so each environment repeats them. A deploy to a Worker without a required
-	// secret fails before it changes anything; set one with: bun wrangler secret put RELAY_SECRET --env <env>
+	// Vars and secrets do not inherit, so each environment repeats them. A new version takes its secrets from the last
+	// one uploaded, and without a required one the upload fails; set it with: bun wrangler versions secret put RELAY_SECRET --env live
 	"vars": {
 		"RELAY_URL": "http://localhost:4443",
 		"RELAY_PREFIX": "demo"
@@ -38,25 +40,8 @@
 	},
 
 	"env": {
-		// Staging, deployed from every merge to main, on moq.pro's staging relay.
-		"staging": {
-			"name": "hang-staging",
-			"account_id": "dd618f5dbd5da77b8296f1613c301f5c",
-			"route": {
-				"pattern": "new.hang.live",
-				"custom_domain": true
-			},
-			"vars": {
-				// The "hang.live staging" project on moq.pro's staging relay, whose key production's relay does not trust.
-				"RELAY_URL": "https://cdn.kixel.wtf",
-				"RELAY_PREFIX": "p4155jsey318f"
-			},
-			"secrets": {
-				"required": ["RELAY_SECRET"]
-			}
-		},
-
-		// Production environment configuration
+		// Production, deployed from every merge to main. `just ship` uploads only versions, so apply a change to the route
+		// or `preview_urls` with: bun wrangler triggers deploy --env live
 		"live": {
 			"name": "hang-live",
 			"account_id": "dd618f5dbd5da77b8296f1613c301f5c",

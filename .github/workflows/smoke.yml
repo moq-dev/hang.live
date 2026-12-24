@@ -9,7 +9,7 @@ on:
     inputs:
       ref:
         description: Branch, tag, or SHA whose smoke to run against production
-        default: release
+        default: main
 
 permissions:
   contents: read
@@ -37,9 +37,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The smoke that shipped with production, since main's may already expect unreleased UI;
-          # a dispatch may name a branch to try its smoke on this runner.
-          ref: ${{ inputs.ref || 'release' }}
+          # Every merge ships, so main's smoke is production's; a dispatch may name a branch to try its smoke on this runner.
+          ref: ${{ inputs.ref || 'main' }}
           # Bun's workspaces include the moq/ packages.
           submodules: recursive
           persist-credentials: false
@@ -56,7 +55,7 @@ jobs:
 
       # Only production's smoke speaks for production, not a dispatch naming another ref.
       - name: File or update the tracking issue
-        if: failure() && github.ref == 'refs/heads/main' && (inputs.ref || 'release') == 'release'
+        if: failure() && github.ref == 'refs/heads/main' && (inputs.ref || 'main') == 'main'
         # Only the issue steps hold the token, so no dependency `bun install` runs can use it.
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,7 +82,7 @@ jobs:
           fi
 
       - name: Close the tracking issue
-        if: success() && github.ref == 'refs/heads/main' && (inputs.ref || 'release') == 'release'
+        if: success() && github.ref == 'refs/heads/main' && (inputs.ref || 'main') == 'main'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
