@@ -45,6 +45,13 @@ bun run tsc --noEmit
 bun run biome check
 """
 
+# Emits each MoQ package's public declarations into its own ignored dist/, which nothing else reads.
+[tests.public-types]
+tier = "pr"
+after = ["deps"]
+paths = ["scripts/check-public-types.ts", "app/"]
+run = "bun scripts/check-public-types.ts"
+
 [tests.app-test]
 tier = "pr"
 after = ["deps"]

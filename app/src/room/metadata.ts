@@ -555,15 +555,13 @@ function subscribeMessages(
 	effect: Effect,
 	latest: Signal<string | undefined>,
 ): void {
+	// The default subscription starts at the newest window, so older ones are never replayed.
 	const track = broadcast.track(name).subscribe();
 	effect.cleanup(() => track.close());
 	effect.spawn(async () => {
 		const decoder = new Json.Window.Decoder<unknown>();
 		let shown: number | undefined;
 		try {
-			// Start at the newest window instead of replaying older ones.
-			const largest = await effect.race([track.largest()]);
-			if (largest) track.withRange({ start: { included: largest.group } });
 			const ordered = track.ordered();
 
 			for (;;) {

@@ -24,7 +24,7 @@
 	"scripts": {
 		"build": "bun run --cwd app build",
 		"dev": "just dev",
-		"check": "bun scripts/check-export-docs.ts && bun run --cwd app check",
+		"check": "bun scripts/check-export-docs.ts && bun run --cwd app check && bun scripts/check-public-types.ts",
 		"deploy": "just deploy"
 	},
 	"devDependencies": {

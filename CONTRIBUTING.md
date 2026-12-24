@@ -18,6 +18,10 @@ The Nix shell supports Linux and Apple Silicon macOS, matching MoQ.
 `just check` runs Quest validation, a check for unused files, exports, types,
 and dependencies (`fallow`), a check that every export in `app/src` and
 `app/worker` has a comment above it, TypeScript, Biome, and Worker, app, and media tests.
+TypeScript checks `app/` twice: against MoQ's source, and against the public
+declarations MoQ's packages publish (`scripts/check-public-types.ts`), so using
+an `@internal` or unexported MoQ symbol fails. Replace it with a public API, or
+add one upstream.
 `just check` and `just ci` run them as the tests in `quest.toml`, through
 `quest test`, which gates each one and skips any whose inputs match a pass
 recorded on this host. When a check reads a new file, add it to that test's

@@ -270,6 +270,44 @@ test("a late joiner applies only the newest retained chat message", async () => 
 	}
 });
 
+test("a late joiner does not replay older chat windows the publisher still holds", async () => {
+	const net = new Net.Broadcast.Producer();
+	const catalog = new Signal<ExtendedCatalog>({ hang: { messages: { track: Chat.TRACK } } });
+	// Hang's own chat track retains no superseded window, but a peer's may.
+	const track = net.createTrack(Chat.TRACK, { ...Chat.info(), maxAge: Clock.Duration.secs(60) });
+	if (!track) throw new Error(`${Chat.TRACK} already exists`);
+	for (const [index, text] of ["hi", "huh", "bye"].entries()) {
+		track
+			.appendGroup({
+				payload: new TextEncoder().encode(JSON.stringify({ offset: index, records: [text] })),
+				timestamp: Net.Time.Timestamp.fromMillis(index + 1),
+			})
+			.finish();
+	}
+
+	const extras = consumeExtras(
+		{
+			out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+		},
+		new Signal(true),
+	);
+	const seen: string[] = [];
+	const watcher = new Effect();
+	watcher.run((effect) => {
+		const msg = effect.get(extras.chat.message.latest);
+		if (msg) seen.push(msg);
+	});
+	try {
+		await flush();
+		expect(seen).toEqual(["bye"]);
+	} finally {
+		watcher.close();
+		extras.close();
+		track.close();
+		net.close();
+	}
+});
+
 test("a watcher shows only the newest chat message after a delivery gap", async () => {
 	const net = new Net.Broadcast.Producer();
 	const catalog = new Signal<ExtendedCatalog>({ hang: { messages: { track: Chat.TRACK } } });
