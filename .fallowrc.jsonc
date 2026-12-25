@@ -14,8 +14,7 @@
 	"ignoreDependencies": [
 		// dev/justfile runs it by name.
 		"concurrently",
-		// @iconify/tailwind4 in app/index.css loads these icon sets by name from `icon-[set--name]` classes.
-		"@iconify-json/material-symbols",
+		// @iconify/tailwind4 in app/index.css loads this icon set by name from `icon-[set--name]` classes.
 		"@iconify-json/mdi"
 	],
 	// The Nix dev shell provides these.

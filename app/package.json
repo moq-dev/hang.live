@@ -37,7 +37,6 @@
 		"@babel/core": "7.29.17",
 		"@babel/preset-typescript": "^7.29.17",
 		"@happy-dom/global-registrator": "21.0.4",
-		"@iconify-json/material-symbols": "^1.2.102",
 		"@iconify-json/mdi": "^1.2.3",
 		"@iconify/tailwind4": "^1.0.6",
 		"@tailwindcss/vite": "^4.3.5",
@@ -52,5 +51,5 @@
 		"vite-plugin-solid": "^2.11.17",
 		"wrangler": "^4.173.1"
 	},
-	"packageManager": "bun@1.4.4"
+	"packageManager": "bun@1.4.5"
 }

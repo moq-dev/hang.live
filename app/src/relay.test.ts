@@ -105,7 +105,7 @@ test("setting the wall clock back delays no renewal", async () => {
 
 test("the first sign failing throws at once", async () => {
 	const { sign } = signer([new Error("forbidden")]);
-	expect(renew(sign, new AbortController().signal).next()).rejects.toThrow("forbidden");
+	await expect(renew(sign, new AbortController().signal).next()).rejects.toThrow("forbidden");
 });
 
 test("a grant without a lifetime needs no renewal", async () => {
