@@ -98,8 +98,8 @@ work and `quest check` to validate it. Install
 [`quest`](https://github.com/kixel-ai/quest) once on the host (for example,
 `nix profile add github:kixel-ai/quest`); the dev shell in `flake.nix` does not
 bundle the CLI so it never shadows the host install. The flake's `quest` input
-follows moq's pin, so it moves with each MoQ update, and only supplies `nixpkgs`.
-Run
+follows moq's pin, so it moves with each MoQ update, and supplies `nixpkgs` and
+`lib.mkFlake`, which builds the dev shell, `nix fmt`, and `nix flake check`. Run
 `quest init` after upgrading when you want to refresh the skill stubs. There is
 no `CLAUDE.md`: Claude Code reads `AGENTS.md` itself, and a `CLAUDE.md` would
 stop it from loading `app/AGENTS.md`.

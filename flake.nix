@@ -18,73 +18,61 @@
     # quest's nixpkgs, so every repository's dev shell gets the same C compiler and mbx
     # shares build scripts, proc-macros, and the crates built on them across repositories.
     nixpkgs.follows = "quest/nixpkgs";
-    flake-utils.follows = "moq/flake-utils";
     # moq's own pin, which the relay and decoder are built with, so a cold shell fetches one
-    # nixpkgs instead of two. Only the nixpkgs pin above uses it.
+    # nixpkgs instead of two. Supplies `lib.mkFlake` below and the nixpkgs pin above.
     quest.follows = "moq/quest";
   };
 
   outputs =
     {
+      self,
       nixpkgs,
-      flake-utils,
+      quest,
       moq,
       ...
     }:
-    flake-utils.lib.eachSystem [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ] (
-      system:
-      let
-        pkgs = import nixpkgs { inherit system; };
-        # The browser tests launch only full Chromium.
-        PLAYWRIGHT_BROWSERS_PATH = "${
-          pkgs.playwright-driver.browsers.override {
+    quest.lib.mkFlake {
+      inherit self nixpkgs;
+      # The TypeScript preset adds its own tsc and Biome, whose versions differ from package.json's.
+      ts = false;
+      # Later quest pins pass more arguments, so keep the `...`.
+      perSystem =
+        {
+          pkgs,
+          system,
+          ...
+        }:
+        let
+          # The browser tests launch only full Chromium.
+          PLAYWRIGHT_BROWSERS_PATH = "${pkgs.playwright-driver.browsers.override {
             withFirefox = false;
             withWebkit = false;
             withChromiumHeadlessShell = false;
-          }
-        }";
-      in
-      {
-        devShells.default = pkgs.mkShell {
-          inherit PLAYWRIGHT_BROWSERS_PATH;
-          # Names the checkout's root, the nearest directory up holding flake.nix, so `quest test` runs
-          # its tasks here instead of entering the shell again, whose nested TMPDIR gives Chromium a
-          # socket path too long to bind.
-          shellHook = ''
-            QUEST_DEV_SHELL=$PWD
-            while [ ! -f "$QUEST_DEV_SHELL/flake.nix" ] && [ "$QUEST_DEV_SHELL" != / ]; do
-              QUEST_DEV_SHELL=$(dirname "$QUEST_DEV_SHELL")
-            done
-            if [ -f "$QUEST_DEV_SHELL/flake.nix" ]; then
-              export QUEST_DEV_SHELL
-            else
-              unset QUEST_DEV_SHELL
-            fi
-          '';
-          nativeBuildInputs = with pkgs; [
-            bun
-            # Wrangler's local dev server refuses to run under Bun, whose fetch()
-            # ignores Miniflare's dispatcher; `bun wrangler` picks Node from PATH.
-            nodejs_24
-            just
-            # moq's libav build, run by `just install`, takes its file lock through python3.
-            python3
-            # mkShell points DEVELOPER_DIR at Nix's Apple SDK, which breaks macOS's
-            # /usr/bin/git shim (it asks xcrun for git and finds none).
-            git
-            git-lfs
-            moq.packages.${system}.moq-relay
-            moq.packages.${system}.moq
-          ];
+          }}";
+        in
+        {
+          shell = {
+            inherit PLAYWRIGHT_BROWSERS_PATH;
+            packages = with pkgs; [
+              bun
+              # Wrangler's local dev server refuses to run under Bun, whose fetch()
+              # ignores Miniflare's dispatcher; `bun wrangler` picks Node from PATH.
+              nodejs_24
+              # moq's libav build, run by `just install`, takes its file lock through python3.
+              python3
+              git-lfs
+              moq.packages.${system}.moq-relay
+              moq.packages.${system}.moq
+            ];
+          };
+          # Only what `just smoke` needs, so the scheduled smoke skips fetching the relay and CLIs.
+          devShells.smoke = pkgs.mkShell {
+            inherit PLAYWRIGHT_BROWSERS_PATH;
+            nativeBuildInputs = with pkgs; [
+              bun
+              just
+            ];
+          };
         };
-        # Only what `just smoke` needs, so the scheduled smoke skips fetching the relay and CLIs.
-        devShells.smoke = pkgs.mkShell {
-          inherit PLAYWRIGHT_BROWSERS_PATH;
-          nativeBuildInputs = with pkgs; [
-            bun
-            just
-          ];
-        };
-      }
-    );
+    };
 }
