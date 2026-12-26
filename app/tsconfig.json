@@ -6,7 +6,7 @@
 		"allowImportingTsExtensions": true,
 		"noEmit": true,
 		"jsx": "preserve",
-		"jsxImportSource": "solid-js",
+		"jsxImportSource": "@solidjs/web",
 		"useDefineForClassFields": true,
 		"exactOptionalPropertyTypes": false,
 		"noPropertyAccessFromIndexSignature": false,

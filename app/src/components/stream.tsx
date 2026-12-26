@@ -1,7 +1,7 @@
 import * as Clock from "@moq/clock";
 import { Effect, Signal } from "@moq/signals";
+import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
-import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "../api";
 import type { External } from "../protocol";
 import type { Room } from "../room";
@@ -80,26 +80,30 @@ export function StreamButton(props: { name: string; room: Room }): JSX.Element {
 
 	// Replace the tokens as they expire, so an open dialog never offers ones the relay would refuse.
 	const wake = wakes();
-	createEffect(() => {
-		const current = minted();
-		if (!open() || !current) return;
-		const signals = new Effect();
-		onCleanup(() => signals.close());
-		signals.run((effect) => {
-			// A timer may stand still while the host sleeps, so check again on each wake.
-			effect.get(wake);
-			if (expired(current.expires)) void show();
-			else effect.timer(() => void show(), current.expires.since(Clock.wall()));
-		});
-	});
+	createEffect(
+		() => (open() ? minted() : undefined),
+		(current) => {
+			if (!current) return;
+			const signals = new Effect();
+			signals.run((effect) => {
+				// A timer may stand still while the host sleeps, so check again on each wake.
+				effect.get(wake);
+				if (expired(current.expires)) void show();
+				else effect.timer(() => void show(), current.expires.since(Clock.wall()));
+			});
+			return () => signals.close();
+		},
+	);
 
 	// Move focus into the dialog so Escape and screen readers reach it at once, and hand it back on close.
 	let dialog: HTMLDivElement | undefined;
-	createEffect(() => {
-		if (!open()) return;
+	createEffect(open, (open) => {
+		if (!open) return;
 		const previous = document.activeElement;
 		dialog?.focus();
-		onCleanup(() => previous instanceof HTMLElement && previous.focus());
+		return () => {
+			if (previous instanceof HTMLElement) previous.focus();
+		};
 	});
 
 	// Keys stay in the dialog, so typing doesn't jump to the room's chat box.
@@ -129,7 +133,7 @@ export function StreamButton(props: { name: string; room: Room }): JSX.Element {
 					role="dialog"
 					aria-modal="true"
 					aria-label="Stream from OBS or the CLI"
-					tabIndex={-1}
+					tabindex={-1}
 					ref={dialog}
 				>
 					<div
@@ -215,10 +219,12 @@ function Details(props: {
 	const labels = createMemo(() => new Map(choices().map((choice) => [choice.path, choice.label])));
 	const target = createMemo(() => props.picked ?? paths()[0]);
 	// Pin the first broadcast shown as the pick, so it too keeps its place once it stops sending.
-	createEffect(() => {
-		const first = paths()[0];
-		if (props.picked === undefined && first !== undefined) props.onPick(first);
-	});
+	createEffect(
+		() => (props.picked === undefined ? paths()[0] : undefined),
+		(first) => {
+			if (first !== undefined) props.onPick(first);
+		},
+	);
 	// A picked broadcast that stopped sending keeps its place, so the commands never switch to someone else.
 	const offline = createMemo(() => {
 		const path = target();
@@ -329,7 +335,7 @@ function Copy(props: { label: string; value: string }): JSX.Element {
 					title={copied() === "failed" ? "Couldn't copy, select the text instead" : "Copy"}
 				>
 					<span
-						classList={{
+						class={{
 							"icon-[mdi--check] text-green-400": copied() === "copied",
 							"icon-[mdi--alert] text-red-400": copied() === "failed",
 							"icon-[mdi--content-copy]": copied() === undefined,

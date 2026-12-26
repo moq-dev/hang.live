@@ -1,19 +1,18 @@
 import type { Source } from "@moq/publish";
 import { Computed, type Signal } from "@moq/signals";
+import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
 	createEffect,
 	createMemo,
-	createSelector,
 	createSignal,
 	createUniqueId,
 	Match,
 	onCleanup,
-	onMount,
+	onSettled,
 	Show,
 	Switch,
 } from "solid-js";
-import type { JSX } from "solid-js/jsx-runtime";
 import { StreamButton } from "./components/stream";
 import type { Room } from "./room";
 import type { Canvas } from "./room/canvas";
@@ -56,16 +55,15 @@ function deviceToast(available: () => MediaDeviceInfo[] | undefined, kind: Kind)
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	onCleanup(() => clearTimeout(timer));
 
-	let previous = available()?.length ?? 0;
-	createEffect(() => {
-		const count = available()?.length ?? 0;
-		if (count !== previous && previous !== 0) {
+	createEffect(
+		() => available()?.length ?? 0,
+		(count, previous) => {
+			if (!previous || count === previous) return;
 			setMessage(count > previous ? `New ${kind.toLowerCase()} detected` : `${kind} disconnected`);
 			clearTimeout(timer);
 			timer = setTimeout(() => setMessage(""), 5000);
-		}
-		previous = count;
-	});
+		},
+	);
 
 	return message;
 }
@@ -165,15 +163,15 @@ function Device(props: {
 						? "failed"
 						: "pending",
 	);
-	const requested = createSelector(solid(source.device.out.requested));
-	const active = createSelector(solid(source.device.out.active));
+	const requested = solid(source.device.out.requested);
+	const active = solid(source.device.out.active);
 	const outlined = () => props.active ?? !!media();
 	const toast = deviceToast(available, kind);
 
 	const [showMenu, setShowMenu] = createSignal(false);
 	// Disabling closes the menu instead of leaving it to reopen on the next enable.
-	createEffect(() => {
-		if (!enabled()) setShowMenu(false);
+	createEffect(enabled, (enabled) => {
+		if (!enabled) setShowMenu(false);
 	});
 
 	let menuRef: HTMLDivElement | undefined;
@@ -214,20 +212,22 @@ function Device(props: {
 			<button
 				type="button"
 				onClick={() => props.enabled.update((prev) => !prev)}
-				class="relative border hover:bg-gray-700 transition-all cursor-pointer p-2 backdrop-blur-sm bg-transparent rounded"
 				role="switch"
-				aria-checked={enabled()}
-				aria-busy={state() === "pending"}
+				aria-checked={`${enabled()}`}
+				aria-busy={`${state() === "pending"}`}
 				data-state={state()}
 				aria-label={`Toggle ${name}`}
 				title={
 					state() === "unavailable" ? `No ${name} found` : enabled() ? `Disable ${name}` : `Enable ${name}`
 				}
-				classList={{
-					"border-white": outlined(),
-					"border-transparent": !outlined(),
-					"text-red-500": props.silent,
-				}}
+				class={[
+					"relative border hover:bg-gray-700 transition-all cursor-pointer p-2 backdrop-blur-sm bg-transparent rounded",
+					{
+						"border-white": outlined(),
+						"border-transparent": !outlined(),
+						"text-red-500": props.silent,
+					},
+				]}
 			>
 				{props.meter}
 				<span
@@ -250,7 +250,7 @@ function Device(props: {
 					class="text-xs hover:bg-white/10 transition-all cursor-pointer p-1 backdrop-blur-sm bg-transparent rounded mt-1"
 					aria-label={`${kind} settings`}
 					title={`${kind} settings`}
-					aria-expanded={showMenu()}
+					aria-expanded={`${showMenu()}`}
 				>
 					<span class={showMenu() ? "icon-[mdi--chevron-up]" : "icon-[mdi--chevron-down]"} />
 				</button>
@@ -290,23 +290,27 @@ function Device(props: {
 											<button
 												type="button"
 												onClick={() => select(dev.deviceId)}
-												class="flex items-center gap-2 text-left text-sm px-3 py-2.5 rounded-md hover:bg-white/10 transition-colors cursor-pointer"
-												classList={{
-													"bg-white/5": active(dev.deviceId),
-												}}
+												class={[
+													"flex items-center gap-2 text-left text-sm px-3 py-2.5 rounded-md hover:bg-white/10 transition-colors cursor-pointer",
+													{
+														"bg-white/5": dev.deviceId === active(),
+													},
+												]}
 											>
 												<span
-													class="text-base"
-													classList={{
-														"icon-[mdi--check]": active(dev.deviceId),
-														"icon-[mdi--loading] animate-spin":
-															state() === "pending" &&
-															requested(dev.deviceId) &&
-															!active(dev.deviceId),
-													}}
+													class={[
+														"text-base",
+														{
+															"icon-[mdi--check]": dev.deviceId === active(),
+															"icon-[mdi--loading] animate-spin":
+																state() === "pending" &&
+																dev.deviceId === requested() &&
+																dev.deviceId !== active(),
+														},
+													]}
 													style={{
 														color:
-															active(dev.deviceId) || requested(dev.deviceId)
+															dev.deviceId === active() || dev.deviceId === requested()
 																? "hsl(var(--link-hue) 60% 60%)"
 																: "transparent",
 													}}
@@ -407,15 +411,17 @@ function Screen(props: { local: Local }): JSX.Element {
 			<button
 				type="button"
 				onClick={toggle}
-				class="relative border hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded"
 				role="switch"
-				aria-checked={!!media()}
+				aria-checked={`${!!media()}`}
 				aria-label="Toggle screen sharing"
 				title={media() ? "Disable screen sharing" : "Enable screen sharing"}
-				classList={{
-					"border-white": !!media(),
-					"border-transparent": !media(),
-				}}
+				class={[
+					"relative border hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded",
+					{
+						"border-white": !!media(),
+						"border-transparent": !media(),
+					},
+				]}
 			>
 				<span class={media() ? "icon-[mdi--monitor-screenshot]" : "icon-[mdi--monitor-off]"} />
 			</button>
@@ -443,10 +449,13 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 	const [message, setMessage] = createSignal("");
 
 	// Update typing status while composing
-	createEffect(() => {
-		const hasText = message().length > 0;
-		props.room.local.core.typing.set(hasText);
-	});
+	createEffect(
+		() => message().length > 0,
+		(typing) => {
+			props.room.local.core.typing.set(typing);
+			props.broadcast.chat.typing.active.set(typing);
+		},
+	);
 
 	const keydown = (e: KeyboardEvent) => {
 		if (
@@ -468,14 +477,9 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 		// NOTE: The event will now be handled by the input field.
 	};
 
-	onMount(() => {
+	onSettled(() => {
 		window.addEventListener("keydown", keydown);
-		onCleanup(() => window.removeEventListener("keydown", keydown));
-	});
-
-	createEffect(() => {
-		const typing = message().length > 0;
-		props.broadcast.chat.typing.active.set(typing);
+		return () => window.removeEventListener("keydown", keydown);
 	});
 
 	// The draft goes with the input, so stop showing it as being typed.
@@ -508,7 +512,7 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 					value={message()}
 					onInput={(e) => setMessage(e.currentTarget.value)}
 					aria-label="Chat message"
-					tabIndex={0}
+					tabindex={0}
 					class="w-full pointer-events-auto backdrop-blur-sm bg-transparent rounded py-2 px-2 outline-none text-center placeholder:text-center"
 				/>
 			</form>
@@ -539,11 +543,13 @@ function Volume(): JSX.Element {
 				type="button"
 				onClick={toggle}
 				role="switch"
-				aria-checked={enabled()}
+				aria-checked={`${enabled()}`}
 				aria-label="Toggle mute"
 				title={enabled() ? "Disable audio" : "Enable audio"}
-				class="hover:bg-gray-700 transition-all cursor-pointer p-2 backdrop-blur-sm bg-transparent rounded"
-				classList={{ "text-red-500": !enabled() }}
+				class={[
+					"hover:bg-gray-700 transition-all cursor-pointer p-2 backdrop-blur-sm bg-transparent rounded",
+					{ "text-red-500": !enabled() },
+				]}
 			>
 				<span class={!enabled() ? "icon-[mdi--volume-mute]" : "icon-[mdi--volume-high]"} />
 			</button>
@@ -556,8 +562,10 @@ function Volume(): JSX.Element {
 				max={Speaker.VOLUME_RANGE.max}
 				value={enabled() ? volume() : 0}
 				onInput={(e) => Settings.audio.setVolume(Number(e.currentTarget.value))}
-				class="absolute bottom-full z-50 cursor-pointer backdrop-blur-sm bg-transparent rounded py-1 px-2 outline-none transition-[opacity,visibility] duration-300"
-				classList={{ "invisible opacity-0": !showSlider() }}
+				class={[
+					"absolute bottom-full z-50 cursor-pointer backdrop-blur-sm bg-transparent rounded py-1 px-2 outline-none transition-[opacity,visibility] duration-300",
+					{ "invisible opacity-0": !showSlider() },
+				]}
 				aria-label="Output Volume"
 				style={{
 					"writing-mode": "vertical-rl",
@@ -600,15 +608,17 @@ function Inspect(props: { canvas: Canvas }): JSX.Element {
 		<button
 			type="button"
 			role="switch"
-			aria-checked={enabled()}
+			aria-checked={`${enabled()}`}
 			aria-label="Inspect MoQ"
 			title={enabled() ? "Hide MoQ telemetry" : "Show live MoQ tracks and simulcast switches"}
 			onClick={() => Settings.debug.tracks.update((prev) => !prev)}
-			class="flex items-center gap-2 border hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded text-base"
-			classList={{
-				"border-link-hue text-link-hue": enabled(),
-				"border-white/30": !enabled(),
-			}}
+			class={[
+				"flex items-center gap-2 border hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded text-base",
+				{
+					"border-link-hue text-link-hue": enabled(),
+					"border-white/30": !enabled(),
+				},
+			]}
 		>
 			<span class="icon-[mdi--magnify-scan] text-xl" />
 			{/* Apply the mobile breakpoint to the width between the safe-area insets. */}
@@ -641,7 +651,7 @@ function Advanced(): JSX.Element {
 				ref={setButton}
 				aria-label="Settings"
 				title="Settings"
-				aria-expanded={showSettings()}
+				aria-expanded={`${showSettings()}`}
 				aria-haspopup="dialog"
 				class="hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded"
 			>
@@ -669,13 +679,13 @@ export function Fullscreen(props: { canvas: Canvas }): JSX.Element {
 
 	const [isFullscreen, setIsFullscreen] = createSignal(false);
 
-	onMount(() => {
+	onSettled(() => {
 		const checkFullscreen = () => {
 			setIsFullscreen(!!document.fullscreenElement);
 		};
 		checkFullscreen();
 		document.addEventListener("fullscreenchange", checkFullscreen);
-		onCleanup(() => document.removeEventListener("fullscreenchange", checkFullscreen));
+		return () => document.removeEventListener("fullscreenchange", checkFullscreen);
 	});
 
 	return (

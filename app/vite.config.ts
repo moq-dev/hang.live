@@ -1,8 +1,8 @@
 import * as path from "node:path";
+import solid from "@solidjs/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import glsl from "vite-plugin-glsl";
-import solid from "vite-plugin-solid";
 
 import { worklet } from "../moq/js/common/vite-plugin-worklet.ts";
 
@@ -34,7 +34,7 @@ export default defineConfig(() => {
 		],
 
 		resolve: {
-			dedupe: ["solid-js"],
+			dedupe: ["solid-js", "@solidjs/web"],
 		},
 
 		server: {

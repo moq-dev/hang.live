@@ -1,7 +1,7 @@
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
+import type { JSX } from "@solidjs/web";
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
 import { Controls } from "./controls";
 import { Join } from "./join";
@@ -48,19 +48,22 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	const [attempt, setAttempt] = createSignal(0);
 
 	// A retry abandons any request still in flight.
-	createEffect(() => {
-		attempt();
-		const room = props.room;
-		const abort = new AbortController();
-		onCleanup(() => abort.abort());
-
-		// Every renewal names the same identity, as this tab's secret derives it.
-		join.start(() => Api.join(room, abort.signal), abort.signal);
-	});
+	createEffect(
+		() => {
+			attempt();
+			return props.room;
+		},
+		(room) => {
+			const abort = new AbortController();
+			// Every renewal names the same identity, as this tab's secret derives it.
+			join.start(() => Api.join(room, abort.signal), abort.signal);
+			return () => abort.abort();
+		},
+	);
 
 	const state = solid(join.state);
-	createEffect(() => {
-		if (state().kind === "failed") stopCapture();
+	createEffect(state, ({ kind }) => {
+		if (kind === "failed") stopCapture();
 	});
 	const error = () => {
 		const current = state();

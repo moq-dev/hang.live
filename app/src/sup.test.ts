@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { render } from "@solidjs/web";
 import { createComponent } from "solid-js";
-import { render } from "solid-js/web";
 import * as Api from "./api";
 import type { Canvas } from "./room/canvas";
 import Settings from "./settings";

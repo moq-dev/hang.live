@@ -1,6 +1,7 @@
 import type * as Moq from "@moq/net";
 import { useLocation } from "@solidjs/router";
-import { createSignal, type JSX, onCleanup } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createSignal, onCleanup } from "solid-js";
 import { Logo } from "./logo";
 
 // The layout inside a room, under its header.

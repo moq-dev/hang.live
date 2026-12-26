@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Logo } from "./logo";
 
 // The layout outside a room, with the logo and contact links.
