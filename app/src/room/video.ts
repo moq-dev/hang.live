@@ -110,6 +110,9 @@ export class Video {
 		if (!safe && saved) return;
 
 		const first = new URL(safe || randomAvatar(), location.href);
+		// The requested URL is already backed by a loaded image. Keep it through a repeated
+		// catalog update instead of turning a transient refetch failure into a new avatar.
+		if (first.href === saved) return;
 		const load = (url: URL, failed?: () => void) => {
 			const image = new Image();
 			// An SVG may have no intrinsic size, so give it the largest size we render at.
@@ -131,18 +134,7 @@ export class Video {
 
 		// Try the previous URL once, then one distinct bundled image, even if the random pick would repeat.
 		const previous = saved && saved !== first.href ? new URL(saved) : undefined;
-		const bundled = () => {
-			let path = randomAvatar();
-			for (let attempt = 0; attempt < 50 && (path === first.pathname || path === previous?.pathname); attempt++) {
-				path = randomAvatar();
-			}
-			if (path === first.pathname || path === previous?.pathname) {
-				const firstIndex = Number.parseInt(first.pathname.match(/\d+/)?.[0] ?? "1", 10);
-				path = `/avatar/${(firstIndex % 50) + 1}.svg`;
-				if (path === previous?.pathname) path = `/avatar/${(firstIndex % 49) + 2}.svg`;
-			}
-			load(new URL(path, location.href));
-		};
+		const bundled = () => load(new URL(randomAvatar(first.pathname, previous?.pathname), location.href));
 		load(first, previous ? () => load(previous, bundled) : bundled);
 	}
 
