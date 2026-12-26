@@ -6,6 +6,8 @@ import { formatBitrate, formatFps, formatMillis, graph } from "@moq/ui";
 import * as DOM from "@moq/ui/dom";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
+import { counters, datagrams, diagnostics, type Link, latency, type Tile } from "./diagnostics";
+import type { Game } from "./game";
 import { cause, evidence, grade, sent } from "./health";
 import type { HangLocalSource } from "./local";
 import { fallbackName } from "./name";
@@ -17,8 +19,14 @@ const POLL = Duration.millis(250);
 // How long a simulcast switch stays highlighted.
 const SWITCH = Duration.secs(3);
 
+// How long the diagnostics button says what became of the last copy.
+const COPIED = Duration.secs(2);
+
 // CSS pixels the bottom panel and the column beside it leave free of the tile: both insets and a gap.
 const MARGIN = 12;
+
+// CSS pixels the game's Play button reaches past the middle of its tile, which the panel stays below.
+const PLAY = 30;
 
 // CSS pixels the evidence keeps from the window's edges.
 const INSET = 8;
@@ -54,6 +62,24 @@ function setText(el: HTMLElement, text: string) {
 	if (el.textContent !== text) el.textContent = text;
 }
 
+// Leaving the canvas ends a drag, so let one pass beneath `el`, which otherwise takes the pointer.
+function passDrags(effect: Effect, el: HTMLElement) {
+	effect.event(window, "mousedown", (event) => {
+		if (event.target instanceof Node && el.contains(event.target)) return;
+		el.style.pointerEvents = "none";
+	});
+	effect.event(window, "mouseup", () => {
+		el.style.pointerEvents = "";
+	});
+}
+
+// Copy text that is still being made. The write has to start within the click, before the text is ready, or
+// Safari refuses it.
+async function copy(text: Promise<string>) {
+	const blob = text.then((text) => new Blob([text], { type: "text/plain" }));
+	await navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
+}
+
 /** A rendition's catalog entry, as far as the HUD describes it. */
 interface Rendition {
 	codec: string;
@@ -75,12 +101,15 @@ interface Switch {
  * The per-tile MoQ telemetry overlay shown while Inspect MoQ is on. Every tile gets a health grade that opens
  * onto its evidence. A remote tile adds each rendition with the live one ringed, simulcast switches as they
  * happen, and sparklines of its delivery beside its decoders' counters; a local tile adds what each rendition
- * has sent. Nothing runs while it is off.
+ * has sent. The demo game's tile reads as a remote one. Nothing runs while it is off.
  */
 export class Debug {
 	broadcast: Broadcast;
 
 	signals = new Effect();
+
+	// The latest grade, while Inspect MoQ is on.
+	#grade?: Getter<Health.Health>;
 
 	constructor(broadcast: Broadcast) {
 		this.broadcast = broadcast;
@@ -91,22 +120,21 @@ export class Debug {
 	#render(effect: Effect) {
 		if (!effect.get(Settings.debug.tracks)) return;
 
-		// The demo game isn't a participant, so it has no health to grade.
 		const source = this.broadcast.source;
-		if (source.role === "game") return;
 
 		// A container, so a small tile's boxes drop the details that would spill over it.
 		const root = DOM.create("div", {
 			className: "@container fixed pointer-events-none select-none",
 		});
 		const column = DOM.create("div", {
-			className: "absolute top-1 right-1 max-w-full flex flex-col items-end gap-1",
+			// Below the buttons in the corner of the game's tile.
+			className: `absolute ${source.role === "game" ? "top-12" : "top-1"} right-1 max-w-full flex flex-col items-end gap-1`,
 		});
 		root.append(column);
 
 		const place = this.#health(effect, source, root, column);
 
-		const panel = source.role === "watch" ? this.#watched(effect, column, source) : this.#sent(effect, source);
+		const panel = source.role === "publish" ? this.#sent(effect, source) : this.#watched(effect, column, source);
 		root.append(panel);
 
 		// The panel shares the tile with the column, so drop its rows from the last until they fit beside or below
@@ -115,7 +143,9 @@ export class Debug {
 		const fit = () => {
 			for (const row of rows) row.style.display = "";
 			panel.style.visibility = "";
+			const height = source.role === "game" ? root.clientHeight / 2 - PLAY : root.clientHeight;
 			const fits = () =>
+				panel.offsetHeight + MARGIN <= height &&
 				panel.offsetWidth + MARGIN <= root.clientWidth &&
 				(panel.offsetWidth + column.offsetWidth + MARGIN <= root.clientWidth ||
 					panel.offsetHeight + column.offsetHeight + MARGIN <= root.clientHeight);
@@ -145,11 +175,15 @@ export class Debug {
 	// also describes the button to a screen reader. Returns a function that keeps the open list on screen.
 	#health(
 		parent: Effect,
-		source: WatchBroadcast | HangLocalSource,
+		source: WatchBroadcast | Game | HangLocalSource,
 		root: HTMLElement,
 		column: HTMLElement,
 	): () => void {
 		const health = grade(parent, source);
+		this.#grade = health;
+		parent.cleanup(() => {
+			this.#grade = undefined;
+		});
 
 		const list = DOM.create("ul", {
 			id: `health-evidence-${++lists}`,
@@ -176,6 +210,8 @@ export class Debug {
 
 		if (source.role === "publish") {
 			owner.textContent = "Your tile health: ";
+		} else if (source.role === "game") {
+			owner.textContent = "MoQ Boy's tile health: ";
 		} else {
 			parent.run((effect) => {
 				const name = effect.get(source.user.name) || fallbackName(this.broadcast.path);
@@ -229,14 +265,7 @@ export class Debug {
 			hovered.set(false);
 			pressed.set(false);
 		});
-		// Leaving the canvas ends a drag, so let one pass beneath the pill.
-		parent.event(window, "mousedown", (event) => {
-			if (event.target instanceof Node && wrapper.contains(event.target)) return;
-			wrapper.style.pointerEvents = "none";
-		});
-		parent.event(window, "mouseup", () => {
-			wrapper.style.pointerEvents = "";
-		});
+		passDrags(parent, wrapper);
 
 		parent.run((effect) => {
 			const open = effect.get(hovered) || effect.get(pressed);
@@ -263,7 +292,7 @@ export class Debug {
 	}
 
 	// What a remote tile chose and received.
-	#watched(effect: Effect, column: HTMLElement, source: WatchBroadcast): HTMLElement {
+	#watched(effect: Effect, column: HTMLElement, source: WatchBroadcast | Game): HTMLElement {
 		const switched = this.#switches(effect, source);
 
 		const video = DOM.create("div", { className: "contents" });
@@ -298,7 +327,9 @@ export class Debug {
 		});
 
 		const target = DOM.create("div", { className: "contents" });
-		this.#target(effect, target, source, switched);
+		// The game always asks for its best, out of a connection of its own.
+		if (source.role === "watch") this.#target(effect, target, source);
+		this.#switch(effect, target, switched);
 		column.append(video, target, audio);
 
 		return this.#delivery(effect, source);
@@ -359,7 +390,7 @@ export class Debug {
 	}
 
 	// The latest simulcast switch while it is fresh, so the HUD can show the tile changing rendition.
-	#switches(parent: Effect, source: WatchBroadcast): Getter<Switch | undefined> {
+	#switches(parent: Effect, source: WatchBroadcast | Game): Getter<Switch | undefined> {
 		const latest = new Signal<Switch | undefined>(undefined);
 
 		// The previous active rendition outlives each rerun, which is what makes the change visible.
@@ -436,8 +467,8 @@ export class Debug {
 	}
 
 	// What the tile asks of simulcast: the pixel budget its on-screen size and zoom set, and the share of the
-	// downlink it was granted, so a downgrade reads as one or the other running out. Then the latest switch.
-	#target(parent: Effect, container: HTMLElement, source: WatchBroadcast, switched: Getter<Switch | undefined>) {
+	// downlink it was granted, so a downgrade reads as one or the other running out.
+	#target(parent: Effect, container: HTMLElement, source: WatchBroadcast) {
 		parent.run((effect) => {
 			const pixels = effect.get(source.video.target)?.pixels;
 			const grant = effect.get(source.grant);
@@ -447,7 +478,10 @@ export class Debug {
 			if (!parts.length) return;
 			DOM.render(effect, container, DOM.create("div", { className: PANEL }, parts.join(" · ")));
 		});
+	}
 
+	// The latest simulcast switch, while it is fresh.
+	#switch(parent: Effect, container: HTMLElement, switched: Getter<Switch | undefined>) {
 		parent.run((effect) => {
 			const change = effect.get(switched);
 			if (!change) return;
@@ -458,8 +492,9 @@ export class Debug {
 		});
 	}
 
-	// Sparklines of what the tile's decoders received, plus the counters that explain a bad one.
-	#delivery(parent: Effect, source: WatchBroadcast): HTMLElement {
+	// How far the tile trails its publisher and sparklines of what its decoders received, plus the counters that
+	// explain a bad one.
+	#delivery(parent: Effect, source: WatchBroadcast | Game): HTMLElement {
 		const panel = DOM.create("div", { className: `absolute bottom-1 left-1 ${PANEL} ${GRAPHS}` });
 
 		const bitrate = graph(parent, "Video", { color: "#a855f7", format: formatBitrate });
@@ -467,17 +502,35 @@ export class Debug {
 		const jitter = graph(parent, "Audio jitter", { color: "#fb7185", format: formatMillis });
 		const videoCounters = DOM.create("div");
 		const audioCounters = DOM.create("div");
+		const live = DOM.create("div");
+		// Apart from the line above, since it trusts two clocks to agree.
+		const estimate = DOM.create("div", { className: "text-white/60 empty:hidden" });
+		const measure = () => {
+			const { playoutDelayMs, liveMs, estimatedWallDeltaMs } = this.#latency(source);
+			const buffer = `buf ${formatMillis(playoutDelayMs)}`;
+			setText(live, liveMs === undefined ? buffer : `${buffer} · ~${formatMillis(liveMs)} live`);
+			setText(
+				estimate,
+				estimatedWallDeltaMs === undefined ? "" : `est. ~${formatMillis(estimatedWallDeltaMs)} (wall clock)`,
+			);
+		};
+		measure();
 		// Most telling first, since a small tile keeps only the rows that fit.
-		panel.append(jitter.el, bitrate.el, fps.el, videoCounters, audioCounters);
+		panel.append(live, estimate);
+		// The game starts muted.
+		if (source.role === "game") panel.append(bitrate.el, fps.el, jitter.el);
+		else panel.append(jitter.el, bitrate.el, fps.el);
+		panel.append(videoCounters, audioCounters);
 
 		// Start from the counters as they stand, so turning Inspect MoQ on mid-call draws no spike.
-		const counters = () => {
+		const received = () => {
 			const video = source.video.stats.peek();
 			return { when: at(), frames: video?.frames ?? 0, bytes: video?.bytes ?? 0, video };
 		};
-		let previous = counters();
+		let previous = received();
 		parent.interval(() => {
-			const current = counters();
+			measure();
+			const current = received();
 			const elapsed = (current.when - previous.when) / 1000;
 
 			// A decoder that restarted counts from zero, which reads as no rate rather than a negative one.
@@ -503,22 +556,66 @@ export class Debug {
 		return panel;
 	}
 
+	#latency(source: WatchBroadcast | Game) {
+		return latency(source.delay.peek(), source.connection.probe.peek()?.rtt, this.broadcast.video.wallDeltaMs);
+	}
+
+	/** What the shared diagnostics say of this tile, or undefined while Inspect MoQ is off. */
+	tile(): Tile | undefined {
+		const health = this.#grade?.peek();
+		if (!health) return undefined;
+		const source = this.broadcast.source;
+		if (source.role === "publish") return { role: source.role, health };
+		return {
+			role: source.role,
+			health,
+			playback: { latency: this.#latency(source), video: source.video, audio: source.audio },
+			connection: source.role === "game" ? source.connection : undefined,
+		};
+	}
+
 	close() {
 		this.signals.close();
 	}
 }
 
+// The transport's counters worth a line each, leaving out what it doesn't count.
+function summarize(stats: Moq.Connection.Stats | undefined): string {
+	const { estimatedSendRate, packetsLost, bytesLost, creditStalls, creditStalled } = stats ?? {};
+	const lines = [];
+	if (estimatedSendRate !== undefined) lines.push(`uplink ${formatBitrate(estimatedSendRate)}`);
+	const lost = [];
+	if (packetsLost !== undefined) lost.push(`${packetsLost.toLocaleString()} packets`);
+	if (bytesLost !== undefined) lost.push(formatBytes(bytesLost));
+	if (lost.length) lines.push(`lost ${lost.join(" · ")}`);
+	if (creditStalls !== undefined) {
+		lines.push(`credit stalls ${creditStalls} (${formatMillis(creditStalled?.asMillis() ?? 0)})`);
+	}
+	return lines.join("\n");
+}
+
+const TRANSPORTS: Record<Moq.Connection.Transport, string> = {
+	webtransport: "WebTransport / QUIC",
+	websocket: "WebSocket / QMux",
+};
+
+/** What the room-wide panel reads of the connection. */
+type Network = Link & Pick<Moq.Connection, "probe" | "sample" | "viewers">;
+
 /**
- * The room-wide half of the Inspect MoQ HUD: the connection's PROBE round trip and receive estimate, and
- * the PROBE target every watched tile's ceiling adds up to. Observing PROBE asks the relay for
- * updates, so it is only observed while Inspect MoQ is on.
+ * The room-wide half of the Inspect MoQ HUD: the connection's transport and what it counts, its PROBE round trip
+ * and receive estimate, the PROBE target every watched tile's ceiling adds up to, and a button that copies all of
+ * it with every tile's measurements. Observing PROBE asks the relay for updates and observing the transport samples
+ * it, so both are only observed while Inspect MoQ is on.
  */
 export class NetworkDebug {
-	#connection: Moq.Connection;
+	#connection: Network;
+	#tiles: Iterable<Debug>;
 	#signals = new Effect();
 
-	constructor(connection: Moq.Connection) {
+	constructor(connection: Network, tiles: Iterable<Debug>) {
 		this.#connection = connection;
+		this.#tiles = tiles;
 		this.#signals.run(this.#render.bind(this));
 	}
 
@@ -528,12 +625,36 @@ export class NetworkDebug {
 		const panel = DOM.create("div", {
 			className: `fixed top-20 left-2 z-[1000] pointer-events-none select-none ${PANEL} ${GRAPHS}`,
 		});
+		const transport = DOM.create("div");
 		const rtt = graph(effect, "PROBE round trip", { color: "#00dfff", format: formatMillis });
 		const estimate = DOM.create("div");
 		const target = DOM.create("div");
-		panel.append(rtt.el, estimate, target);
+		const transportCounters = DOM.create("div", { className: "empty:hidden whitespace-pre" });
+		panel.append(transport, rtt.el, estimate, target, transportCounters, this.#share(effect));
+
+		effect.run((effect) => {
+			const current = effect.get(this.#connection.transport);
+			const liveness = effect.get(this.#connection.liveness);
+			const parts = current
+				? [TRANSPORTS[current], liveness, datagrams(current) ? "datagrams" : "no datagrams"]
+				: [effect.get(this.#connection.status)];
+			transport.textContent = parts.filter(Boolean).join(" · ");
+		});
 
 		effect.cleanup(this.#connection.probe.subscribe(() => {}));
+		effect.cleanup(this.#connection.sample.subscribe(() => {}));
+
+		// A reading can outlast the poll, and a late one must not replace a newer.
+		let reading = false;
+		const count = async () => {
+			if (reading) return;
+			reading = true;
+			try {
+				transportCounters.textContent = summarize(await counters(this.#connection));
+			} finally {
+				reading = false;
+			}
+		};
 
 		effect.interval(() => {
 			const probe = this.#connection.probe.peek();
@@ -544,9 +665,42 @@ export class NetworkDebug {
 			estimate.textContent = `downlink ${recv ? formatBitrate(recv) : "-"}`;
 			const wanted = this.#connection.viewers.peek()?.target.peek();
 			target.textContent = `PROBE target ${wanted ? formatBitrate(wanted) : "-"}`;
+			effect.spawn(count);
 		}, POLL);
 
 		DOM.render(effect, document.body, panel);
+	}
+
+	// Copies the diagnostics, then says for a moment whether it could.
+	#share(parent: Effect): HTMLElement {
+		const button = DOM.create("button", {
+			type: "button",
+			className:
+				"pointer-events-auto cursor-pointer rounded border border-white/30 px-2 py-0.5 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white",
+			attributes: { "aria-live": "polite" },
+		});
+		passDrags(parent, button);
+		// Taking focus from the game would stop it being played, and so change what is measured.
+		parent.event(button, "mousedown", (event) => event.preventDefault());
+
+		const result = new Signal<"Copied" | "Couldn't copy" | undefined>(undefined);
+		parent.run((effect) => {
+			const shown = effect.get(result);
+			button.textContent = shown ?? "Copy diagnostics";
+			if (shown) effect.timer(() => result.set(undefined), COPIED);
+		});
+		parent.event(button, "click", () => {
+			const tiles = Array.from(this.#tiles).flatMap((debug) => debug.tile() ?? []);
+			copy(diagnostics(this.#connection, tiles)).then(
+				() => result.set("Copied"),
+				(err) => {
+					// Denied permission or an insecure context; say so instead of claiming success.
+					console.error("Failed to copy diagnostics", err);
+					result.set("Couldn't copy");
+				},
+			);
+		});
+		return button;
 	}
 
 	close() {

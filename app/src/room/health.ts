@@ -10,9 +10,9 @@ import { formatMillis } from "@moq/ui";
 // What a grade reads of the connection. Reading either asks for its updates, so only a live grade does.
 type Link = { [K in "probe" | "sample"]: Pick<Moq.Connection[K], "peek" | "subscribe"> };
 
-/** A remote broadcast to grade by what we received of it. */
+/** A remote broadcast, or the game, to grade by what we received of it. */
 interface Watched {
-	role: "watch";
+	role: "watch" | "game";
 	name: Moq.Path.Valid;
 	connection: Link;
 	feedback(): Record<string, Echo.RenditionInput>;
@@ -42,7 +42,7 @@ export function grade(effect: Effect, source: Watched | Published): Getter<Healt
 	const { probe, sample } = source.connection;
 	effect.cleanup(probe.subscribe(() => {}));
 
-	if (source.role === "watch") {
+	if (source.role !== "publish") {
 		const read = () => ({
 			observer: { path: source.name },
 			snapshot: Echo.SnapshotSchema.parse({

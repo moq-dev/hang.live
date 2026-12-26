@@ -1,5 +1,6 @@
 import { Effect, Signal } from "@moq/signals";
 import * as DOM from "@moq/ui/dom";
+import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
 import type { Button, Game } from "./game";
 import { clampScale } from "./metadata";
@@ -158,7 +159,8 @@ export class Cabinet {
 					? "bottom-full mb-4 py-2 bg-black/70 rounded-lg"
 					: "top-full mt-4 py-2 bg-black/70 rounded-lg";
 			caption.className = `absolute inset-x-0 text-center text-white leading-tight ${place}`;
-			caption.hidden = !effect.get(fit.roomy);
+			// Inspect MoQ reads out over the bottom of the picture.
+			caption.hidden = !effect.get(fit.roomy) || (!input && effect.get(Settings.debug.tracks));
 		});
 		DOM.render(effect, root, caption);
 	}
