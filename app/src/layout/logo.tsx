@@ -1,15 +1,20 @@
-import type * as Moq from "@moq/net";
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
-import { solid } from "../util/solid";
+import { createEffect, createSignal, onCleanup, Show } from "solid-js";
+import { type Connection, trackStatus } from "./status";
 
-// The hang.live logo, which shows whether the connection is live.
-export function Logo(props: { connection?: Moq.Connection }) {
-	const status = props.connection ? solid(props.connection.status) : () => "connected";
-
-	const text = createMemo(() => {
-		if (status() === "disconnected") return "offline";
-		return "live";
-	});
+// The hang.live logo, which shows whether the connection is live, and neither until it first settles.
+export function Logo(props: { connection?: Connection }) {
+	const status = props.connection ? trackStatus(props.connection) : undefined;
+	const text = () => {
+		switch (status?.().kind) {
+			case "connecting":
+				return undefined;
+			case "reconnecting":
+			case "offline":
+				return "offline";
+			default:
+				return "live";
+		}
+	};
 
 	const [hover, setHover] = createSignal<boolean>(false);
 
@@ -63,11 +68,15 @@ export function Logo(props: { connection?: Moq.Connection }) {
 			onmouseleave={() => setHover(false)}
 		>
 			<img src={hang()} alt="hang" class="w-24" />
-			<img
-				src={status() === "disconnected" ? offline() : live()}
-				alt={text()}
-				class={status() === "disconnected" ? "w-20" : "w-10"}
-			/>
+			<Show when={text()}>
+				{(text) => (
+					<img
+						src={text() === "offline" ? offline() : live()}
+						alt={text()}
+						class={text() === "offline" ? "w-20" : "w-10"}
+					/>
+				)}
+			</Show>
 		</a>
 	);
 }

@@ -57,6 +57,8 @@ export class Game {
 	readonly #buttons = new Signal<readonly Button[]>([]);
 	readonly #signals = new Effect();
 
+	/** Why the demo relay couldn't be reached, until {@link retry}. A connection lost later redials by itself. */
+	readonly error: Getter<Error | undefined>;
 	/** Whether the game is showing recent frames. It turns off when the demo goes away. */
 	readonly live: Getter<boolean> = this.#live;
 	/** How the visitor is playing, or undefined while they only watch. Buttons are sent only while set. */
@@ -82,6 +84,7 @@ export class Game {
 	constructor(props: GameProps) {
 		this.#connection = new Moq.Connection({ url: new URL(props.relay), share: false, versions: VERSIONS });
 		this.#signals.cleanup(() => this.#connection.close());
+		this.error = this.#connection.error;
 
 		const visible = new Signal<Watch.Video.Visible>("never");
 		const muted = new Signal(true);
@@ -117,6 +120,11 @@ export class Game {
 		});
 
 		this.#signals.run(this.#runButtons.bind(this));
+	}
+
+	/** Dial the demo relay again after an {@link error}. */
+	retry() {
+		this.#connection.retry();
 	}
 
 	/** Hold `button` down until it is released or the visitor stops playing. */

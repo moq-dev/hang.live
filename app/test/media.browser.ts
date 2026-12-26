@@ -401,10 +401,12 @@ Test.test(
 			const before = await alice.evaluate(() => window.roomTest.state().remotes[0].textures);
 			await alice.evaluate(() => window.roomTest.lose());
 			await alice.waitForFunction(() => !window.roomTest.state().context, undefined, { timeout: 5_000 });
+			Test.expect(await alice.evaluate(() => window.roomTest.state().outage)).toBe("lost");
 			await alice.evaluate(() => window.roomTest.restore());
 			// Restoration finishes in an async event, so sample bob's encoder only once it has, or a frame
 			// encoded in between could seed the new textures and pass.
 			await alice.waitForFunction(() => window.roomTest.state().context, undefined, { timeout: 5_000 });
+			Test.expect(await alice.evaluate(() => window.roomTest.state().outage)).toBeUndefined();
 			await drawn(alice, bob, before);
 
 			for (const page of pages) {
@@ -623,6 +625,29 @@ Test.test(
 
 			await page.getByRole("button", { name: "No thanks" }).press("Enter");
 			await play.waitFor({ state: "detached" });
+			await page.evaluate(() => window.roomTest.close());
+
+			// A demo relay that refuses the dial says so, and is dialed again only when asked.
+			let refused = Promise.withResolvers<void>();
+			await using refusing = Bun.serve({
+				hostname: "127.0.0.1",
+				port: 0,
+				fetch: () => {
+					refused.resolve();
+					return new Response("refused", { status: 403 });
+				},
+			});
+			url.searchParams.set("demo", `ws://127.0.0.1:${refusing.port}/demo`);
+			await page.goto(url.href);
+			await play.press("Enter");
+			const failed = page.getByRole("alert").filter({ hasText: "Couldn't reach the game" });
+			await Promise.all([failed.waitFor(), refused.promise]);
+			refused = Promise.withResolvers<void>();
+			await page.getByRole("button", { name: "Retry" }).press("Enter");
+			await refused.promise;
+			await failed.waitFor();
+			await page.getByRole("button", { name: "Dismiss" }).press("Enter");
+			await play.waitFor();
 			await page.evaluate(() => window.roomTest.close());
 		} catch (error) {
 			console.error(relayLog);

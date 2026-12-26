@@ -4,12 +4,14 @@ import { createSignal, type JSX, onCleanup, Show } from "solid-js";
 import Tooltip from "../components/tooltip";
 import { isMobile } from "../util/mobile";
 import { Logo } from "./logo";
+import { StatusBanner, StatusPill } from "./status";
 
 // The layout inside a room, under its header.
-export default function App(props: { children: JSX.Element; connection: Moq.Connection }) {
+export default function App(props: { children: JSX.Element; connection: Moq.Connection; retry: () => void }) {
 	return (
 		<div class="p-4 mx-auto w-full flex flex-col min-h-screen">
 			<Header connection={props.connection} />
+			<StatusBanner connection={props.connection} retry={props.retry} />
 			{props.children}
 		</div>
 	);
@@ -20,11 +22,12 @@ function Header(props: { connection: Moq.Connection }) {
 	const [showMobileNav, setShowMobileNav] = createSignal(false);
 
 	return (
-		<header class="flex items-center justify-between leading-none text-xl relative transition-all duration-300">
+		<header class="flex max-md:flex-wrap items-center justify-between leading-none text-xl relative transition-all duration-300">
 			{/* Removed, not just hidden, so the open navigation has the full width. */}
 			<Show when={!mobile() || !showMobileNav()}>
 				<Logo connection={props.connection} />
 			</Show>
+			<StatusPill connection={props.connection} />
 			<nav class="rounded p-3 flex items-center gap-3 transition-all duration-300 ease-in-out">
 				<Show
 					when={!mobile()}

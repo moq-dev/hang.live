@@ -1,4 +1,4 @@
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createSignal, on, Show } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import { Portal } from "solid-js/web";
 
@@ -37,6 +37,15 @@ export default function Tooltip(props: {
 		// Point the arrow at the trigger even when the viewport clamp shifted the tooltip.
 		setArrowLeft(`${Math.max(8, Math.min(triggerCenter - left, tooltipRect.width - 8))}px`);
 	};
+
+	// Content that changes while shown changes the tooltip's size too.
+	createEffect(
+		on(
+			() => props.content,
+			() => show() && requestAnimationFrame(updatePosition),
+			{ defer: true },
+		),
+	);
 
 	// Handle force
 	createEffect(() => {
@@ -85,7 +94,7 @@ export default function Tooltip(props: {
 				<Portal>
 					<div
 						ref={setTooltipEl}
-						class="fixed z-[9999] px-2 py-1 text-xs text-white bg-gray-900 border border-gray-700 rounded shadow-xl whitespace-nowrap pointer-events-none transition-opacity duration-200"
+						class="fixed z-[9999] px-2 py-1 text-xs text-white bg-gray-900 border border-gray-700 rounded shadow-xl w-max max-w-[min(24rem,calc(100vw-1rem))] break-words pointer-events-none transition-opacity duration-200"
 						style={{ left: "0px", top: "0px" }}
 					>
 						{props.content}

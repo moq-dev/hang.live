@@ -8,6 +8,8 @@ import Profile from "./components/profile";
 import { Controls } from "./controls";
 import { Join, type State } from "./join";
 import AppLayout from "./layout/app";
+import { Banner } from "./layout/banner";
+import { reason } from "./layout/status";
 import WebLayout from "./layout/web";
 import { PreviewRoom } from "./preview";
 import { Room } from "./room";
@@ -48,7 +50,6 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	});
 
 	const join = new Join({ connection, tokens, identity: local.identity, wake: wakes() });
-	onCleanup(() => join.close());
 	const [attempt, setAttempt] = createSignal(0);
 
 	// Rejoin whenever the room changes, abandoning any request still in flight.
@@ -61,6 +62,8 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 		// Every renewal names the same identity, as this tab's secret derives it.
 		join.start(() => Api.join(room, abort.signal), abort.signal);
 	});
+
+	const retry = () => join.retry(() => setAttempt((n) => n + 1));
 
 	const state = solid(join.state);
 	// Create sets `Local.join` before the grant, so the room opens only once one is held.
@@ -76,11 +79,18 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 					sound={sound}
 					connection={connection}
 					state={state()}
-					retry={() => setAttempt((n) => n + 1)}
+					retry={retry}
 				/>
 			}
 		>
-			<App connection={connection} canvas={props.canvas} room={props.room} sound={sound} local={local} />
+			<App
+				connection={connection}
+				retry={retry}
+				canvas={props.canvas}
+				room={props.room}
+				sound={sound}
+				local={local}
+			/>
 		</Show>
 	);
 }
@@ -97,6 +107,7 @@ function WebGLUnsupported(): JSX.Element {
 
 function App(props: {
 	connection: Moq.Connection;
+	retry: () => void;
 	canvas: Canvas;
 	sound: Sound;
 	room: string;
@@ -121,14 +132,31 @@ function App(props: {
 	const names = solid(room.remotes.names);
 
 	return (
-		<AppLayout connection={room.connection}>
+		<AppLayout connection={room.connection} retry={props.retry}>
 			{/* The canvas draws the peers, so list them for screen readers. WebKit drops a list's role without a marker. */}
 			<ul class="sr-only list-disc" aria-label="Others in this hang">
 				{/* Keyed by identity, so a rename updates its entry in place. */}
 				<For each={[...names().keys()]}>{(identity) => <li>{names().get(identity)}</li>}</For>
 			</ul>
+			<CanvasBanner outage={props.canvas.outage} />
 			<Controls name={props.room} room={room} local={props.local} canvas={props.canvas} />
 		</AppLayout>
+	);
+}
+
+// Explains a blank room while the browser has the canvas's WebGL2 context lost, which it may never give back.
+function CanvasBanner(props: { outage: Canvas["outage"] }): JSX.Element {
+	const outage = solid(props.outage);
+	return (
+		<Show when={outage()}>
+			{(outage) => (
+				<Banner action="Reload" onAction={() => location.reload()}>
+					{outage() === "lost"
+						? "Graphics context lost — restoring…"
+						: "Couldn't restore the graphics context"}
+				</Banner>
+			)}
+		</Show>
 	);
 }
 
@@ -141,10 +169,12 @@ function Preview(props: {
 	retry: () => void;
 }): JSX.Element {
 	const status = createSelector(solid(props.connection.status));
-	// A terminal error may carry no message, as a WebTransport session dropped during setup can.
-	const error = () =>
-		props.state.kind === "failed" ? props.state.error.message || "the connection failed" : undefined;
-	const ready = () => props.state.kind === "failed" || (props.state.kind === "granted" && status("connected"));
+	const stopped = solid(props.connection.error);
+	const error = () => {
+		const error = props.state.kind === "failed" ? props.state.error : stopped();
+		return error && reason(error);
+	};
+	const ready = () => !!error() || (props.state.kind === "granted" && status("connected"));
 
 	return (
 		<WebLayout>

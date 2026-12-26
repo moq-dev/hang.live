@@ -132,6 +132,7 @@ const harness = {
 			},
 			devices: local.webcam.device.out.available.peek()?.map((device) => device.deviceId) ?? [],
 			context: !!canvas.context.peek(),
+			outage: canvas.outage.peek(),
 			encoded,
 			errors: [...errors],
 			remotes: room.space.ordered
