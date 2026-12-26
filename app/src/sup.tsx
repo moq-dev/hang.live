@@ -9,6 +9,8 @@ import Profile from "./components/profile";
 import { Controls } from "./controls";
 import { Join, type State } from "./join";
 import AppLayout from "./layout/app";
+import { Banner } from "./layout/banner";
+import { reason } from "./layout/status";
 import WebLayout from "./layout/web";
 import { PreviewRoom } from "./preview";
 import { Room } from "./room";
@@ -42,7 +44,6 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	onCleanup(() => Local.join.set(false));
 
 	const join = new Join({ connection, tokens, identity: local.identity });
-	onCleanup(() => join.close());
 	const [attempt, setAttempt] = createSignal(0);
 
 	// Rejoin whenever the room changes, abandoning any request still in flight.
@@ -70,7 +71,7 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 					sound={sound}
 					connection={connection}
 					state={state()}
-					retry={() => setAttempt((n) => n + 1)}
+					rejoin={() => setAttempt((n) => n + 1)}
 				/>
 			}
 		>
@@ -128,8 +129,25 @@ function App(props: {
 				{/* Keyed by identity, so a rename updates its entry in place. */}
 				<For each={[...names().keys()]}>{(identity) => <li>{names().get(identity)}</li>}</For>
 			</ul>
+			<CanvasBanner outage={props.canvas.outage} />
 			<Controls name={props.room} room={room} local={props.local} canvas={props.canvas} />
 		</AppLayout>
+	);
+}
+
+// Explains a blank room while the browser has the canvas's WebGL2 context lost, which it may never give back.
+function CanvasBanner(props: { outage: Canvas["outage"] }): JSX.Element {
+	const outage = solid(props.outage);
+	return (
+		<Show when={outage()}>
+			{(outage) => (
+				<Banner action="Reload" onAction={() => location.reload()}>
+					{outage() === "lost"
+						? "Graphics context lost — restoring…"
+						: "Couldn't restore the graphics context"}
+				</Banner>
+			)}
+		</Show>
 	);
 }
 
@@ -139,13 +157,17 @@ function Preview(props: {
 	sound: Sound;
 	connection: Moq.Connection;
 	state: State;
-	retry: () => void;
+	rejoin: () => void;
 }): JSX.Element {
 	const status = createSelector(solid(props.connection.status));
-	// A terminal error may carry no message, as a WebTransport session dropped during setup can.
-	const error = () =>
-		props.state.kind === "failed" ? props.state.error.message || "the connection failed" : undefined;
-	const ready = () => props.state.kind === "failed" || (props.state.kind === "granted" && status("connected"));
+	const stopped = solid(props.connection.error);
+	const error = () => {
+		const error = props.state.kind === "failed" ? props.state.error : stopped();
+		return error && reason(error);
+	};
+	const ready = () => !!error() || (props.state.kind === "granted" && status("connected"));
+	// A grant already held only needs another dial.
+	const retry = () => (props.state.kind === "failed" ? props.rejoin() : props.connection.retry());
 
 	return (
 		<WebLayout>
@@ -163,7 +185,7 @@ function Preview(props: {
 						"opacity-50 cursor-not-allowed": !ready(),
 					}}
 					disabled={!ready()}
-					onClick={() => (error() ? props.retry() : Local.join.set(true))}
+					onClick={() => (error() ? retry() : Local.join.set(true))}
 					style={{
 						background: Gradient(),
 						"text-shadow": "0 0 2px rgba(0, 0, 0, 0.8)",

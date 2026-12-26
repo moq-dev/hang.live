@@ -1,5 +1,5 @@
 import * as Clock from "@moq/clock";
-import { Effect, Signal } from "@moq/signals";
+import { Effect, type Getter, Signal } from "@moq/signals";
 import Settings from "../settings";
 import { animate } from "./animate";
 import { type Bounds, Vector } from "./geometry";
@@ -30,6 +30,11 @@ export class Canvas {
 
 	/** The live WebGL2 context, unset while the browser has it lost or when unsupported. */
 	readonly context = new Signal<GLContext | undefined>(undefined);
+
+	#outage = new Signal<"lost" | "failed" | undefined>(undefined);
+
+	/** Why nothing draws: the browser has the context `lost` and may restore it, or `failed` to. */
+	readonly outage: Getter<"lost" | "failed" | undefined> = this.#outage;
 
 	/** Draws over the background every frame; while unset, the background is drawn once instead of animated. */
 	readonly scene = new Signal<((now: DOMHighResTimeStamp) => void) | undefined>(undefined);
@@ -64,11 +69,13 @@ export class Canvas {
 			// Without this the browser never restores the context.
 			event.preventDefault();
 			this.context.set(undefined);
+			this.#outage.set("lost");
 		});
 		this.#signals.event(this.#canvas, "webglcontextrestored", () => {
 			const restored = GLContext.create(this.#canvas, this.viewport);
-			if (!restored) throw new Error("WebGL2 context restored without a context");
+			if (!restored) console.error("WebGL2 context restored without a context");
 			this.context.set(restored);
+			this.#outage.set(restored ? undefined : "failed");
 		});
 
 		const resize = (entries: ResizeObserverEntry[]) => {

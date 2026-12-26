@@ -129,7 +129,7 @@ export class Room {
 		// The tile waits for the first frame, and gives way to the same line again if the demo goes down.
 		effect.run((effect) => {
 			if (!effect.get(game.live)) {
-				offer(effect, { dismiss: stop });
+				offer(effect, { retry: effect.get(game.error) && (() => game.retry()), dismiss: stop });
 				return;
 			}
 			const tile = this.space.add(GAME_TILE, game);

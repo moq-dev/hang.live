@@ -29,6 +29,5 @@ Implementation guidance:
 
 ## Related
 
-- [Ambient connection status pill, in-room reconnect banner, and retry](/quest/m2/connection-status-and-retry.md) - pairs with `Join` renewal `connection.retry()` wakeup
 - [Fix departing-tile teardown, gesture retention, and Room.close() lifecycle races](/quest/m2/space-tile-teardown-and-gesture-races.md)
 - [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md)

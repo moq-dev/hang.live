@@ -28,6 +28,5 @@ Implementation guidance:
 ## Related
 
 - [Adopt upstream @moq/watch player state and quality in the Inspect MoQ HUD](/quest/m2/adopt-moq-ui-health-hud.md) - will later simplify viewer health/quality polling onto `player.out.quality` while keeping upload-sampled wall-clock estimates, `NetworkDebug`, game telemetry, and diagnostics export
-- [Ambient connection status pill, in-room reconnect banner, and retry](/quest/m2/connection-status-and-retry.md)
 - [Try and promote the Network X-Ray HUD](/quest/m2/network-xray-promote.md)
 - [moq-dev/moq#14079](https://github.com/moq-dev/moq/issues/14079) - upstream follow-up to expose `Connection.version` for `NetworkDebug` and diagnostic snapshots

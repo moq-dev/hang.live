@@ -1,28 +1,30 @@
 import { afterEach, expect, test } from "bun:test";
-import { yieldNow } from "@moq/clock";
+import * as Clock from "@moq/clock";
+import { Manual } from "@moq/clock/test";
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
 import { type Grant, Join } from "./join";
 
-const opened: Join[] = [];
+let installed: Clock.Installed | undefined;
+let abort: AbortController | undefined;
 afterEach(() => {
-	for (const join of opened.splice(0)) join.close();
+	abort?.abort();
+	installed?.close();
+	installed = undefined;
 });
 
-// A join over a stand-in connection whose dial failure the test sets, recording every URL it is pointed at.
+// A join over a stand-in connection whose status the test sets, recording every retry with the tokens it would present.
 function harness() {
-	const connection = { url: new Signal<URL | undefined>(undefined), error: new Signal<Error | undefined>(undefined) };
-	// As MoQ does, clearing the URL clears the error it left.
-	connection.url.subscribe((url) => {
-		if (!url) connection.error.set(undefined);
-	});
+	const retries: (readonly string[])[] = [];
+	const connection = {
+		url: new Signal<URL | undefined>(undefined),
+		status: new Signal<Moq.Connection.Status>("disconnected"),
+		retry: () => void retries.push(tokens.peek()),
+	};
 	const tokens = new Signal<readonly string[]>([]);
 	const identity = new Signal(Moq.Path.from("pending"));
 	const join = new Join({ connection, tokens, identity });
-	opened.push(join);
-	const urls: (string | undefined)[] = [];
-	connection.url.subscribe((url) => urls.push(url?.href));
-	return { connection, tokens, identity, join, urls };
+	return { connection, tokens, identity, join, retries };
 }
 
 // A single grant (no `lifetime`, so no renewals) for `room`, as the given identity.
@@ -39,7 +41,7 @@ function pending() {
 }
 
 // Let the join loop take what the settled sign returned, and the state recompute.
-const settle = yieldNow;
+const settle = Clock.yieldNow;
 
 test("a failed join reports its error and never points the connection anywhere", async () => {
 	const { connection, join } = harness();
@@ -95,32 +97,30 @@ test("an abandoned attempt's late answer changes nothing", async () => {
 	expect(connection.url.peek()?.href).toBe("https://relay.test/b");
 });
 
-test("a dial failure after the grant fails the join, and retrying redials the same relay", async () => {
-	const { connection, join, urls } = harness();
-	const first = new AbortController();
-	join.start(async () => grant("a"), first.signal);
-	await settle();
-
-	const refused = new Error("connection closed");
-	connection.error.set(refused);
-	await settle();
-	expect(join.state.peek()).toEqual({ kind: "failed", error: refused });
-
-	// Retry
-	first.abort();
-	const retry = pending();
-	join.start(retry.sign, new AbortController().signal);
-	await settle();
-	expect(join.state.peek()).toEqual({ kind: "pending" });
-	retry.resolve(grant("a"));
-	await settle();
+test("a renewed token wakes a connection waiting to redial, and only that", async () => {
+	const clock = new Manual();
+	installed = clock.install();
+	const { connection, join, retries } = harness();
+	let signed = 0;
+	const lifetime = 10;
+	const renewal = () => clock.advance(Clock.Duration.secs(lifetime / 2));
+	abort = new AbortController();
+	join.start(async () => ({ ...grant("a"), token: `token-${++signed}`, lifetime }), abort.signal);
+	await clock.advance(Clock.Duration.ZERO);
 	expect(join.state.peek()).toEqual({ kind: "granted" });
-	// Cleared in between, so the connection dials the same URL afresh instead of staying given up.
-	expect(urls).toEqual(["https://relay.test/a", undefined, "https://relay.test/a"]);
+	// The URL dials by itself.
+	expect(retries).toEqual([]);
 
-	// That dial failing is this attempt's failure.
-	const again = new Error("connection closed");
-	connection.error.set(again);
-	await settle();
-	expect(join.state.peek()).toEqual({ kind: "failed", error: again });
+	for (const status of ["connected", "connecting"] as const) {
+		connection.status.set(status);
+		await renewal();
+	}
+	expect(signed).toBe(3);
+	expect(retries).toEqual([]);
+
+	connection.status.set("disconnected");
+	await renewal();
+	// With the new token already in place for the dial to present.
+	expect(retries).toEqual([["token-4"]]);
+	expect(join.state.peek()).toEqual({ kind: "granted" });
 });
