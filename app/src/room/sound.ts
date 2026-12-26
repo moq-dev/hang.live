@@ -30,8 +30,13 @@ export function fade(param: AudioParam, value: number, context: BaseAudioContext
 
 /** Ramp `panner` to `pan` for as long as `effect` runs, the same way for a tile's voice and its sounds. */
 export function steer(effect: Effect, panner: StereoPannerNode, pan: number) {
-	effect.cleanup(() => panner.pan.cancelScheduledValues(panner.context.currentTime));
-	panner.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, pan)), panner.context.currentTime + FADE_TIME);
+	effect.cleanup(() => {
+		const now = panner.context.currentTime;
+		const current = panner.pan.value;
+		panner.pan.cancelScheduledValues(now);
+		panner.pan.setValueAtTime(current, now);
+	});
+	fade(panner.pan, Math.max(-1, Math.min(1, pan)), panner.context);
 }
 
 /** Whether sound starts enabled. */
