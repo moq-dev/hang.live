@@ -52,10 +52,8 @@ export class Textures {
 export class Video {
 	broadcast: Broadcast;
 
-	// The avatar URL last shown, kept while the user details are missing.
-	#avatar?: string;
 	// Keep the last good image ready to upload if the context is restored during a replacement.
-	#avatarImage = new Signal<HTMLImageElement | undefined>(undefined);
+	#avatar = new Signal<HTMLImageElement | undefined>(undefined);
 
 	// The size of the avatar in pixels.
 	avatarSize = new Signal<Vector | undefined>(undefined);
@@ -105,7 +103,7 @@ export class Video {
 	#runAvatar(effect: Effect) {
 		// The peer chose this URL, so load it only from our own origin; anywhere else would learn our IP.
 		const safe = Sanitize.peerAvatar(effect.get(this.broadcast.source.user.avatar));
-		const saved = this.#avatar;
+		const saved = this.#avatar.peek()?.src;
 		// Missing user details don't invalidate an image we already have.
 		if (!safe && saved) return;
 
@@ -119,8 +117,7 @@ export class Video {
 			}
 
 			effect.event(image, "load", () => {
-				this.#avatar = url.href;
-				this.#avatarImage.set(image);
+				this.#avatar.set(image);
 				this.avatarSize.set(
 					Vector.create(image.naturalWidth || image.width, image.naturalHeight || image.height),
 				);
@@ -131,23 +128,12 @@ export class Video {
 
 		// Try the previous URL once, then one distinct bundled image, even if the random pick would repeat.
 		const previous = saved && saved !== first.href ? new URL(saved) : undefined;
-		const bundled = () => {
-			let path = randomAvatar();
-			for (let attempt = 0; attempt < 50 && (path === first.pathname || path === previous?.pathname); attempt++) {
-				path = randomAvatar();
-			}
-			if (path === first.pathname || path === previous?.pathname) {
-				const firstIndex = Number.parseInt(first.pathname.match(/\d+/)?.[0] ?? "1", 10);
-				path = `/avatar/${(firstIndex % 50) + 1}.svg`;
-				if (path === previous?.pathname) path = `/avatar/${(firstIndex % 49) + 2}.svg`;
-			}
-			load(new URL(path, location.href));
-		};
+		const bundled = () => load(new URL(randomAvatar(first.pathname, previous?.pathname), location.href));
 		load(first, previous ? () => load(previous, bundled) : bundled);
 	}
 
 	#uploadAvatar(effect: Effect) {
-		const image = effect.get(this.#avatarImage);
+		const image = effect.get(this.#avatar);
 		const textures = effect.get(this.textures);
 		if (!image || !textures) return;
 
