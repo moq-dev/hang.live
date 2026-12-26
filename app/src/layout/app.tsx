@@ -1,8 +1,6 @@
 import type * as Moq from "@moq/net";
 import { useLocation } from "@solidjs/router";
-import { createSignal, type JSX, onCleanup, Show } from "solid-js";
-import Tooltip from "../components/tooltip";
-import { isMobile } from "../util/mobile";
+import { createSignal, type JSX, onCleanup } from "solid-js";
 import { Logo } from "./logo";
 
 // The layout inside a room, under its header.
@@ -16,90 +14,16 @@ export default function App(props: { children: JSX.Element; connection: Moq.Conn
 }
 
 function Header(props: { connection: Moq.Connection }) {
-	const mobile = isMobile();
-	const [showMobileNav, setShowMobileNav] = createSignal(false);
-
 	return (
-		<header class="flex items-center justify-between leading-none text-xl relative transition-all duration-300">
-			{/* Removed, not just hidden, so the open navigation has the full width. */}
-			<Show when={!mobile() || !showMobileNav()}>
-				<Logo connection={props.connection} />
-			</Show>
-			<nav class="rounded p-3 flex items-center gap-3 transition-all duration-300 ease-in-out">
-				<Show
-					when={!mobile()}
-					fallback={
-						<Show
-							when={!showMobileNav()}
-							fallback={
-								<>
-									<div
-										class="flex items-center gap-3 transition-all duration-300 ease-in-out"
-										style={{
-											animation: "slideInFromRight 0.3s ease-out",
-										}}
-									>
-										<RoomNav />
-									</div>
-									<button
-										type="button"
-										onClick={() => setShowMobileNav(false)}
-										class="p-2 text-red-500 hover:text-red-400 hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-										aria-label="Close navigation"
-										style={{
-											animation: "fadeIn 0.2s ease-out",
-										}}
-									>
-										<span class="icon-[mdi--close]" />
-									</button>
-									<style>
-										{`
-											@keyframes slideInFromRight {
-												from {
-													opacity: 0;
-													transform: translateX(20px);
-												}
-												to {
-													opacity: 1;
-													transform: translateX(0);
-												}
-											}
-											@keyframes fadeIn {
-												from {
-													opacity: 0;
-												}
-												to {
-													opacity: 1;
-												}
-											}
-										`}
-									</style>
-								</>
-							}
-						>
-							{/* Mobile: Just hamburger button */}
-							<button
-								type="button"
-								onClick={() => setShowMobileNav(true)}
-								class="p-2 text-white hover:text-gray-300 hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-								aria-label="Open navigation"
-							>
-								<span class="icon-[mdi--menu]" />
-							</button>
-						</Show>
-					}
-				>
-					{/* Desktop: Show all nav items */}
-					<RoomNav />
-				</Show>
-			</nav>
+		<header class="flex flex-wrap items-center justify-between leading-none text-xl">
+			<Logo connection={props.connection} />
+			<RoomNav />
 		</header>
 	);
 }
 
 function RoomNav() {
 	const location = useLocation();
-	const mobile = isMobile();
 	const [copied, setCopied] = createSignal<"copied" | "failed" | undefined>(undefined);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	onCleanup(() => clearTimeout(timer));
@@ -119,49 +43,41 @@ function RoomNav() {
 	};
 
 	return (
-		<>
-			<Tooltip content="Join again from a new tab, as another peer" position="bottom">
-				<a
-					href={location.pathname}
-					target="_blank"
-					rel="noopener"
-					class="flex items-center gap-2 p-2 text-white hover:text-link-hue hover:bg-gray-700 rounded-lg transition-all cursor-pointer text-base"
-				>
-					<span class="icon-[mdi--tab-plus] text-xl" />
-					<span class={mobile() ? "sr-only" : undefined}>Open 2nd tab</span>
-				</a>
-			</Tooltip>
-			<Tooltip content="Leave" position="bottom">
-				<a
-					href="/"
-					class="p-2 text-white hover:text-red-500 hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-				>
-					<span class="icon-[mdi--exit-run]" />
-				</a>
-			</Tooltip>
-			<Tooltip
-				content={
-					copied() === "copied"
-						? "Copied to clipboard"
-						: copied() === "failed"
-							? "Couldn't copy, copy the address bar instead"
-							: "Copy link"
-				}
-				position="bottom"
-				force={copied() !== undefined}
+		<nav class="relative ml-auto flex items-center gap-1 md:gap-3 md:p-3">
+			<a
+				href={location.pathname}
+				target="_blank"
+				rel="noopener"
+				title="Join again from a new tab, as another peer"
+				class="flex items-center gap-2 p-2 text-white hover:text-link-hue hover:bg-gray-700 backdrop-blur-sm rounded-lg transition-all cursor-pointer text-base"
 			>
-				<button
-					type="button"
-					onClick={share}
-					aria-label="Copy room link"
-					class="p-2 text-white hover:text-blue-400 hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-					classList={{
-						"animate-pulse": copied() === "copied",
-					}}
-				>
-					<span class="icon-[mdi--share-variant]" />
-				</button>
-			</Tooltip>
-		</>
+				<span class="icon-[mdi--tab-plus] text-xl" />
+				<span class="sr-only md:not-sr-only">Open 2nd tab</span>
+			</a>
+			<a
+				href="/"
+				title="Leave"
+				class="p-2 text-white hover:text-red-500 hover:bg-gray-700 backdrop-blur-sm rounded-lg transition-all cursor-pointer"
+			>
+				<span class="icon-[mdi--exit-run]" />
+			</a>
+			<button
+				type="button"
+				onClick={share}
+				aria-label="Copy room link"
+				title="Copy link"
+				class="p-2 text-white hover:text-blue-400 hover:bg-gray-700 backdrop-blur-sm rounded-lg transition-all cursor-pointer"
+			>
+				<span class="icon-[mdi--share-variant]" />
+			</button>
+			{/* Mounted even while empty, since a screen reader only announces changes to a region it already knows. */}
+			<span role="status" class="absolute top-full right-0 w-max max-w-[calc(100vw-2rem)] px-2 text-sm text-right">
+				{copied() === "copied"
+					? "Copied to clipboard"
+					: copied() === "failed"
+						? "Couldn't copy, copy the address bar instead"
+						: ""}
+			</span>
+		</nav>
 	);
 }

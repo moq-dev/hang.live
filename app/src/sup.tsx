@@ -4,7 +4,6 @@ import { createEffect, createMemo, createSelector, createSignal, For, Match, onC
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
 import { Badge } from "./components/badge";
-import Gradient from "./components/gradient";
 import Profile from "./components/profile";
 import { Controls } from "./controls";
 import { Join, type State } from "./join";
@@ -158,14 +157,13 @@ function Preview(props: {
 			<div class="mb-12 flex justify-center">
 				<button
 					type="button"
-					class="min-w-64 px-6 py-4 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer text-lg"
+					class="min-w-64 px-6 py-4 bg-link-hue text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer text-lg"
 					classList={{
 						"opacity-50 cursor-not-allowed": !ready(),
 					}}
 					disabled={!ready()}
 					onClick={() => (error() ? props.retry() : Local.join.set(true))}
 					style={{
-						background: Gradient(),
 						"text-shadow": "0 0 2px rgba(0, 0, 0, 0.8)",
 					}}
 				>

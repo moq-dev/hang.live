@@ -10,7 +10,7 @@
 }
 
 :root {
-	/* Slowly rotated via JavaScript. */
+	/* The accent for links, borders, and gradients. */
 	--link-hue: 140;
 
 	font-family: system-ui, sans-serif;
@@ -48,6 +48,15 @@ a {
 	text-decoration-color: hsl(var(--link-hue), 75%, 50%);
 }
 
+.bg-link-hue {
+	background: linear-gradient(
+		135deg,
+		hsl(calc(var(--link-hue) - 15), 75%, 40%),
+		hsl(var(--link-hue), 75%, 40%),
+		hsl(calc(var(--link-hue) + 15), 75%, 40%)
+	);
+}
+
 body {
 	margin: 0;
 	min-width: 320px;
@@ -70,10 +79,6 @@ header {
 	a {
 		text-decoration: none;
 	}
-}
-
-nav > * {
-	@apply backdrop-blur-sm rounded bg-transparent;
 }
 
 main {

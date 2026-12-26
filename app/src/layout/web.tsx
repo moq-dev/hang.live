@@ -1,6 +1,5 @@
 import type { JSX } from "solid-js";
 import Divider from "../components/divider";
-import Tooltip from "../components/tooltip";
 import { Logo } from "./logo";
 
 // The layout outside a room, with the logo and contact links.
@@ -18,34 +17,31 @@ export default function Web(props: { children: JSX.Element }) {
 			</main>
 
 			<footer class="flex justify-center items-center gap-4 mt-4 sm:mt-8 leading-none text-xl text-center text-gray-500">
-				<Tooltip content="Join Discord" position="top">
-					<a
-						href="https://discord.gg/SRG9gu6BdE"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-					>
-						<span class="icon-[mdi--discord]" />
-					</a>
-				</Tooltip>
-				<Tooltip content="Source on GitHub" position="top">
-					<a
-						href="https://github.com/moq-dev/hang.live"
-						target="_blank"
-						rel="noopener noreferrer"
-						class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-					>
-						<span class="icon-[mdi--github]" />
-					</a>
-				</Tooltip>
-				<Tooltip content="Who uses Email?" position="top">
-					<a
-						href="mailto:hello@hang.live"
-						class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-					>
-						<span class="icon-[mdi--email]" />
-					</a>
-				</Tooltip>
+				<a
+					href="https://discord.gg/SRG9gu6BdE"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
+					title="Join Discord"
+				>
+					<span class="icon-[mdi--discord]" />
+				</a>
+				<a
+					href="https://github.com/moq-dev/hang.live"
+					target="_blank"
+					rel="noopener noreferrer"
+					class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
+					title="Source on GitHub"
+				>
+					<span class="icon-[mdi--github]" />
+				</a>
+				<a
+					href="mailto:hello@hang.live"
+					class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
+					title="Who uses Email?"
+				>
+					<span class="icon-[mdi--email]" />
+				</a>
 			</footer>
 		</div>
 	);
