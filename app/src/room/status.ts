@@ -29,6 +29,9 @@ const STARTUP = Clock.Duration.millis(500);
 
 const KINDS = ["video", "audio"] as const;
 
+// Keeps a badge clear of the toolbar along the bottom of the window, whose chat box would take the retry's click.
+const TOOLBAR = 72;
+
 /** What keeps `source` from playing, or undefined while it plays or has nothing to play. */
 export function trouble(effect: Effect, source: Source): Getter<Trouble | undefined> {
 	const stopped = effect.computed((effect): Trouble | undefined => {
@@ -38,7 +41,13 @@ export function trouble(effect: Effect, source: Source): Getter<Trouble | undefi
 		if (status !== "live") return undefined;
 
 		const unsupported = KINDS.filter((kind) => effect.get(source[kind].unsupported));
-		const failed = KINDS.filter((kind) => !unsupported.includes(kind) && effect.get(source[kind].error));
+		// An error outlives the media it stopped, so once a peer turns that off nothing is wrong.
+		const failed = KINDS.filter(
+			(kind) =>
+				!unsupported.includes(kind) &&
+				effect.get(source[kind].active) !== undefined &&
+				effect.get(source[kind].error),
+		);
 		const text = [
 			...unsupported.map((kind) => `Unsupported ${kind} codec`),
 			...failed.map((kind) => `${kind === "video" ? "Video" : "Audio"} failed`),
@@ -83,6 +92,13 @@ export function badge(effect: Effect, tile: Broadcast, source: WatchBroadcast) {
 	retry.textContent = "Retry";
 	root.append(icon, text, buffering, retry);
 	effect.event(retry, "click", () => source.retry());
+	// Leaving the canvas ends a drag, so let one pass beneath the button.
+	effect.event(window, "mousedown", (event) => {
+		if (event.target !== retry) retry.style.pointerEvents = "none";
+	});
+	effect.event(window, "mouseup", () => {
+		retry.style.pointerEvents = "";
+	});
 
 	effect.run((effect) => {
 		retry.ariaLabel = `Retry ${effect.get(source.user.name) || fallbackName(tile.path)}`;
@@ -102,7 +118,7 @@ export function badge(effect: Effect, tile: Broadcast, source: WatchBroadcast) {
 	tile.overlay(effect, root, (rect, canvas) => {
 		const inset = 8;
 		root.style.left = `${Math.round(rect.x + rect.width / 2)}px`;
-		root.style.top = `${Math.round(Math.min(rect.bottom, canvas.bottom) - inset)}px`;
+		root.style.top = `${Math.round(Math.min(rect.bottom, canvas.bottom - TOOLBAR) - inset)}px`;
 		root.style.maxWidth = `${Math.max(0, Math.round(rect.width) - 2 * inset)}px`;
 	});
 

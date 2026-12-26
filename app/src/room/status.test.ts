@@ -92,6 +92,23 @@ test("an error hides the buffering it causes, and only a failure offers a retry"
 	expect(await after(0)).toBeUndefined();
 });
 
+test("a failure goes away with the media that failed, and returns with it", async () => {
+	source.video.frame.set(picture(1));
+	source.video.stalled.set(false);
+	for (const [media, text] of [
+		[source.video, "Video failed"],
+		[source.audio, "Audio failed"],
+	] as const) {
+		media.error.set(new Error("decode"));
+		expect(await after(0)).toEqual({ kind: "stopped", text, retry: true });
+		media.active.set(undefined);
+		expect(await after(1000)).toBeUndefined();
+		media.active.set("hd");
+		expect(await after(0)).toEqual({ kind: "stopped", text, retry: true });
+		media.error.set(undefined);
+	}
+});
+
 test("a refused broadcast can be retried, and one that is offline is no trouble", async () => {
 	source.status.set("error");
 	expect(await after(0)).toEqual({ kind: "stopped", text: "Broadcast failed", retry: true });

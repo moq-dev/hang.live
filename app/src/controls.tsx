@@ -59,10 +59,10 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 	return (
 		<>
 			{/* These sit above what floats over the tiles (`Broadcast.overlay`), which would cover an open menu. */}
-			{/* Left: Publish section */}
+			{/* Left: Publish section, whose notices wrap before they reach the chat */}
 			<div
 				ref={publishRef}
-				class="fixed bottom-0 left-0 z-[901] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
+				class="fixed bottom-0 left-0 z-[901] md:max-w-[calc(50vw-8rem)] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
 				style={{
 					width: mobile() && expandedSection() === "publish" ? "100vw" : "fit-content",
 					opacity: mobile() && expandedSection() && expandedSection() !== "publish" ? "0" : "1",
