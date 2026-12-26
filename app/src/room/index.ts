@@ -129,6 +129,9 @@ export class Room {
 		let left: Promise<unknown> = Promise.resolve();
 		let started = false;
 
+		// Register before the child effect so its LIFO cleanup runs after the tile starts leaving.
+		effect.cleanup(() => void left.then(() => game.close()));
+
 		// The tile waits for the first frame, and gives way to the same line again if the demo goes down.
 		effect.run((effect) => {
 			if (!effect.get(game.live)) {
@@ -154,9 +157,6 @@ export class Room {
 		effect.run((effect) => {
 			if (effect.get(game.input)) this.#played.set(true);
 		});
-
-		// Registered last, so the tile above has started leaving; its last frame shows until it's gone.
-		effect.cleanup(() => void left.then(() => game.close()));
 	}
 
 	#addRemote(effect: Effect, path: Moq.Path.Valid): WatchBroadcast {
@@ -172,9 +172,9 @@ export class Room {
 		for (const local of [this.local.camera, this.local.share]) {
 			const target = local.location.window;
 			const inbox = new Peers.Inbox(target);
-			watch.signals.cleanup(() => inbox.close());
+			effect.cleanup(() => inbox.close());
 
-			watch.signals.run((effect) => {
+			effect.run((effect) => {
 				const handle = effect.get(target.handle);
 				const movable = effect.get(target.movable);
 				const request = handle && movable ? effect.get(watch.location.peers.positions)?.[handle] : undefined;
