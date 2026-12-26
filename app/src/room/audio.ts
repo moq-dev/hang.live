@@ -11,7 +11,7 @@ export function level(previous: number, magnitudes: ArrayLike<number>): number {
 }
 
 /**
- * Drop `source`'s edge into `node`, so the analyser stops processing.
+ * Drop only the edge from `source` to `node`, leaving other tiles' connections intact.
  * Capture teardown may have disconnected the source's outputs already, and disconnecting a missing edge throws.
  */
 export function detach(source: AudioNode, node: AudioNode) {
@@ -95,6 +95,7 @@ export class Audio {
 		effect.cleanup(() => this.#gain.set(undefined));
 
 		root.connect(gain);
+		effect.cleanup(() => detach(root, gain));
 
 		// The panner up-mixes mono to stereo, so mono microphones pan too.
 		const audioPanner = new StereoPannerNode(root.context);

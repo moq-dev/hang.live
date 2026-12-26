@@ -70,6 +70,8 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 	/** Where peers' drags hold this window right now, by sender, streamed over datagrams until the snapshot catches up. */
 	holds = new Signal<ReadonlyMap<object, Metadata.Position>>(new Map());
+	/** Where this tile sat before the first live peer drag. A local grab or zoom cancels its return. */
+	heldFrom = new Signal<Metadata.Position | undefined>(undefined);
 
 	scale: Signal<number>; // room scale, 1 is 100%
 	zoom = new Signal<number>(1.0); // local zoom, 1 is 100%
@@ -282,6 +284,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 	leave() {
 		this.visible.set(false);
 		this.#visibleTransition = timestamp();
+		this.audio.close();
 	}
 
 	close() {
