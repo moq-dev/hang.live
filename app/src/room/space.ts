@@ -16,11 +16,6 @@ import { LIVE_EXPIRY, type Point, type Position } from "./metadata";
 import * as Physics from "./physics";
 import type { Sound } from "./sound";
 
-// Whether names show as on the profile page.
-type SpaceProps = {
-	profile?: boolean;
-};
-
 // How far a press may wander, in canvas pixels, and still be a tap.
 const TAP = 8;
 
@@ -37,7 +32,6 @@ export class Space {
 
 	canvas: Canvas;
 	sound: Sound;
-	profile: boolean;
 
 	#hovering: Broadcast | undefined = undefined;
 	#stack = new Gesture.Stack();
@@ -56,16 +50,14 @@ export class Space {
 
 	#signals = new Effect();
 
-	constructor(canvas: Canvas, sound: Sound, props?: SpaceProps) {
+	constructor(canvas: Canvas, sound: Sound) {
 		this.canvas = canvas;
 		this.sound = sound;
-		this.profile = props?.profile ?? false;
 		this.#gesture = new Gesture.Gesture({
 			ordered: this.ordered,
 			joined: this.lookup,
 			viewport: canvas.viewport,
 			stack: this.#stack,
-			publish: !this.profile,
 		});
 
 		this.#signals.run(this.#runRenderers.bind(this));
@@ -209,8 +201,6 @@ export class Space {
 		}
 	}
 
-	// Cancel a touch only while a gesture holds a tile, so a swipe on no tile scrolls the profile page. The joined room's
-	// canvas sets `touch-action: none` instead (`App` in `sup.tsx`), which keeps its background swipes from the browser.
 	// Only fingers that began on the canvas count, not one holding a game's buttons.
 	#onTouchStart(e: TouchEvent) {
 		const fingers = this.#fingers(e.targetTouches);
@@ -271,14 +261,8 @@ export class Space {
 		// NOTE: This is not sent over the network.
 		this.#stack.push(broadcast.position);
 
-		// Set profile mode for the name display
-		broadcast.name.setProfile(this.profile);
-
-		// The profile preview has no Inspect MoQ switch, so only a room's tiles show its overlay.
-		if (!this.profile) {
-			const debug = new Debug(broadcast);
-			broadcast.signals.cleanup(() => debug.close());
-		}
+		const debug = new Debug(broadcast);
+		broadcast.signals.cleanup(() => debug.close());
 
 		if (this.lookup.has(id)) {
 			throw new Error(`broadcast already exists: ${id}`);

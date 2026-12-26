@@ -21,7 +21,6 @@ export class Name {
 	signals = new Effect();
 
 	#hovering = new Signal(false);
-	#profile = new Signal(false);
 
 	constructor(broadcast: Broadcast) {
 		this.broadcast = broadcast;
@@ -31,10 +30,6 @@ export class Name {
 
 	setHovering(hovering: boolean) {
 		this.#hovering.set(hovering);
-	}
-
-	setProfile(profile: boolean) {
-		this.#profile.set(profile);
 	}
 
 	#render(effect: Effect) {
@@ -72,11 +67,8 @@ export class Name {
 			root.style.maxWidth = `${Math.min(maxWidthFromBroadcast, maxWidthFromCanvas)}px`;
 		});
 
-		// Control opacity based on hovering or profile mode
-		effect.run((effect) => {
-			const hovering = effect.get(this.#hovering);
-			const profile = effect.get(this.#profile);
-			root.style.opacity = hovering || profile ? "1" : "0";
+		effect.watch(this.#hovering, (hovering) => {
+			root.style.opacity = hovering ? "1" : "0";
 		});
 
 		DOM.render(effect, document.body, root);

@@ -2,7 +2,6 @@ import { useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, type JSX, Match, onCleanup, Switch } from "solid-js";
 import * as Protocol from "../protocol";
 import { randomRoom } from "../random";
-import { Local } from "../room/local";
 
 // A form to join a room by name, or start one under a random name.
 export default function Create(): JSX.Element {
@@ -38,7 +37,6 @@ export default function Create(): JSX.Element {
 
 		const name = roomName();
 		if (name && Protocol.isValidRoom(name)) {
-			Local.join.set(true);
 			navigate(`/@${name}`);
 		}
 	};

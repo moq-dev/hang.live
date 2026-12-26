@@ -7,7 +7,7 @@ import * as Relay from "./relay";
 export type Grant = Omit<Protocol.Grant, "lifetime"> & { lifetime?: number };
 
 /** Where the active join attempt stands: awaiting its grant, holding one, or failed to grant or dial. */
-export type State = { kind: "pending" } | { kind: "granted" } | { kind: "failed"; error: Error };
+type State = { kind: "pending" } | { kind: "granted" } | { kind: "failed"; error: Error };
 
 /** What a join drives: the room connection, the tokens it presents, and the identity we publish as. */
 interface JoinProps {

@@ -27,5 +27,4 @@ Implementation guidance:
 
 ## Related
 
-- [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md)
 - [moq-dev/moq#14078](https://github.com/moq-dev/moq/issues/14078) - upstream fix for Safari `<moq-publish-support>` false-positive `"partial"` summary
