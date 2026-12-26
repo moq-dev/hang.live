@@ -571,6 +571,8 @@ Test.test(
 			url.searchParams.set("websocket", "");
 			url.searchParams.set("name", "alice");
 			await alice.goto(url.href);
+			// The remote cursor overlay needs the room's pointer-events-none or it can end the drag.
+			await alice.addStyleTag({ url: new URL("index.css", base).href });
 			// Grab our tile while it is the only one in the room, so no other can cover it.
 			await alice.waitForFunction(() => window.roomTest.motion().centered);
 			await alice.mouse.move(160, 120);

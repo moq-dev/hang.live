@@ -198,7 +198,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 									: "none",
 						}}
 					>
-						<Inspect />
+						<Inspect canvas={props.canvas} />
 						<Volume />
 						<StreamButton name={props.name} room={props.room} />
 						<Advanced />
@@ -958,8 +958,9 @@ function Volume(): JSX.Element {
 // }
 
 // Toggles the MoQ telemetry overlay: live tracks, renditions, simulcast switches, and the connection's PROBE.
-function Inspect(): JSX.Element {
+function Inspect(props: { canvas: Canvas }): JSX.Element {
 	const enabled = solid(Settings.debug.tracks);
+	const viewport = solid(props.canvas.viewport);
 	return (
 		<Tooltip
 			content={enabled() ? "Hide MoQ telemetry" : "Show live MoQ tracks and simulcast switches"}
@@ -979,7 +980,7 @@ function Inspect(): JSX.Element {
 			>
 				<span class="icon-[mdi--magnify-scan] text-xl" />
 				{/* Apply the mobile breakpoint to the width between the safe-area insets. */}
-				<span class="sr-only @min-[768px]:not-sr-only">Inspect MoQ</span>
+				<span class={viewport().x < 768 ? "sr-only" : undefined}>Inspect MoQ</span>
 			</button>
 		</Tooltip>
 	);
