@@ -12,10 +12,4 @@ lfs:
 
 # Run the app in development mode
 dev:
-	bun vite dev
-
-# Sign room tokens for the local relay, which `dev` proxies to. It also serves the last build, if any.
-worker:
-	just ../dev/auth-key
-	mkdir -p dist
-	bun wrangler dev --var "RELAY_SECRET:$(cat ../dev/root.jwk)"
+	bunx --bun vite dev

@@ -8,6 +8,31 @@ import { solid } from "./util/solid";
 
 const effect = new Effect();
 
+/** The pixel ratios offered by Settings for a display with device pixel ratio `dpr`. */
+export function pixelRatioOptions(dpr: number): number[] {
+	const options = [0.5];
+	if (!Number.isFinite(dpr)) return options;
+	for (let ratio = 1; ratio <= dpr; ratio *= 2) options.push(ratio);
+	return options;
+}
+
+/** The automatic render scale for a display and pointer type. */
+export function defaultScale(dpr: number, coarse: boolean): number {
+	return pixelRatioOptions(Math.min(dpr, coarse ? 1 : 2)).at(-1) ?? 0.5;
+}
+
+// A display change can make a saved choice unavailable. Keep it for when that display returns.
+function renderScale() {
+	const key = "settings.render.pixelRatio";
+	const dpr = window.devicePixelRatio;
+	const stored = Number(localStorage.getItem(key));
+	const coarse = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
+	const scale = new Signal(pixelRatioOptions(dpr).includes(stored) ? stored : defaultScale(dpr, coarse));
+	// Unlike watch, subscribe skips the initial value so an automatic default never becomes a preference.
+	effect.cleanup(scale.subscribe((ratio) => localStorage.setItem(key, String(ratio))));
+	return scale;
+}
+
 // A setting loaded from `key` with `parse`, and stored again whenever it changes; unset or empty removes it.
 function persisted<T extends string | number | boolean | undefined>(
 	key: string,
@@ -34,6 +59,9 @@ for (const key of ["settings.camera.enabled", "settings.microphone.enabled"]) {
 
 // Without WebGPU, captions can't be transcribed here, so capture stays off and the stored choice is dropped.
 if (!supportsWebGPU()) localStorage.removeItem("settings.captions.capture");
+
+// This key was written automatically, so it can contain a raw device pixel ratio that is not one of the choices.
+localStorage.removeItem("settings.render.scale");
 
 const Settings = {
 	draggable: persisted("settings.draggable", (stored) => stored !== "false"),
@@ -74,10 +102,7 @@ const Settings = {
 	// Rendering settings
 	render: {
 		// The canvas's pixels per CSS pixel, at most the display's own.
-		scale: persisted("settings.render.scale", (stored) => {
-			const parsed = Number.parseFloat(stored ?? "");
-			return parsed > 0 && parsed <= window.devicePixelRatio ? parsed : window.devicePixelRatio;
-		}),
+		scale: renderScale(),
 	},
 
 	// Whether the room shows the Inspect MoQ telemetry overlay.
@@ -95,13 +120,7 @@ export function Modal(): JSX.Element {
 	const devicePixelRatio = solid(Settings.render.scale);
 	const name = solid(Settings.account.name);
 	const avatar = solid(Settings.account.avatar);
-	const maxDevicePixelRatio = window.devicePixelRatio;
-
-	// Calculate available pixel ratio options (0.5x, 1x, 2x, 4x, 8x)
-	const pixelRatioOptions: number[] = [0.5];
-	for (let i = 1; i <= maxDevicePixelRatio; i *= 2) {
-		pixelRatioOptions.push(i);
-	}
+	const pixelRatios = pixelRatioOptions(window.devicePixelRatio);
 
 	const rerollAvatar = () => {
 		const current = Settings.account.avatar.peek();
@@ -163,9 +182,10 @@ export function Modal(): JSX.Element {
 					<span class="text-xs text-white/50">Increase for better quality, but worse performance.</span>
 				</div>
 				<div class="inline-flex rounded-lg bg-white/8 p-1">
-					{pixelRatioOptions.map((ratio) => (
+					{pixelRatios.map((ratio) => (
 						<button
 							type="button"
+							aria-pressed={devicePixelRatio() === ratio ? "true" : "false"}
 							class={[
 								"px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer",
 								{
@@ -173,7 +193,7 @@ export function Modal(): JSX.Element {
 									"text-white/60 hover:text-white/80 hover:bg-white/5": devicePixelRatio() !== ratio,
 								},
 							]}
-							onClick={() => Settings.render.scale.set(ratio)}
+							onClick={() => Settings.render.scale.set(ratio, true)}
 						>
 							{ratio}x
 						</button>

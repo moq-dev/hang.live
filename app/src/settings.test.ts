@@ -1,4 +1,6 @@
-import { expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
+import { render } from "@solidjs/web";
+import { createComponent } from "solid-js";
 
 // Stored values from an older build or a hand-edited profile, loaded before the module reads them.
 localStorage.setItem("settings.microphone.gain", "NaN");
@@ -12,8 +14,58 @@ localStorage.setItem("settings.oauth.verifier", "verifier");
 localStorage.setItem("settings.account.guest", "a.b.c");
 localStorage.setItem("settings.account.name", "Alice");
 localStorage.setItem("settings.account.avatar", "https://public.hang.live/avatar/uploaded.png");
+const originalDpr = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
+Object.defineProperty(window, "devicePixelRatio", { configurable: true, value: 3 });
+localStorage.setItem("settings.render.scale", "3");
+localStorage.setItem("settings.render.pixelRatio", "1.5");
 
-const { default: Settings } = await import("./settings");
+const { default: Settings, Modal, defaultScale, pixelRatioOptions } = await import("./settings");
+
+afterAll(() => {
+	if (originalDpr) Object.defineProperty(window, "devicePixelRatio", originalDpr);
+	else Reflect.deleteProperty(window, "devicePixelRatio");
+});
+
+test("pixel ratio choices and automatic scale stay aligned across displays", () => {
+	const cases: [number, number[], number, number][] = [
+		[0.75, [0.5], 0.5, 0.5],
+		[1, [0.5, 1], 1, 1],
+		[1.5, [0.5, 1], 1, 1],
+		[2, [0.5, 1, 2], 2, 1],
+		[3, [0.5, 1, 2], 2, 1],
+		[4, [0.5, 1, 2, 4], 2, 1],
+	];
+	for (const [dpr, options, fine, coarse] of cases) {
+		expect(pixelRatioOptions(dpr)).toEqual(options);
+		expect(defaultScale(dpr, false)).toBe(fine);
+		expect(defaultScale(dpr, true)).toBe(coarse);
+	}
+});
+
+test("an unavailable ratio falls back without writing until the visitor picks a button", async () => {
+	expect(localStorage.getItem("settings.render.scale")).toBeNull();
+	expect(localStorage.getItem("settings.render.pixelRatio")).toBe("1.5");
+	expect(Settings.render.scale.peek()).toBe(2);
+	const root = document.createElement("div");
+	document.body.append(root);
+	const dispose = render(() => createComponent(Modal, {}), root);
+	try {
+		const buttons = [...root.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")];
+		expect(buttons.map((button) => button.textContent)).toEqual(["0.5x", "1x", "2x"]);
+		expect(buttons[2].getAttribute("aria-pressed")).toBe("true");
+		buttons[2].click();
+		await new Promise<void>((resolve) => setImmediate(resolve));
+		expect(localStorage.getItem("settings.render.pixelRatio")).toBe("2");
+		buttons[0].click();
+		await new Promise<void>((resolve) => setImmediate(resolve));
+		expect(localStorage.getItem("settings.render.pixelRatio")).toBe("0.5");
+		expect(Settings.render.scale.peek()).toBe(0.5);
+		expect(buttons[0].getAttribute("aria-pressed")).toBe("true");
+	} finally {
+		dispose();
+		root.remove();
+	}
+});
 
 test("an unparseable microphone gain loads as unity", () => {
 	expect(Settings.microphone.gain.peek()).toBe(1);

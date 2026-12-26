@@ -1,4 +1,4 @@
-import { expect, mock, spyOn, test } from "bun:test";
+import { expect, mock, test } from "bun:test";
 import { Manual } from "@moq/clock/test";
 import * as Json from "@moq/json";
 import * as Moq from "@moq/net";
@@ -20,8 +20,6 @@ test("the game delivers every press and release across snapshot rollovers in one
 			}
 		},
 	}));
-	// atOrAfter logs each adjustment on the stopped clock.
-	const debug = spyOn(console, "debug").mockImplementation(() => {});
 	const game = new Game({ relay: "https://game.test", video: new Signal(false), audio: new Signal(false) });
 	try {
 		game.input.set("keys");
@@ -46,7 +44,6 @@ test("the game delivers every press and release across snapshot rollovers in one
 	} finally {
 		routes.close();
 		game.close();
-		debug.mockRestore();
 		clock.close();
 	}
 });

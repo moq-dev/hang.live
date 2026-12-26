@@ -14,7 +14,7 @@
   };
 
   inputs = {
-    moq.url = "github:moq-dev/moq/d2118f7454548c1ff1e82cac735868a5e575d8d6";
+    moq.url = "github:moq-dev/moq/0a97e9936f2ee0e0d5aca19b086f5fcb66c9a412";
     # quest's nixpkgs, so every repository's dev shell gets the same C compiler and mbx
     # shares build scripts, proc-macros, and the crates built on them across repositories.
     nixpkgs.follows = "quest/nixpkgs";
@@ -55,8 +55,7 @@
             inherit PLAYWRIGHT_BROWSERS_PATH;
             packages = with pkgs; [
               bun
-              # Wrangler's local dev server refuses to run under Bun, whose fetch()
-              # ignores Miniflare's dispatcher; `bun wrangler` picks Node from PATH.
+              # `just ship`'s `bun wrangler` deployment commands reject the Bun runtime and require Node 22.19+.
               nodejs_24
               # moq's libav build, run by `just install`, takes its file lock through python3.
               python3

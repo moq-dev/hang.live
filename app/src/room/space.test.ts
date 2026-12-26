@@ -28,7 +28,7 @@ class Gain extends Node {
 }
 
 class Panner extends Node {
-	pan = { cancelScheduledValues() {}, linearRampToValueAtTime() {} };
+	pan = { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} };
 }
 
 Object.assign(globalThis, { AnalyserNode: Node, GainNode: Gain, StereoPannerNode: Panner });
@@ -243,6 +243,39 @@ async function play() {
 	if (tile?.source.role !== "game") throw new Error("missing game tile");
 	return { tile, game: tile.source, close: spyOn(tile.source, "close") };
 }
+
+test("a visible game or peer keeps the room awake until it hides, goes idle or closes", async () => {
+	const release = mock(async () => {});
+	const request = mock(async () => ({ release }));
+	Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
+	try {
+		canvas.visible.set(true);
+		await settle();
+		expect(request).not.toHaveBeenCalled();
+		await play();
+		expect(request).toHaveBeenCalledWith("screen");
+		const { publisher } = await peer();
+		expect(request).toHaveBeenCalledTimes(1);
+		expect(release).not.toHaveBeenCalled();
+
+		canvas.visible.set(false);
+		await settle();
+		expect(release).toHaveBeenCalledTimes(1);
+		canvas.visible.set(true);
+		await settle();
+		expect(request).toHaveBeenCalledTimes(2);
+		publisher.close();
+		await settle();
+		expect(release).toHaveBeenCalledTimes(2);
+
+		await peer("bob/camera");
+		expect(request).toHaveBeenCalledTimes(3);
+		room.close();
+		expect(release).toHaveBeenCalledTimes(3);
+	} finally {
+		Reflect.deleteProperty(navigator, "wakeLock");
+	}
+});
 
 test("removing a held game drops its hover and tap, freeing the next tile before mouseup", async () => {
 	const { tile, game } = await play();

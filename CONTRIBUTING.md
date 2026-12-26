@@ -29,7 +29,7 @@ recorded on this host. When a check reads a new file, add it to that test's
 
 Run `quest gate just build` for a standalone build.
 `just fix` applies formatting and lint fixes. `just dev` starts the
-frontend, its Worker, a local relay, and the auth service.
+frontend with its room-token routes, a local relay, and the auth service.
 App builds also refresh the pinned decoder assets, including through `just deploy`.
 
 # Deploys

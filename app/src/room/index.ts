@@ -13,6 +13,7 @@ import * as Peers from "./peers";
 import { Remotes } from "./remotes";
 import type { Sound } from "./sound";
 import { Space } from "./space";
+import { WakeLock } from "./wakelock";
 import { WatchBroadcast } from "./watch";
 
 // The path of the game's tile, which no participant can hold since theirs name an identity and a kind.
@@ -104,6 +105,20 @@ export class Room {
 				return watch.user.name;
 			},
 		});
+
+		// Keep one lock across changes of device, participant, or tile order while the call stays active.
+		const active = this.#signals.computed((effect) => {
+			if (!effect.get(this.space.canvas.visible)) return false;
+			return (
+				!!effect.get(this.local.webcam.out.source) ||
+				!!effect.get(this.local.microphone.out.source) ||
+				!!effect.get(this.local.screen.out.source) ||
+				effect.get(this.remotes.names).size > 0 ||
+				effect.get(this.space.ordered).some(({ source }) => source.role === "game" && effect.get(source.live))
+			);
+		});
+		const wakeLock = new WakeLock(active);
+		this.#signals.cleanup(() => wakeLock.close());
 
 		if (demo) this.#signals.run(this.#runGame.bind(this, demo));
 

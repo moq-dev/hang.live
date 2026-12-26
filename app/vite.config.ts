@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 import glsl from "vite-plugin-glsl";
 
 import { worklet } from "../moq/js/common/vite-plugin-worklet.ts";
+import { roomTokens } from "./dev/room-tokens.ts";
 
 // https://vite.dev/config/
 export default defineConfig(() => {
@@ -31,6 +32,7 @@ export default defineConfig(() => {
 			}),
 			solid(),
 			tailwindcss(),
+			roomTokens(),
 		],
 
 		resolve: {
@@ -42,8 +44,6 @@ export default defineConfig(() => {
 			open: true,
 			strictPort: true,
 			hmr: false,
-			// `just app worker` signs room tokens, on the page's own origin as when deployed.
-			proxy: { "^/room/": "http://localhost:3000" },
 			fs: {
 				allow: [
 					".",

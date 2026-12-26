@@ -129,14 +129,14 @@ export class WatchBroadcast {
 			jitter: this.#player.audio.out.jitter,
 		};
 
-		// A decode failure otherwise only shows as a frozen avatar or silence.
+		// A playback failure otherwise only shows as a frozen avatar or silence.
 		for (const [kind, error] of [
 			["video", this.video.error],
 			["audio", this.audio.error],
 		] as const) {
 			this.signals.run((effect) => {
 				const err = effect.get(error);
-				if (err) console.error(`${props.name}: ${kind} decode failed:`, err);
+				if (err) console.error(`${props.name}: ${kind} playback failed:`, err);
 			});
 		}
 	}
