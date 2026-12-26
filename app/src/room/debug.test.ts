@@ -243,6 +243,11 @@ test("remote and game tiles show their latency and what they receive", async () 
 			expect(text()).toContain(role === "game" ? "MoQ Boy's tile health: " : "bob's tile health: ");
 			expect(text()).not.toContain("wall clock");
 
+			// A press opens the evidence without taking the keyboard from a game being played.
+			const pill = document.querySelector("button");
+			const kept = !pill?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+			expect(kept).toBe(role === "game");
+
 			broadcast.video.wallDeltaMs = 95;
 			await clock.advance(ms(250));
 			expect(text()).toContain("est. ~95 ms (wall clock)");

@@ -25,7 +25,7 @@ const COPIED = Duration.secs(2);
 // CSS pixels the bottom panel and the column beside it leave free of the tile: both insets and a gap.
 const MARGIN = 12;
 
-// CSS pixels the game's Play button reaches past the middle of its tile, which the panel stays below.
+// CSS pixels the game's Play button reaches past the middle of its tile, which the column stays above and the panel below.
 const PLAY = 30;
 
 // CSS pixels the evidence keeps from the window's edges.
@@ -140,10 +140,15 @@ export class Debug {
 		// The panel shares the tile with the column, so drop its rows from the last until they fit beside or below
 		// it, which changes with the counters and the active rendition's label.
 		const rows = Array.from(panel.children) as HTMLElement[];
+		const boxes = Array.from(column.children) as HTMLElement[];
 		const fit = () => {
-			for (const row of rows) row.style.display = "";
+			for (const row of [...boxes, ...rows]) row.style.display = "";
 			panel.style.visibility = "";
 			const height = source.role === "game" ? root.clientHeight / 2 - PLAY : root.clientHeight;
+			// The column likewise drops boxes, and at last its grade, to leave a small game's Play button clear.
+			const covers = () => source.role === "game" && column.offsetTop + column.offsetHeight > height;
+			for (const box of boxes.slice(1).reverse()) if (covers()) box.style.display = "none";
+			column.style.visibility = covers() ? "hidden" : "";
 			const fits = () =>
 				panel.offsetHeight + MARGIN <= height &&
 				panel.offsetWidth + MARGIN <= root.clientWidth &&
@@ -266,6 +271,8 @@ export class Debug {
 			pressed.set(false);
 		});
 		passDrags(parent, wrapper);
+		// Taking focus from the game would stop it being played.
+		if (source.role === "game") parent.event(pill, "mousedown", (event) => event.preventDefault());
 
 		parent.run((effect) => {
 			const open = effect.get(hovered) || effect.get(pressed);
