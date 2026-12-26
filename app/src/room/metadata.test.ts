@@ -349,7 +349,7 @@ test("chat releases timed-out and dropped groups and keeps reading on the same t
 	const broadcast = { track: () => ({ subscribe: () => subscriber }) };
 	const active = new Signal(broadcast as unknown as Net.Broadcast.Consumer);
 	const catalog = new Signal<ExtendedCatalog>({ hang: { messages: { track: Chat.TRACK } } });
-	const extras = consumeExtras({ out: { catalog, active } }, new Signal(true));
+	const extras = consumeExtras({ out: { catalog, active } });
 	try {
 		await new Promise<void>((resolve) => setImmediate(resolve));
 		expect(extras.chat.message.latest.peek()).toBe("back");

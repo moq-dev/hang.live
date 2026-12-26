@@ -170,9 +170,12 @@ export class Cabinet {
 		effect.event(window, "mousedown", (event) => {
 			if (!(event.target instanceof Node && row.contains(event.target))) row.style.pointerEvents = "none";
 		});
-		effect.event(window, "mouseup", () => {
+		// Opening a context menu can swallow the mouseup.
+		const restore = () => {
 			row.style.pointerEvents = "";
-		});
+		};
+		effect.event(window, "mouseup", restore);
+		effect.event(window, "contextmenu", restore);
 
 		const sound = DOM.create("button", { type: "button", className: `${ROUND} size-9 text-lg` });
 		effect.run((effect) => {
