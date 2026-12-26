@@ -526,7 +526,7 @@ export class NetworkDebug {
 		if (!effect.get(Settings.debug.tracks)) return;
 
 		const panel = DOM.create("div", {
-			className: `fixed top-28 md:top-20 left-2 z-[1000] pointer-events-none select-none ${PANEL} ${GRAPHS}`,
+			className: `fixed top-36 md:top-20 left-2 z-[1000] pointer-events-none select-none ${PANEL} ${GRAPHS}`,
 		});
 		const rtt = graph(effect, "PROBE round trip", { color: "#00dfff", format: formatMillis });
 		const estimate = DOM.create("div");
