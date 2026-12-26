@@ -26,8 +26,9 @@ const HEADER_HEIGHT = 64;
 const PAD_WIDTH = 180;
 const CHAT_HEIGHT = 80;
 const EDGE = 32;
-// A window narrower than this can wrap the simplified toolbar's right group, which takes another row at the bottom.
-const NARROW = 1024;
+// A window narrower than this, Tailwind's `sm`, wraps the toolbar holding the chat bar onto up to three rows, which take
+// this much more at the bottom.
+const NARROW = 640;
 const WRAPPED_HEIGHT = 80;
 
 // A tile narrower than this, in CSS pixels, has room only for the Play button.

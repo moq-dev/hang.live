@@ -612,7 +612,7 @@ function Inspect(props: { canvas: Canvas }): JSX.Element {
 		>
 			<span class="icon-[mdi--magnify-scan] text-xl" />
 			{/* Apply the mobile breakpoint to the width between the safe-area insets. */}
-			<span class={viewport().x < 768 ? "sr-only" : undefined}>Inspect MoQ</span>
+			<span class={viewport().x < 1024 ? "sr-only" : undefined}>Inspect MoQ</span>
 		</button>
 	);
 }
