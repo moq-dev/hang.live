@@ -99,7 +99,7 @@ footer {
 	bottom: calc(5rem + env(safe-area-inset-bottom));
 }
 
-@media (max-width: 639px) {
+@media (max-width: 1023px) {
 	.above-chat {
 		bottom: calc(10rem + env(safe-area-inset-bottom));
 	}
