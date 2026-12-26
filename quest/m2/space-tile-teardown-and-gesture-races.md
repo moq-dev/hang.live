@@ -28,5 +28,4 @@ Implementation guidance:
 
 ## Related
 
-- [Isolate room switches, wake token renewals after sleep, and guard StreamButton and invalid routes](/quest/m2/room-switch-and-token-lifecycle.md)
 - [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md)

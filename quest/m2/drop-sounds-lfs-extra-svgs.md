@@ -22,5 +22,4 @@ Implementation guidance:
 
 ## Related
 
-- [Delete dead PWA badge, unused font, duplicate randomizers, and boilerplate wrappers](/quest/m2/trim-dead-weight.md)
 - [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md)
