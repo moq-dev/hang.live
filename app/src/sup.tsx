@@ -1,15 +1,12 @@
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
-import { createEffect, createSelector, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
-import Gradient from "./components/gradient";
-import Profile from "./components/profile";
 import { Controls } from "./controls";
-import { Join, type State } from "./join";
+import { Join } from "./join";
 import AppLayout from "./layout/app";
 import WebLayout from "./layout/web";
-import { PreviewRoom } from "./preview";
 import { Room } from "./room";
 import type { Canvas } from "./room/canvas";
 import { DEMO } from "./room/game";
@@ -22,7 +19,7 @@ import "@moq/publish/support/element";
 import { Sound } from "./room/sound";
 import Settings from "./settings";
 
-// The room page: a preview before joining, then the canvas and controls. Mount a fresh one per room.
+// Mount a fresh page per room and enter as soon as its grant arrives.
 export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	if (!props.canvas.supported) return <WebGLUnsupported />;
 
@@ -34,24 +31,23 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	const sound = new Sound({ enabled: Settings.audio.enabled });
 	onCleanup(() => sound.close());
 
-	// Create the local broadcasts (camera and screen)
 	const local = new Local({ connection });
 	onCleanup(() => local.close());
 
-	// Leave the room when the component is unmounted for whatever reason
-	onCleanup(() => Local.join.set(false));
-
-	// These switches outlive `local`, so turn them off for the next room to start with both off.
-	onCleanup(() => {
+	// A failed dial removes the toolbar but keeps Local alive for Retry. Stop capture there
+	// and on leaving the room, since the camera and microphone switches outlive Local.
+	const stopCapture = () => {
 		local.core.camera.enabled.set(false);
 		local.core.microphone.enabled.set(false);
-	});
+		local.core.screen.enabled.set(false);
+	};
+	onCleanup(stopCapture);
 
 	const join = new Join({ connection, tokens, identity: local.identity, wake: wakes() });
 	onCleanup(() => join.close());
 	const [attempt, setAttempt] = createSignal(0);
 
-	// Rejoin whenever the room changes, abandoning any request still in flight.
+	// A retry abandons any request still in flight.
 	createEffect(() => {
 		attempt();
 		const room = props.room;
@@ -63,21 +59,39 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	});
 
 	const state = solid(join.state);
-	// Create sets `Local.join` before the grant, so the room opens only once one is held.
-	const publish = solid(local.camera.enabled);
+	createEffect(() => {
+		if (state().kind === "failed") stopCapture();
+	});
+	const error = () => {
+		const current = state();
+		return current.kind === "failed" ? current.error.message || "the connection failed" : undefined;
+	};
 
 	return (
 		<Show
-			when={publish() && state().kind === "granted"}
+			when={state().kind === "granted"}
 			fallback={
-				<Preview
-					room={props.room}
-					local={local}
-					sound={sound}
-					connection={connection}
-					state={state()}
-					retry={() => setAttempt((n) => n + 1)}
-				/>
+				<div class="relative mx-auto mt-6 flex max-w-full flex-wrap items-center justify-center gap-3 rounded-xl border border-white/20 bg-black/80 px-4 py-2 text-sm shadow-lg">
+					<Show when={error()} fallback={<span role="status">Connecting…</span>}>
+						{(message) => (
+							<>
+								<span role="alert" class="wrap-anywhere text-red-300">
+									Couldn't join this hang: {message()}
+								</span>
+								<a href="/" class="px-2 py-2 hover:text-white">
+									Home
+								</a>
+							</>
+						)}
+					</Show>
+					<button
+						type="button"
+						class="flex cursor-pointer items-center gap-1 rounded-md bg-white/10 px-3 py-2 font-medium hover:bg-white/20"
+						onClick={() => setAttempt((n) => n + 1)}
+					>
+						<span class="icon-[mdi--refresh]" /> Retry
+					</button>
+				</div>
 			}
 		>
 			<App connection={connection} canvas={props.canvas} room={props.room} sound={sound} local={local} />
@@ -103,7 +117,6 @@ function App(props: {
 	local: Local;
 }): JSX.Element {
 	const room = new Room({
-		// name: props.room,
 		canvas: props.canvas,
 		local: props.local,
 		sound: props.sound,
@@ -112,16 +125,37 @@ function App(props: {
 	});
 	onCleanup(() => room.close());
 
-	// A swipe or pinch on the joined room's background must not reach the browser, where pull-to-refresh or page zoom
-	// would drop or disrupt the call. Before joining, the same fixed canvas shows in the page margins and must scroll.
+	// A swipe or pinch on the room background must not reach the browser, where pull-to-refresh or page zoom
+	// would drop or disrupt the call.
 	const element = props.canvas.element;
 	element.classList.add("touch-none");
 	onCleanup(() => element.classList.remove("touch-none"));
 
 	const names = solid(room.remotes.names);
 
+	const audioEnabled = solid(Settings.audio.enabled);
+	const suspended = solid(room.suspended);
+	const resume = () => {
+		// Start every context in the same user gesture, even if one resume stays pending.
+		for (const context of suspended()) {
+			void context.resume().catch((error) => console.warn("Could not resume remote audio", error));
+		}
+	};
+
 	return (
 		<AppLayout connection={room.connection}>
+			<moq-watch-support class="relative z-[890] self-center rounded-xl bg-black/90" prop:show="error" />
+			<moq-publish-support class="relative z-[890] self-center rounded-xl bg-black/90" prop:show="error" />
+			<Show when={audioEnabled() && suspended().size > 0}>
+				<button
+					type="button"
+					class="relative z-[890] flex items-center gap-2 self-center rounded-full border border-white/30 bg-black/80 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-sm cursor-pointer hover:bg-gray-800"
+					onClick={resume}
+				>
+					<span class="icon-[mdi--volume-high] text-lg text-link-hue" />
+					Tap to enable sound
+				</button>
+			</Show>
 			{/* The canvas draws the peers, so list them for screen readers. WebKit drops a list's role without a marker. */}
 			<ul class="sr-only list-disc" aria-label="Others in this hang">
 				{/* Keyed by identity, so a rename updates its entry in place. */}
@@ -129,77 +163,5 @@ function App(props: {
 			</ul>
 			<Controls name={props.room} room={room} local={props.local} canvas={props.canvas} />
 		</AppLayout>
-	);
-}
-
-function Preview(props: {
-	room: string;
-	local: Local;
-	sound: Sound;
-	connection: Moq.Connection;
-	state: State;
-	retry: () => void;
-}): JSX.Element {
-	const status = createSelector(solid(props.connection.status));
-	// A terminal error may carry no message, as a WebTransport session dropped during setup can.
-	const error = () =>
-		props.state.kind === "failed" ? props.state.error.message || "the connection failed" : undefined;
-	const ready = () => props.state.kind === "failed" || (props.state.kind === "granted" && status("connected"));
-
-	return (
-		<WebLayout>
-			<div class="font-semibold mb-6 text-center text-gray-400">ready to hang?</div>
-
-			<moq-watch-support class="text-2xl" prop:show="warning" />
-			<moq-publish-support class="text-2xl" prop:show="warning" />
-
-			{/* Join Button */}
-			<div class="mb-12 flex justify-center">
-				<button
-					type="button"
-					class="min-w-64 px-6 py-4 text-white rounded-xl font-medium transition-all transform hover:scale-105 cursor-pointer text-lg"
-					classList={{
-						"opacity-50 cursor-not-allowed": !ready(),
-					}}
-					disabled={!ready()}
-					onClick={() => (error() ? props.retry() : Local.join.set(true))}
-					style={{
-						background: Gradient(),
-						"text-shadow": "0 0 2px rgba(0, 0, 0, 0.8)",
-					}}
-				>
-					<span class={`${error() ? "icon-[mdi--refresh]" : "icon-[mdi--play]"} inline mr-2`} />
-					<Switch fallback="Join">
-						<Match when={error()}>Retry</Match>
-						<Match when={props.state.kind === "pending" || status("connecting")}>Connecting...</Match>
-						<Match when={status("disconnected")}>Disconnected</Match>
-					</Switch>
-				</button>
-			</div>
-			<Show when={error()}>
-				{(error) => (
-					<div role="alert" class="-mt-8 mb-12 text-center text-red-400">
-						Couldn't join this hang: {error()}
-					</div>
-				)}
-			</Show>
-
-			{/* Two Column Layout */}
-			<div class="flex flex-wrap gap-6 mb-8 items-start">
-				{/* Left Column: Participants List */}
-				<div class="flex-1 min-w-[300px] grow space-y-6">
-					<PreviewRoom connection={props.connection} />
-				</div>
-
-				{/* Right Column: Avatar/Name Preview */}
-				<div class="flex-1 min-w-[300px] grow space-y-6">
-					<Show when={status("connected")} fallback={<div class="text-center text-gray-400">Loading...</div>}>
-						<div class="rounded-2xl border border-gray-800 p-6">
-							<Profile local={props.local} sound={props.sound} />
-						</div>
-					</Show>
-				</div>
-			</div>
-		</WebLayout>
 	);
 }

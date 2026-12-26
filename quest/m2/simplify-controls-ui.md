@@ -15,7 +15,3 @@ Implementation guidance:
 - Replace JS `window.innerWidth < 768` resize listeners (`app/src/util/mobile.ts`) and custom mobile accordion state in `app/src/controls.tsx` and `app/src/layout/app.tsx` with responsive CSS (`md:` classes / flex wrap), keeping touch targets and the narrow-viewport smoke/media selectors intact (`app/test/smoke.ts` and `app/test/media.browser.ts` use ARIA roles/labels — update `app/test/smoke.ts` if the mobile "Open publish menu" wrapper goes away).
 - Inline `app/src/components/dialog.tsx` into its two call sites in `app/src/components/create.tsx` and delete `dialog.tsx`, `tooltip.tsx`, `gradient.tsx`, and `util/mobile.ts`.
 - Keep `Settings.captions` and the commented-out `ClosedCaptions` stub untouched for [live captions](/quest/m2/live-captions.md).
-
-## Related
-
-- [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md)

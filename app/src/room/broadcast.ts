@@ -289,8 +289,5 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		this.audio.close();
 		this.chat.close();
 		this.name.close();
-
-		// NOTE: Don't close the source broadcast; we need it for the local preview.
-		// this.source.close();
 	}
 }

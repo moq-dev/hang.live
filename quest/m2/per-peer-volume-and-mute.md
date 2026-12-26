@@ -4,7 +4,7 @@
 
 Let visitors mute or adjust the volume of any individual remote tile (`WatchBroadcast` camera or screen share) directly on the tile without muting the whole room, stopping audio downloads for locally muted peers via `@moq/watch` and composing per-tile gain cleanly with the room's master speaker controls.
 
-Non-goals: persisting per-peer volume/mute across reloads (Hang is a stateless guest room with per-tab random identities, so per-tile overrides stay in-memory for the session), output device selection (`setSinkId`), Music / Original Sound mode, `M`/`Space` keyboard hotkeys, bounded interactive playout delay, iOS `navigator.audioSession`, or autoplay-blocked banner work (the autoplay banner is already tracked in [drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md)).
+Non-goals: persisting per-peer volume/mute across reloads (Hang is a stateless guest room with per-tab random identities, so per-tile overrides stay in-memory for the session), output device selection (`setSinkId`), Music / Original Sound mode, `M`/`Space` keyboard hotkeys, bounded interactive playout delay, iOS `navigator.audioSession`, or changes to the existing "Tap to enable sound" banner.
 
 ## Plan
 
@@ -37,7 +37,6 @@ Implementation guidance:
 ## Related
 
 - [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md) - shares `muted`/`volume` signal naming so migration onto `@moq/room` `Member` stays 1:1
-- [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md) - covers `#254`'s autoplay-blocked `"Tap to enable sound"` banner
 - [Fix mobile Safari/touch regressions and enable QMux live datagrams](/quest/m2/mobile-safari-and-qmux-polish.md) - shared coarse-pointer tile overlay visibility pattern
 - [Fix game command timestamps, chat gap blackouts, avatar load races, and render rest cap](/quest/m2/media-metadata-and-input-races.md) - primary-button `mousedown` pointer-events guard for tile overlays
 - [Silence departing tiles, fix drag teardown and #runHeld races, and fix game cleanup order](/quest/m2/space-tile-teardown-and-gesture-races.md) - touches `app/src/room/audio.ts` and `app/src/room/space.ts`

@@ -19,7 +19,7 @@ Implementation guidance:
   - Backoff between retries (`status === "disconnected"` with `error === undefined`): keep the amber `"Reconnecting…"` pill (never flashing a red failure banner on transient backoff cycles) and offer a `"Retry now"` button calling `connection.retry()`, which cuts the backoff timer short.
   - Stopped / failed (`error !== undefined`): show a clear in-room alert banner with `error.message` and a `"Retry"` button calling `connection.retry()` (or re-requesting a grant if the Worker join failed).
 - **In-place retry and token-renewal wakeup (`app/src/sup.tsx`, `app/src/join.ts`)**:
-  - When a grant is already held and the initial dial fails (`connection.error`), retry via `connection.retry()` rather than abandoning the grant and re-running `Api.join` (only re-calling `Api.join` when the grant request itself failed or the token expired). Keep `<App>` mounted across transient reconnects once entered (aligns with `drop-preview-lobby.md`).
+  - When a grant is already held and the initial dial fails (`connection.error`), retry via `connection.retry()` rather than abandoning the grant and re-running `Api.join` (only re-calling `Api.join` when the grant request itself failed or the token expired). Keep `<App>` mounted across transient reconnects once entered.
   - In `Join.#run` (`app/src/join.ts:62-71`), after updating `tokens` on renewal, call `connection.retry()` when `connection.status.peek() === "disconnected"` so a renewed token wakes an expired-token backoff immediately instead of waiting out the backoff timer.
 - **MoQ Boy demo connection failure (`app/src/room/game.ts`, `app/src/room/index.ts`, `app/src/room/offer.ts`)**:
   - Expose `#connection.error` on `Game` (`app/src/room/game.ts:81`) so `Room.#playGame` (`app/src/room/index.ts:129-133`) stops hanging forever on `"Connecting to the game…"` when the demo relay fails its first dial; show an inline failure message with Retry (`game.retry()` calling `#connection.retry()`) and Dismiss.
@@ -29,7 +29,6 @@ Implementation guidance:
 
 ## Related
 
-- [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md)
 - [Drop notification sounds, Git LFS, and redundant SVGs](/quest/m2/drop-sounds-lfs-extra-svgs.md)
 - [Surface playout latency, transport metrics, demo telemetry, and diagnostics export](/quest/m2/latency-and-diagnostics-hud.md)
 - [moq-dev/moq#14079](https://github.com/moq-dev/moq/issues/14079) - upstream follow-up for `navigator.connection` handoff redial and exposing `Connection.version`

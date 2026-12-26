@@ -63,8 +63,6 @@ type GestureProps<T extends Tile> = {
 	/** The canvas size, which positions are relative to. */
 	viewport: Signal<Vector>;
 	stack: Stack;
-	/** Whether gestures publish placements, which a profile preview's tile must not: the room's tile reads them on join. */
-	publish: boolean;
 };
 
 /** The room's mouse and touch gestures: dragging, wheel and pinch zoom, and the moves they ask of peers. */
@@ -306,8 +304,6 @@ export class Gesture<T extends Tile> {
 
 	// Publish where `tile` sits: our own directly, and a remote one by asking its peer.
 	#publish(tile: T) {
-		if (!this.#props.publish) return;
-
 		const position = tile.position.peek();
 		const source = tile.source;
 
