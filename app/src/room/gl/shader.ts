@@ -50,7 +50,7 @@ export class TileShader {
 		this.program.use();
 		gl.uniformMatrix4fv(this.#u_projection, false, camera.projection);
 		gl.uniform4f(this.#u_bounds, bounds.position.x - expand, bounds.position.y - expand, width, height);
-		gl.uniform1f(this.#u_depth, camera.zToDepth(broadcast.position.peek().z, maxZ) + (props.depthOffset ?? 0));
+		gl.uniform1f(this.#u_depth, camera.zToDepth(broadcast.z.peek(), maxZ) + (props.depthOffset ?? 0));
 		gl.uniform1f(this.#u_radius, 12 * broadcast.zoom.peek());
 		gl.uniform2f(this.#u_size, width, height);
 		gl.uniform1f(this.#u_opacity, props.opacity ?? broadcast.opacity);

@@ -20,7 +20,6 @@ export type BroadcastSource = WatchBroadcast | HangLocalSource | Game;
 type Position = {
 	x: number;
 	y: number;
-	z: number;
 	s: number;
 };
 
@@ -68,6 +67,9 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 	// After we learn the real position over the network, we'll replace it.
 	position: Signal<Position>;
 
+	/** Where this tile stacks among the others, highest on top. Strictly local, so peers never see it. */
+	z = new Signal(0);
+
 	/** Where peers' drags hold this window right now, by sender, streamed over datagrams until the snapshot catches up. */
 	holds = new Signal<ReadonlyMap<object, Metadata.Position>>(new Map());
 	/** Where this tile sat before the first live peer drag. A local grab or zoom cancels its return. */
@@ -92,7 +94,6 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		const position = {
 			x: start(),
 			y: start(),
-			z: 0,
 			s: 1,
 		};
 
@@ -193,7 +194,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		effect.event(window, "scroll", update, { passive: true });
 
 		effect.run((effect) => {
-			root.style.zIndex = `${100 + effect.get(this.position).z}`;
+			root.style.zIndex = `${100 + effect.get(this.z)}`;
 		});
 
 		return update;

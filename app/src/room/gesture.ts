@@ -9,6 +9,8 @@ export type Tile = {
 	bounds: Signal<Bounds>;
 	/** Where the tile is headed, which is where it's drawn unless a peer places it elsewhere. */
 	position: Signal<Required<Position>>;
+	/** Where the tile stacks among the others, highest on top, which peers never see. */
+	z: Signal<number>;
 	/** Where to return after a live peer drag, until a local gesture takes over. */
 	heldFrom: Signal<Position | undefined>;
 	dragPoint: Signal<Vector>;
@@ -45,14 +47,14 @@ export class Stack {
 	/** The highest index handed out or seen. */
 	top = 0;
 
-	/** Put `position` above every other tile. */
-	push(position: Signal<Required<Position>>) {
-		position.update((prev) => ({ ...prev, z: ++this.top }));
+	/** Put the tile stacked at `z` above every other. */
+	push(z: Signal<number>) {
+		z.set(++this.top);
 	}
 
-	/** Put `position` on top unless it already is. */
-	raise(position: Signal<Required<Position>>) {
-		position.update((prev) => ({ ...prev, z: prev.z === this.top ? this.top : ++this.top }));
+	/** Put the tile stacked at `z` on top unless it already is. */
+	raise(z: Signal<number>) {
+		if (z.peek() !== this.top) this.push(z);
 	}
 }
 
@@ -107,7 +109,7 @@ export class Gesture<T extends Tile> {
 
 		tile.dragPoint.set(within(tile, point));
 		this.#grab(tile);
-		this.#props.stack.raise(tile.position);
+		this.#props.stack.raise(tile.z);
 		this.#place(tile, point);
 		return tile;
 	}
@@ -135,7 +137,7 @@ export class Gesture<T extends Tile> {
 		if (!tile) {
 			tile = this.at(point);
 			if (!tile) return undefined;
-			this.#props.stack.raise(tile.position);
+			this.#props.stack.raise(tile.z);
 		}
 
 		if (locked(tile)) return tile;
@@ -178,7 +180,7 @@ export class Gesture<T extends Tile> {
 			this.#grab(tile);
 		}
 
-		this.#props.stack.raise(tile.position);
+		this.#props.stack.raise(tile.z);
 	}
 
 	/** Follow the fingers still down, returning false when no tile is held. */
@@ -269,8 +271,7 @@ export class Gesture<T extends Tile> {
 		if (!dragging && !pending) return dragging;
 		if (!tile.visible.peek() || tile.source.role !== "watch") return dragging;
 		const placed = { ...this.#homes.get(tile), ...tile.source.location.window.position.peek() };
-		// The stacking order stays local, so the remembered spot never restores an older z.
-		tile.position.update((prev) => ({ ...prev, ...placed, z: prev.z }));
+		tile.position.update((prev) => ({ ...prev, ...placed }));
 		return dragging;
 	}
 

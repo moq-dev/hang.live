@@ -3,7 +3,7 @@ import { Signal } from "@moq/signals";
 import type { Position } from "./metadata";
 import * as Peers from "./peers";
 
-const at = (x: number, y: number) => ({ x, y, z: 3, s: 1 });
+const at = (x: number, y: number) => ({ x, y, s: 1 });
 
 // A peer that echoes move IDs, publishing `applied`.
 const echoing = (handle: string, applied: string[] = [], position?: Position): Peers.Peer => ({
@@ -57,7 +57,7 @@ test("an echoing peer is asked even to stay where it is", () => {
 	expect(moves.peek()).toBeUndefined();
 });
 
-test("an older peer settles once it publishes the position, ignoring stacking order", () => {
+test("an older peer settles once it publishes the position", () => {
 	const moves = new Signal<Peers.Moves>(undefined);
 	Peers.request(moves, legacy("a"), at(0.1, 0.1));
 	Peers.request(moves, legacy("b"), at(0.2, 0.2));
@@ -67,7 +67,7 @@ test("an older peer settles once it publishes the position, ignoring stacking or
 	Peers.settle(moves, legacy("a"));
 	expect(moves.peek()).toMatchObject({ a: at(0.1, 0.1), b: at(0.2, 0.2) });
 
-	Peers.settle(moves, legacy("a", { ...at(0.1, 0.1), z: 9 }));
+	Peers.settle(moves, legacy("a", at(0.1, 0.1)));
 	expect(Object.keys(moves.peek() ?? {})).toEqual(["b"]);
 
 	// The last settled move clears the field rather than publishing an empty record.
@@ -117,19 +117,19 @@ test("an older peer is not asked to make a move it already made, unless it rever
 
 test("the inbox applies each move once and echoes it until the request goes away", () => {
 	const window = {
-		position: new Signal<Position | undefined>({ x: 0, y: 0, z: 7, s: 1 }),
+		position: new Signal<Position | undefined>({ x: 0, y: 0, s: 1 }),
 		applied: new Signal<string[] | undefined>(["another-peer"]),
 	};
 	const inbox = new Peers.Inbox(window);
 
 	inbox.receive({ x: 0.5, y: 0.5, id: "m1" });
-	expect(window.position.peek()).toEqual({ x: 0.5, y: 0.5, z: 7, s: 1 });
+	expect(window.position.peek()).toEqual({ x: 0.5, y: 0.5, s: 1 });
 	expect(window.applied.peek()).toEqual(["another-peer", "m1"]);
 
 	// The requester republishing for another peer must not replay a move we since overrode.
-	window.position.set({ x: 0.9, y: 0.9, z: 7, s: 1 });
+	window.position.set({ x: 0.9, y: 0.9, s: 1 });
 	inbox.receive({ x: 0.5, y: 0.5, id: "m1" });
-	expect(window.position.peek()).toEqual({ x: 0.9, y: 0.9, z: 7, s: 1 });
+	expect(window.position.peek()).toEqual({ x: 0.9, y: 0.9, s: 1 });
 
 	// A newer move replaces the echo.
 	inbox.receive({ x: 0.2, y: 0.2, id: "m2" });

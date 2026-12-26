@@ -147,6 +147,50 @@ test("wheel zoom cancels an earlier peer drag's pending return", async () => {
 	expect(tile.position.peek().s).toBeCloseTo(2.1);
 });
 
+test("moving or zooming a tile never re-sorts the room, but raising one does", async () => {
+	const { tile: a, source } = await peer("alice/camera");
+	const { tile: b } = await peer("bob/camera");
+	// Side by side, with bob, the newest, on top.
+	b.bounds.set(new Bounds(Vector.create(400, 0), Vector.create(200, 200)));
+	await settle();
+	expect(room.space.ordered.peek().slice(-2)).toEqual([a, b]);
+
+	const sorted = mock();
+	const dispose = room.space.ordered.subscribe(sorted);
+	const wheel = (x: number) =>
+		canvas.element.dispatchEvent(
+			Object.assign(new WheelEvent("wheel", { deltaY: -100 }), { clientX: x, clientY: 100 }),
+		);
+
+	// Bob is already on top, so a drag, a zoom, and another peer's drag of alice all leave the order alone.
+	mouse("mousedown", 500);
+	await settle();
+	for (const x of [600, 700, 750]) {
+		mouse("mousemove", x);
+		await settle();
+	}
+	expect(b.position.peek().x).toBe(0.25);
+	mouse("mouseup", 750);
+	wheel(500);
+	await settle();
+	expect(b.position.peek().s).toBeCloseTo(1.1);
+	source.location.live.window.set({ x: -0.1 });
+	await settle();
+	expect(a.position.peek().x).toBe(-0.1);
+	expect(sorted).not.toHaveBeenCalled();
+
+	// Grabbing alice raises it above bob, once, however far the drag goes.
+	mouse("mousedown", 100);
+	await settle();
+	expect(sorted).toHaveBeenCalledTimes(1);
+	expect(room.space.ordered.peek().slice(-2)).toEqual([b, a]);
+	mouse("mousemove", 300);
+	await settle();
+	expect(sorted).toHaveBeenCalledTimes(1);
+	mouse("mouseup", 300);
+	dispose();
+});
+
 test("a departing tile ignores both a pending return and new peer positions", async () => {
 	const { source, publisher, tile } = await peer();
 	source.location.live.window.set({ x: 0.25, y: 0 });

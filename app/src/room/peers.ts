@@ -36,7 +36,7 @@ export function settle(moves: Signal<Moves>, peer: Peer) {
 	if (done) drop(moves, peer.handle);
 }
 
-// The stacking order is local, so only the placement and scale must match.
+// Whether both place a window at the same spot and scale.
 function placed(a: Position, b: Position): boolean {
 	return a.x === b.x && a.y === b.y && a.s === b.s;
 }
