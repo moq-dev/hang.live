@@ -2,6 +2,7 @@ import * as Clock from "@moq/clock";
 import type { Source } from "@moq/publish";
 import { Computed, Effect, type Getter, Signal } from "@moq/signals";
 import {
+	type Accessor,
 	createEffect,
 	createMemo,
 	createSelector,
