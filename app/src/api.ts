@@ -21,6 +21,13 @@ export async function external(room: string): Promise<Protocol.External> {
 // Call the Worker that served this page. A response is typed, not checked, since both ship together.
 async function post<T>(path: string, init?: RequestInit): Promise<T> {
 	const response = await fetch(path, { ...init, method: "POST" });
-	if (!response.ok) throw new Error(response.statusText || `HTTP ${response.status}`);
+	if (!response.ok) throw new Error(await failure(response));
 	return await response.json();
+}
+
+// Why a request failed: the Worker explains itself in plain text, while an HTML body is Cloudflare's own error page.
+async function failure(response: Response): Promise<string> {
+	const plain = response.headers.get("content-type")?.startsWith("text/plain");
+	const explanation = plain ? (await response.text()).trim() : "";
+	return explanation || response.statusText || `HTTP ${response.status}`;
 }

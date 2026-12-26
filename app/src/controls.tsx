@@ -1,7 +1,6 @@
 import type { Source } from "@moq/publish";
 import { Computed, type Getter } from "@moq/signals";
 import {
-	type Accessor,
 	createEffect,
 	createMemo,
 	createSelector,
@@ -57,31 +56,6 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 
 	return (
 		<>
-			<style>
-				{`
-					@keyframes slideInFromLeft {
-						from {
-							opacity: 0;
-							transform: translateX(-20px);
-						}
-						to {
-							opacity: 1;
-							transform: translateX(0);
-						}
-					}
-					@keyframes slideInFromRight {
-						from {
-							opacity: 0;
-							transform: translateX(20px);
-						}
-						to {
-							opacity: 1;
-							transform: translateX(0);
-						}
-					}
-				`}
-			</style>
-
 			{/* These sit above what floats over the tiles (`Broadcast.overlay`), which would cover an open menu. */}
 			{/* Left: Publish section */}
 			<div
@@ -847,6 +821,12 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 		props.broadcast.chat.typing.active.set(typing);
 	});
 
+	// The draft goes with the input, so stop showing it as being typed.
+	onCleanup(() => {
+		props.room.local.core.typing.set(false);
+		props.broadcast.chat.typing.active.set(false);
+	});
+
 	const submit = (e: SubmitEvent) => {
 		e.preventDefault();
 
@@ -888,12 +868,11 @@ function Volume(): JSX.Element {
 
 	const enabled = solid(Settings.audio.enabled);
 	const volume = solid(Settings.audio.volume);
-	const opacity = Opacity(() => showSlider());
 
 	return (
 		<Tooltip content={enabled() ? "Disable audio" : "Enable audio"} position="top">
 			<fieldset
-				class="flex flex-col-reverse pointer-events-auto"
+				class="relative pointer-events-auto"
 				aria-label="Volume controls"
 				onMouseEnter={() => setShowSlider(true)}
 				onMouseLeave={() => setShowSlider(false)}
@@ -911,23 +890,22 @@ function Volume(): JSX.Element {
 				>
 					<span class={!enabled() ? "icon-[mdi--volume-mute]" : "icon-[mdi--volume-high]"} />
 				</button>
-				<Show when={opacity() > 0}>
-					<input
-						type="range"
-						min={Speaker.VOLUME_RANGE.min}
-						step={Speaker.VOLUME_RANGE.step}
-						max={Speaker.VOLUME_RANGE.max}
-						value={enabled() ? volume() : 0}
-						onInput={(e) => Settings.audio.setVolume(Number(e.currentTarget.value))}
-						class="cursor-pointer backdrop-blur-sm bg-transparent rounded py-1 px-2 outline-none"
-						aria-label="Output Volume"
-						style={{
-							"writing-mode": "vertical-rl",
-							direction: "rtl",
-							opacity: opacity(),
-						}}
-					/>
-				</Show>
+				{/* Hidden rather than unmounted, so it can fade both ways, and out of flow, so it takes no hover while hidden. */}
+				<input
+					type="range"
+					min={Speaker.VOLUME_RANGE.min}
+					step={Speaker.VOLUME_RANGE.step}
+					max={Speaker.VOLUME_RANGE.max}
+					value={enabled() ? volume() : 0}
+					onInput={(e) => Settings.audio.setVolume(Number(e.currentTarget.value))}
+					class="absolute bottom-full left-1/2 -translate-x-1/2 cursor-pointer backdrop-blur-sm bg-transparent rounded py-1 px-2 outline-none transition-[opacity,visibility] duration-300"
+					classList={{ "invisible opacity-0": !showSlider() }}
+					aria-label="Output Volume"
+					style={{
+						"writing-mode": "vertical-rl",
+						direction: "rtl",
+					}}
+				/>
 			</fieldset>
 		</Tooltip>
 	);
@@ -1055,43 +1033,4 @@ function Fullscreen(props: { canvas: Canvas }): JSX.Element {
 			</button>
 		</Tooltip>
 	);
-}
-
-// A function that transitions between 0 and 1 based on the input function.
-function Opacity(fn: () => boolean): Accessor<number> {
-	let animation: number | undefined;
-
-	const [opacity, setOpacity] = createSignal(0);
-
-	const updateOpacity = () => {
-		if (fn()) {
-			setOpacity((prev) => Math.min(1, prev + 0.1));
-		} else {
-			setOpacity((prev) => Math.max(0, prev - 0.025));
-		}
-
-		// Only animate if we're not at 0 or 1.
-		if (opacity() !== 0 && opacity() !== 1) {
-			animation = requestAnimationFrame(updateOpacity);
-		} else {
-			animation = undefined;
-		}
-	};
-
-	// Request an animation frame when the function changes.
-	createEffect(() => {
-		fn();
-		if (animation) {
-			cancelAnimationFrame(animation);
-		}
-		animation = requestAnimationFrame(updateOpacity);
-	});
-
-	onCleanup(() => {
-		if (animation) {
-			cancelAnimationFrame(animation);
-		}
-	});
-
-	return opacity;
 }

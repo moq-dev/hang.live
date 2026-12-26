@@ -93,8 +93,9 @@ export class Room {
 
 					const remove = () => this.suspended.mutate((contexts) => contexts.delete(context));
 					const update = () => {
-						if (context.state === "suspended") this.suspended.mutate((contexts) => contexts.add(context));
-						else remove();
+						// Safari can also interrupt an active context, for example during a call.
+						if (context.state === "running" || context.state === "closed") remove();
+						else this.suspended.mutate((contexts) => contexts.add(context));
 					};
 					effect.event(context, "statechange", update);
 					effect.cleanup(remove);

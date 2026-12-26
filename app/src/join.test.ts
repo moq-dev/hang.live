@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
-import { yieldNow } from "@moq/clock";
+import { Duration, yieldNow } from "@moq/clock";
+import { Manual } from "@moq/clock/test";
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
 import { type Grant, Join } from "./join";
@@ -18,11 +19,12 @@ function harness() {
 	});
 	const tokens = new Signal<readonly string[]>([]);
 	const identity = new Signal(Moq.Path.from("pending"));
-	const join = new Join({ connection, tokens, identity });
+	const wake = new Signal(0);
+	const join = new Join({ connection, tokens, identity, wake });
 	opened.push(join);
 	const urls: (string | undefined)[] = [];
 	connection.url.subscribe((url) => urls.push(url?.href));
-	return { connection, tokens, identity, join, urls };
+	return { connection, tokens, identity, wake, join, urls };
 }
 
 // A single grant (no `lifetime`, so no renewals) for `room`, as the given identity.
@@ -123,4 +125,27 @@ test("a dial failure after the grant fails the join, and retrying redials the sa
 	connection.error.set(again);
 	await settle();
 	expect(join.state.peek()).toEqual({ kind: "failed", error: again });
+});
+
+test("a wake after a sleep replaces the expired token without redialing", async () => {
+	const clock = new Manual();
+	const installed = clock.install();
+	try {
+		const { tokens, wake, join, urls } = harness();
+		let signed = 0;
+		const abort = new AbortController();
+		join.start(async () => ({ ...grant("a"), token: `token-${++signed}`, lifetime: 600 }), abort.signal);
+		await clock.advance(Duration.secs(5));
+		expect(tokens.peek()).toEqual(["token-1"]);
+
+		clock.suspend(Duration.secs(60 * 60));
+		wake.set(1);
+		await clock.advance(Duration.ZERO);
+		expect(tokens.peek()).toEqual(["token-2"]);
+		// Never cleared, and the connection only redials for a different href.
+		expect(new Set(urls)).toEqual(new Set(["https://relay.test/a"]));
+		abort.abort();
+	} finally {
+		installed.close();
+	}
 });

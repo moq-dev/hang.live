@@ -19,8 +19,3 @@ Implementation guidance:
 ## Waiting
 
 - moq-dev/hang.live: https://github.com/moq-dev/hang.live/pull/257 is live, so `just ship`'s live-commit smoke no longer fetches `/notification/select.opus`; check that the commit `https://hang.live/commit.txt` names contains it
-
-## Related
-
-- [Delete dead PWA badge, unused font, duplicate randomizers, and boilerplate wrappers](/quest/m2/trim-dead-weight.md)
-- [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md)

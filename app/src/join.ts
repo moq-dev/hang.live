@@ -14,6 +14,8 @@ interface JoinProps {
 	connection: { url: Signal<URL | undefined>; readonly error: Getter<Error | undefined> };
 	tokens: Signal<readonly string[]>;
 	identity: Signal<Moq.Path.Valid>;
+	/** Changes when a renewal may be overdue, see {@link Relay.renew}. */
+	wake?: Getter<number>;
 }
 
 // Published as until a grant names us, only ever with no relay URL set.
@@ -58,9 +60,9 @@ export class Join {
 	}
 
 	async #run(sign: () => Promise<Grant>, signal: AbortSignal): Promise<void> {
-		const { connection, tokens, identity } = this.#props;
+		const { connection, tokens, identity, wake } = this.#props;
 		let granted = false;
-		for await (const grant of Relay.renew(sign, signal)) {
+		for await (const grant of Relay.renew(sign, signal, wake)) {
 			// The identity before the URL, so the new room never sees us as the previous one. The token
 			// before the URL too, so the dial the URL starts presents it.
 			identity.set(Moq.Path.from(grant.path));

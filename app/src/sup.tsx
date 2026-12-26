@@ -1,9 +1,8 @@
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
-import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
-import { Badge } from "./components/badge";
 import { Controls } from "./controls";
 import { Join } from "./join";
 import AppLayout from "./layout/app";
@@ -13,13 +12,14 @@ import type { Canvas } from "./room/canvas";
 import { DEMO } from "./room/game";
 import { Local } from "./room/local";
 import { solid } from "./util/solid";
+import { wakes } from "./util/wake";
 
 import "@moq/watch/support/element";
 import "@moq/publish/support/element";
 import { Sound } from "./room/sound";
 import Settings from "./settings";
 
-// The room page: obtain a grant, then enter the room directly.
+// Mount a fresh page per room and enter as soon as its grant arrives.
 export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	if (!props.canvas.supported) return <WebGLUnsupported />;
 
@@ -33,11 +33,21 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 
 	const local = new Local({ connection });
 	onCleanup(() => local.close());
-	const join = new Join({ connection, tokens, identity: local.identity });
+
+	// A failed dial removes the toolbar but keeps Local alive for Retry. Stop capture there
+	// and on leaving the room, since the camera and microphone switches outlive Local.
+	const stopCapture = () => {
+		local.core.camera.enabled.set(false);
+		local.core.microphone.enabled.set(false);
+		local.core.screen.enabled.set(false);
+	};
+	onCleanup(stopCapture);
+
+	const join = new Join({ connection, tokens, identity: local.identity, wake: wakes() });
 	onCleanup(() => join.close());
 	const [attempt, setAttempt] = createSignal(0);
 
-	// Rejoin whenever the room changes, abandoning any request still in flight.
+	// A retry abandons any request still in flight.
 	createEffect(() => {
 		attempt();
 		const room = props.room;
@@ -49,6 +59,9 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	});
 
 	const state = solid(join.state);
+	createEffect(() => {
+		if (state().kind === "failed") stopCapture();
+	});
 	const error = () => {
 		const current = state();
 		return current.kind === "failed" ? current.error.message || "the connection failed" : undefined;
@@ -58,12 +71,15 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 		<Show
 			when={state().kind === "granted"}
 			fallback={
-				<div class="relative mx-auto mt-6 flex max-w-full items-center gap-3 rounded-xl border border-white/20 bg-black/80 px-4 py-2 text-sm shadow-lg">
+				<div class="relative mx-auto mt-6 flex max-w-full flex-wrap items-center justify-center gap-3 rounded-xl border border-white/20 bg-black/80 px-4 py-2 text-sm shadow-lg">
 					<Show when={error()} fallback={<span role="status">Connecting…</span>}>
 						{(message) => (
-							<span role="alert" class="text-red-300">
-								Couldn't join this hang: {message()}
-							</span>
+							<>
+								<span role="alert" class="wrap-anywhere text-red-300">
+									Couldn't join this hang: {message()}
+								</span>
+								<a href={"/"}>Home</a>
+							</>
 						)}
 					</Show>
 					<button
@@ -105,13 +121,7 @@ function App(props: {
 		connection: props.connection,
 		demo: DEMO,
 	});
-	onCleanup(() => {
-		// The router can open another room in the same tab, reusing both Settings and Local.
-		room.local.core.camera.enabled.set(false);
-		room.local.core.microphone.enabled.set(false);
-		room.local.core.screen.enabled.set(false);
-		room.close();
-	});
+	onCleanup(() => room.close());
 
 	// A swipe or pinch on the room background must not reach the browser, where pull-to-refresh or page zoom
 	// would drop or disrupt the call.
@@ -119,14 +129,7 @@ function App(props: {
 	element.classList.add("touch-none");
 	onCleanup(() => element.classList.remove("touch-none"));
 
-	// Badge how many others are here, counting each participant once however many tiles they share.
 	const names = solid(room.remotes.names);
-	const participants = createMemo(() => names().size);
-	const badge = new Badge();
-	createEffect(() => badge.set(participants()));
-
-	// Clear badge when leaving the room
-	onCleanup(() => badge.close());
 
 	const audioEnabled = solid(Settings.audio.enabled);
 	const suspended = solid(room.suspended);

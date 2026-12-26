@@ -52,28 +52,6 @@ function Header(props: { connection: Moq.Connection }) {
 									>
 										<span class="icon-[mdi--close]" />
 									</button>
-									<style>
-										{`
-											@keyframes slideInFromRight {
-												from {
-													opacity: 0;
-													transform: translateX(20px);
-												}
-												to {
-													opacity: 1;
-													transform: translateX(0);
-												}
-											}
-											@keyframes fadeIn {
-												from {
-													opacity: 0;
-												}
-												to {
-													opacity: 1;
-												}
-											}
-										`}
-									</style>
 								</>
 							}
 						>
