@@ -353,6 +353,34 @@ test("a watcher shows only the newest chat message after a delivery gap", async 
 	}
 });
 
+test("chat releases timed-out and dropped groups and keeps reading on the same track", async () => {
+	// The local producer's abort() only sends Cancel. Supply the failures a remote reader can see.
+	const closed: string[] = [];
+	const frames = [{ payload: new TextEncoder().encode(JSON.stringify({ offset: 0, records: ["back"] })) }];
+	const groups = [
+		...[new Net.Errors.Stream(Net.StreamCode.DeliveryTimeout), new Net.Errors.Dropped()].map((error) => ({
+			readFrame: async () => {
+				throw error;
+			},
+			close: () => closed.push(error.name),
+		})),
+		{ readFrame: async () => frames.shift(), close: () => closed.push("complete") },
+	];
+	const ordered = { nextGroup: async () => groups.shift() };
+	const subscriber = { ordered: () => ordered, close: () => {} };
+	const broadcast = { track: () => ({ subscribe: () => subscriber }) };
+	const active = new Signal(broadcast as unknown as Net.Broadcast.Consumer);
+	const catalog = new Signal<ExtendedCatalog>({ hang: { messages: { track: Chat.TRACK } } });
+	const extras = consumeExtras({ out: { catalog, active } }, new Signal(true));
+	try {
+		await new Promise<void>((resolve) => setImmediate(resolve));
+		expect(extras.chat.message.latest.peek()).toBe("back");
+		expect(closed).toEqual(["Stream", "Dropped", "complete"]);
+	} finally {
+		extras.close();
+	}
+});
+
 test("a broadcast without Hang's location, as OBS publishes, is placed locally", async () => {
 	const net = new Net.Broadcast.Producer();
 	const catalog = new Signal<ExtendedCatalog | undefined>(undefined);

@@ -296,7 +296,7 @@ function serveSnapshot<T>(
 		effect.cleanup(() => producer.finish());
 
 		effect.run((effect) => {
-			producer.update(value(effect), Json.next(track, Moq.Time.Timestamp.now()));
+			producer.update(value(effect), track.atOrAfter(Moq.Time.Timestamp.now()));
 		});
 	});
 }
@@ -532,16 +532,6 @@ function parseLive(text: string): LiveValue | undefined {
 	return result.success ? result.data : undefined;
 }
 
-// Groups the publisher gave up, skipped, or ended early rather than failed; the next group restates the window.
-const WINDOW_GAPS: Moq.StreamCode[] = [
-	Moq.StreamCode.Cancel,
-	Moq.StreamCode.Skip,
-	Moq.StreamCode.TooFarBehind,
-	Moq.StreamCode.Old,
-	Moq.StreamCode.Evicted,
-	Moq.StreamCode.GroupTooLarge,
-];
-
 /**
  * Show the newest message the window on `name` pushes, clearing it once it leaves.
  *
@@ -567,38 +557,44 @@ function subscribeMessages(
 			for (;;) {
 				const group = await effect.race([ordered.nextGroup()]);
 				if (!group) break;
-				const codec = decoder.group();
+				try {
+					const codec = decoder.group();
 
-				for (;;) {
-					let frame: Moq.Group.Frame | undefined;
-					try {
-						frame = await effect.race([group.readFrame()]);
-					} catch (err) {
-						if (err instanceof Moq.Errors.Stream && WINDOW_GAPS.includes(err.code)) break;
-						throw err;
-					}
-					if (!frame) break;
-					codec.decode(frame.payload);
+					for (;;) {
+						let frame: Moq.Group.Frame | undefined;
+						try {
+							frame = await effect.race([group.readFrame()]);
+						} catch {
+							// A failed group is a gap. The next group restates the window, while
+							// ordered.nextGroup() remains responsible for track-level errors.
+							break;
+						}
+						if (!frame) break;
+						codec.decode(frame.payload);
 
-					const pushed: { index: number; value: string }[] = [];
-					for (let event = decoder.next(); event; event = decoder.next()) {
-						if ("push" in event) {
-							if (typeof event.push.value !== "string") throw new Error("chat record must be a string");
-							pushed.push({ index: event.push.index, value: event.push.value });
-						} else if ("pop" in event) {
-							while (pushed[0] && pushed[0].index < event.pop.end) pushed.shift();
-							if (shown !== undefined && shown < event.pop.end) {
-								shown = undefined;
-								latest.set(undefined);
+						const pushed: { index: number; value: string }[] = [];
+						for (let event = decoder.next(); event; event = decoder.next()) {
+							if ("push" in event) {
+								if (typeof event.push.value !== "string")
+									throw new Error("chat record must be a string");
+								pushed.push({ index: event.push.index, value: event.push.value });
+							} else if ("pop" in event) {
+								while (pushed[0] && pushed[0].index < event.pop.end) pushed.shift();
+								if (shown !== undefined && shown < event.pop.end) {
+									shown = undefined;
+									latest.set(undefined);
+								}
 							}
 						}
+						const record = pushed.at(-1);
+						if (record) {
+							shown = record.index;
+							// Forced, so the same text sent twice still shows twice.
+							latest.set(record.value, true);
+						}
 					}
-					const record = pushed.at(-1);
-					if (record) {
-						shown = record.index;
-						// Forced, so the same text sent twice still shows twice.
-						latest.set(record.value, true);
-					}
+				} finally {
+					group.close();
 				}
 			}
 		} finally {

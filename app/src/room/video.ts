@@ -54,6 +54,8 @@ export class Video {
 
 	// The avatar URL last shown, kept while the user details are missing.
 	#avatar?: string;
+	// Keep the last good image ready to upload if the context is restored during a replacement.
+	#avatarImage = new Signal<HTMLImageElement | undefined>(undefined);
 
 	// The size of the avatar in pixels.
 	avatarSize = new Signal<Vector | undefined>(undefined);
@@ -81,7 +83,10 @@ export class Video {
 		this.broadcast.signals.run(this.#runTextures.bind(this));
 		this.broadcast.signals.run(this.#runFrame.bind(this));
 		// A game is nobody, so it stays black until its first frame.
-		if (broadcast.source.role !== "game") this.broadcast.signals.run(this.#runAvatar.bind(this));
+		if (broadcast.source.role !== "game") {
+			this.broadcast.signals.run(this.#runAvatar.bind(this));
+			this.broadcast.signals.run(this.#uploadAvatar.bind(this));
+		}
 		this.broadcast.signals.run(this.#runTargetSize.bind(this));
 
 		this.broadcast.signals.run(this.#runRenderSize.bind(this));
@@ -100,44 +105,60 @@ export class Video {
 	#runAvatar(effect: Effect) {
 		// The peer chose this URL, so load it only from our own origin; anywhere else would learn our IP.
 		const safe = Sanitize.peerAvatar(effect.get(this.broadcast.source.user.avatar));
+		const saved = this.#avatar;
+		// Missing user details don't invalidate an image we already have.
+		if (!safe && saved) return;
 
-		// Keep the last avatar while the user details are missing, and pick a random one only for a tile that never had one.
-		const avatar = safe || this.#avatar || randomAvatar();
-		this.#avatar = avatar;
+		const first = new URL(safe || randomAvatar(), location.href);
+		const load = (url: URL, failed?: () => void) => {
+			const image = new Image();
+			// An SVG may have no intrinsic size, so give it the largest size we render at.
+			if (url.pathname.endsWith(".svg")) {
+				image.width = 512;
+				image.height = 512;
+			}
 
-		// TODO only set the avatar if it successfully loads
-		const newAvatar = new Image();
-
-		// An SVG may have no intrinsic size, so give it the largest size we render at.
-		if (avatar.endsWith(".svg")) {
-			newAvatar.width = 512;
-			newAvatar.height = 512;
-		}
-
-		newAvatar.src = avatar;
-
-		// Once the avatar loads, upload it to the texture
-		effect.event(newAvatar, "load", () => {
-			// Not reset when the avatar changes, so the old one shows until the new one loads.
-			this.avatarSize.set(
-				Vector.create(newAvatar.naturalWidth || newAvatar.width, newAvatar.naturalHeight || newAvatar.height),
-			);
-
-			effect.run((effect) => {
-				const textures = effect.get(this.textures);
-				if (!textures) return;
-
-				const size = effect.get(this.#renderSize);
-				const canvas = document.createElement("canvas");
-				canvas.width = size;
-				canvas.height = size;
-				const ctx = canvas.getContext("2d");
-				if (!ctx) throw new Error("Failed to get context");
-				ctx.drawImage(newAvatar, 0, 0, size, size);
-
-				textures.upload(textures.avatar, canvas);
+			effect.event(image, "load", () => {
+				this.#avatar = url.href;
+				this.#avatarImage.set(image);
+				this.avatarSize.set(
+					Vector.create(image.naturalWidth || image.width, image.naturalHeight || image.height),
+				);
 			});
-		});
+			if (failed) effect.event(image, "error", failed, { once: true });
+			image.src = url.href;
+		};
+
+		// Try the previous URL once, then one distinct bundled image, even if the random pick would repeat.
+		const previous = saved && saved !== first.href ? new URL(saved) : undefined;
+		const bundled = () => {
+			let path = randomAvatar();
+			for (let attempt = 0; attempt < 50 && (path === first.pathname || path === previous?.pathname); attempt++) {
+				path = randomAvatar();
+			}
+			if (path === first.pathname || path === previous?.pathname) {
+				const firstIndex = Number.parseInt(first.pathname.match(/\d+/)?.[0] ?? "1", 10);
+				path = `/avatar/${(firstIndex % 50) + 1}.svg`;
+				if (path === previous?.pathname) path = `/avatar/${(firstIndex % 49) + 2}.svg`;
+			}
+			load(new URL(path, location.href));
+		};
+		load(first, previous ? () => load(previous, bundled) : bundled);
+	}
+
+	#uploadAvatar(effect: Effect) {
+		const image = effect.get(this.#avatarImage);
+		const textures = effect.get(this.textures);
+		if (!image || !textures) return;
+
+		const size = effect.get(this.#renderSize);
+		const canvas = document.createElement("canvas");
+		canvas.width = size;
+		canvas.height = size;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) throw new Error("Failed to get context");
+		ctx.drawImage(image, 0, 0, size, size);
+		textures.upload(textures.avatar, canvas);
 	}
 
 	#runTargetSize(effect: Effect) {
