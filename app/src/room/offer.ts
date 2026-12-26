@@ -13,7 +13,7 @@ interface OfferProps {
 export function offer(effect: Effect, { play, dismiss }: OfferProps) {
 	const root = DOM.create("div", {
 		className:
-			"fixed bottom-20 left-1/2 z-[890] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center rounded-full border border-white/30 bg-black/80 text-[13px] sm:text-sm font-bold text-white shadow-xl",
+			"fixed above-chat left-1/2 z-[890] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center rounded-full border border-white/30 bg-black/80 text-[13px] sm:text-sm font-bold text-white shadow-xl",
 	});
 
 	const label = DOM.create(play ? "button" : "div", {

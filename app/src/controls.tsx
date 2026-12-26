@@ -978,8 +978,8 @@ function Inspect(): JSX.Element {
 				}}
 			>
 				<span class="icon-[mdi--magnify-scan] text-xl" />
-				{/* Keep the settings clear of chat on landscape phones with side insets. */}
-				<span class="sr-only lg:not-sr-only">Inspect MoQ</span>
+				{/* Apply the mobile breakpoint to the width between the safe-area insets. */}
+				<span class="sr-only @min-[768px]:not-sr-only">Inspect MoQ</span>
 			</button>
 		</Tooltip>
 	);
@@ -1018,7 +1018,10 @@ function Advanced(): JSX.Element {
 			</Tooltip>
 
 			<Show when={showSettings()}>
-				<div ref={setModal} class="fixed z-[999] right-4 bottom-16 pointer-events-auto">
+				<div
+					ref={setModal}
+					class="fixed z-[999] right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto pointer-events-auto"
+				>
 					<div class="bg-black/90 backdrop-blur-xl rounded-xl border border-white/20 shadow-2xl p-5">
 						<Modal />
 					</div>

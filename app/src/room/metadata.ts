@@ -352,7 +352,10 @@ type ConsumedExtras = {
 };
 
 /** Subscribe to location, live pointers, and chat whenever the active broadcast advertises them. */
-export function consumeExtras(broadcast: { out: Pick<Watch.Broadcast["out"], "catalog" | "active"> }): ConsumedExtras {
+export function consumeExtras(broadcast: {
+	in?: Pick<Watch.Broadcast["in"], "origin">;
+	out: Pick<Watch.Broadcast["out"], "catalog" | "active">;
+}): ConsumedExtras {
 	const location = locationFields();
 	const chat = chatFields();
 	const signals = new Effect();
@@ -393,10 +396,19 @@ export function consumeExtras(broadcast: { out: Pick<Watch.Broadcast["out"], "ca
 	signals.run((effect) => {
 		const active = effect.get(broadcast.out.active);
 		const track = effect.get(liveTrack);
-		effect.cleanup(() => clearLive(location.live));
 		if (!active || track === undefined) return;
 
-		subscribeLive(active, track, effect, location.live);
+		// A follower keeps the same handle when the session upgrades from WebSocket to WebTransport.
+		// Datagram readers stay on the old route, so observe the request for this identity directly:
+		// its active getter also notifies when the route changes underneath that handle.
+		const origin = broadcast.in && effect.get(broadcast.in.origin);
+		if (!origin) return subscribeLive(active, track, effect, location.live);
+		const request = origin.request(active.path, { identity: active.identity });
+		effect.cleanup(() => request.close());
+		effect.run((scope) => {
+			const current = scope.get(request.active);
+			if (current) subscribeLive(current, track, scope, location.live);
+		});
 	});
 
 	signals.run((effect) => {
@@ -474,8 +486,18 @@ function subscribeLive(
 	effect: Effect,
 	live: LocationFields["live"],
 ): void {
-	const consumer = broadcast.datagrams(name);
-	effect.cleanup(() => consumer.close());
+	let consumer: Moq.Datagram.Consumer;
+	try {
+		consumer = broadcast.datagrams(name);
+	} catch (err) {
+		// The identity can be between routes while the next source answers.
+		if (err instanceof Moq.Errors.NotFound) return;
+		throw err;
+	}
+	effect.cleanup(() => {
+		consumer.close();
+		clearLive(live);
+	});
 
 	// Bumped per datagram, restarting the expiry.
 	const heard = new Signal(0);

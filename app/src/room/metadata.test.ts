@@ -454,6 +454,53 @@ test("an unsupported datagram subscription closes quietly and snapshots still mo
 	expect(room.remote.cursor.peek()).toBeUndefined();
 });
 
+test("live datagrams follow a new route while the watched broadcast stays active", async () => {
+	const origin = new Net.Origin.Producer();
+	const path = Net.Path.from("peer");
+	const identity = { id: Net.Identity.random(), epoch: 0n };
+	const sources: Net.Broadcast.Producer[] = [];
+	const route = async (cost: bigint) => {
+		const claim = origin.claim(path, { identity, cost });
+		const source = new Net.Broadcast.Producer();
+		sources.push(source);
+		const track = source.createDatagrams("hang/live.json", { timescale: Net.Time.Timescale.MILLI });
+		if (!track) throw new Error("hang/live.json already exists");
+		const request = (await claim.requested().next()).value;
+		if (!request) throw new Error("no request for the new route");
+		request.serve(source.consume());
+		return (x: number) =>
+			track.write({
+				timestamp: Net.Time.Timestamp.fromMillis(x),
+				payload: new TextEncoder().encode(JSON.stringify({ cursor: { x, y: 0 } })),
+			});
+	};
+	const first = route(2n);
+	const watch = origin.follow(path);
+	const catalog = new Signal<ExtendedCatalog>({ hang: { live: { track: "hang/live.json" } } });
+	const extras = consumeExtras({ in: { origin: new Signal(origin) }, out: { active: watch.active, catalog } });
+	try {
+		const send = await first;
+		await flush();
+		const active = watch.active.peek();
+		send(1);
+		await flush();
+		expect(extras.location.live.cursor.peek()).toEqual({ x: 1, y: 0 });
+
+		const next = await route(1n);
+		await flush();
+		expect(watch.active.peek()).toBe(active);
+		expect(extras.location.live.cursor.peek()).toBeUndefined();
+		next(2);
+		await flush();
+		expect(extras.location.live.cursor.peek()).toEqual({ x: 2, y: 0 });
+	} finally {
+		extras.close();
+		watch.close();
+		origin.close();
+		for (const source of sources) source.close();
+	}
+});
+
 test("a malformed live datagram is dropped and later ones still arrive", async () => {
 	const net = new Net.Broadcast.Producer();
 	const catalog = new Signal<ExtendedCatalog>({ hang: { live: { track: "hang/live.json" } } });
