@@ -1,4 +1,4 @@
-import { Effect, Signal } from "@moq/signals";
+import { Effect, type Getter, Signal } from "@moq/signals";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
 import { fade, PannedSound, type Sound, steer } from "./sound";
@@ -20,6 +20,16 @@ export function detach(source: AudioNode, node: AudioNode) {
 	} catch (err) {
 		if (!(err instanceof DOMException && err.name === "InvalidAccessError")) throw err;
 	}
+}
+
+/** The gain a tile plays at: the room's volume scaled by the peer's, or silence while either is muted. */
+export function effectiveGain(
+	roomEnabled: boolean,
+	roomVolume: number,
+	peerMuted: boolean,
+	peerVolume: number,
+): number {
+	return roomEnabled && !peerMuted ? roomVolume * peerVolume : 0;
 }
 
 /** A tile's audio and notification sounds, panned toward the tile, with the volume its ring draws. */
@@ -72,8 +82,8 @@ export class Audio {
 			const gain = effect.get(this.#gain);
 			if (!gain) return;
 
-			const volume = effect.get(Settings.audio.enabled) ? effect.get(Settings.audio.volume) : 0;
-			fade(gain.gain, volume, gain.context);
+			const level = this.#level((signal) => effect.get(signal));
+			fade(gain.gain, level, gain.context);
 		});
 
 		// Don't output to the speakers if we're publishing the broadcast.
@@ -82,13 +92,20 @@ export class Audio {
 		}
 	}
 
+	// The gain to play at now, from signals read by `get`.
+	#level(get: <T>(signal: Getter<T>) => T): number {
+		const { enabled, volume } = Settings.audio;
+		const source = this.broadcast.source;
+		// Only remote tiles have a volume of their own; the game's tile has just its mute button.
+		if (source.role !== "watch") return effectiveGain(get(enabled), get(volume), false, 1);
+		return effectiveGain(get(enabled), get(volume), get(source.muted), get(source.volume));
+	}
+
 	#runOutput(effect: Effect) {
 		const root = effect.get(this.broadcast.source.audio.root);
 		if (!root) return;
 
-		const gain = new GainNode(root.context, {
-			gain: Settings.audio.enabled.peek() ? Settings.audio.volume.peek() : 0,
-		});
+		const gain = new GainNode(root.context, { gain: this.#level((signal) => signal.peek()) });
 		effect.cleanup(() => gain.disconnect());
 
 		this.#gain.set(gain);

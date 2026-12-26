@@ -13,6 +13,7 @@ import * as Peers from "./peers";
 import { Remotes } from "./remotes";
 import type { Sound } from "./sound";
 import { Space } from "./space";
+import { PeerVolumes } from "./volume";
 import { WatchBroadcast } from "./watch";
 
 // The path of the game's tile, which no participant can hold since theirs name an identity and a kind.
@@ -40,6 +41,8 @@ export class Room {
 	#declined = new Signal(false);
 	// Whether the visitor has played it.
 	#played = new Signal(false);
+	// Whom the visitor muted or turned down, for as long as they stay in this room.
+	#volumes = new PeerVolumes();
 
 	#signals = new Effect();
 
@@ -81,7 +84,7 @@ export class Room {
 			identity: this.local.identity,
 			enabled: Local.join,
 			watch: (effect, path) => {
-				const watch = this.#addRemote(path);
+				const watch = this.#addRemote(effect, path);
 				effect.cleanup(() => void this.space.remove(path).then((source) => source?.close()));
 				return watch.user.name;
 			},
@@ -156,12 +159,13 @@ export class Room {
 		effect.cleanup(() => void left.then(() => game.close()));
 	}
 
-	#addRemote(path: Moq.Path.Valid): WatchBroadcast {
+	#addRemote(effect: Effect, path: Moq.Path.Valid): WatchBroadcast {
 		const watch = new WatchBroadcast({
 			connection: this.connection,
 			name: path,
 			audio: this.space.sound.enabled,
 			video: this.space.canvas.visible,
+			...this.#volumes.use(effect, path),
 		});
 
 		// Follow the moves this peer asks of each local window, while Remote Control allows it.
