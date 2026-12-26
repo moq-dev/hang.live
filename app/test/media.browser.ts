@@ -101,7 +101,13 @@ const FAKE_MEDIA = [
 ];
 
 function launch(args: string[]): Promise<Playwright.Browser> {
-	return Playwright.chromium.launch({ channel: "chromium", headless: true, args });
+	return Playwright.chromium.launch({
+		channel: "chromium",
+		headless: true,
+		args,
+		// The queue's Nix TMPDIR makes Chromium's SingletonSocket exceed Linux's 108-byte sun_path.
+		env: Process.platform === "linux" ? { ...Process.env, TMPDIR: "/tmp" } : undefined,
+	});
 }
 
 Test.test(
