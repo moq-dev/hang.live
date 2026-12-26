@@ -40,4 +40,3 @@ Implementation guidance:
 - [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md) - covers `#254`'s autoplay-blocked `"Tap to enable sound"` banner
 - [Fix mobile Safari/touch regressions and enable QMux live datagrams](/quest/m2/mobile-safari-and-qmux-polish.md) - shared coarse-pointer tile overlay visibility pattern
 - [Fix game command timestamps, chat gap blackouts, avatar load races, and render rest cap](/quest/m2/media-metadata-and-input-races.md) - primary-button `mousedown` pointer-events guard for tile overlays
-- [Silence departing tiles, fix drag teardown and #runHeld races, and fix game cleanup order](/quest/m2/space-tile-teardown-and-gesture-races.md) - touches `app/src/room/audio.ts` and `app/src/room/space.ts`

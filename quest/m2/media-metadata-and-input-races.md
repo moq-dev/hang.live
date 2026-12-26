@@ -29,6 +29,5 @@ Implementation guidance:
 
 ## Related
 
-- [Fix departing-tile teardown, gesture retention, and Room.close() lifecycle races](/quest/m2/space-tile-teardown-and-gesture-races.md)
 - [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md)
 - [Drop notification sounds, Git LFS, and redundant SVGs](/quest/m2/drop-sounds-lfs-extra-svgs.md)
