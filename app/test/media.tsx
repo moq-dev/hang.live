@@ -1,7 +1,7 @@
 import * as Moq from "@moq/net";
 import * as Signals from "@moq/signals";
 import * as Watch from "@moq/watch";
-import * as SolidWeb from "solid-js/web";
+import * as SolidWeb from "@solidjs/web";
 import * as Controls from "../src/controls";
 import * as Room from "../src/room/local";
 import * as Settings from "../src/settings";

@@ -1,5 +1,5 @@
 import type * as Moq from "@moq/net";
-import { createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { createEffect, createMemo, createSignal } from "solid-js";
 import { solid } from "../util/solid";
 
 // The hang.live logo, which shows whether the connection is live.
@@ -19,12 +19,12 @@ export function Logo(props: { connection?: Moq.Connection }) {
 
 	// Helper function to cycle through images
 	const createImageCycler = (folder: string, count: number, setter: (src: string) => void) => {
-		createEffect(() => {
-			if (!hover()) return;
+		createEffect(hover, (hovered) => {
+			if (!hovered) return;
 
 			let active = true;
 			const cycleImage = async () => {
-				while (active && hover()) {
+				while (active) {
 					const id = Math.floor(Math.random() * count);
 					const img = new Image();
 
@@ -35,7 +35,7 @@ export function Logo(props: { connection?: Moq.Connection }) {
 						img.src = `/image/${folder}/${id}.svg`;
 					});
 
-					if (active && hover()) {
+					if (active) {
 						setter(img.src);
 						// Wait 150ms before next image
 						await new Promise((resolve) => setTimeout(resolve, 150));
@@ -44,9 +44,9 @@ export function Logo(props: { connection?: Moq.Connection }) {
 			};
 
 			void cycleImage();
-			onCleanup(() => {
+			return () => {
 				active = false;
-			});
+			};
 		});
 	};
 
@@ -59,8 +59,8 @@ export function Logo(props: { connection?: Moq.Connection }) {
 		<a
 			href="/"
 			class="rounded bg-black/80 backdrop-blur-sm px-4 py-2 text-2xl text-white hover:bg-gray-700 hover:text-gray-100 transition-all cursor-pointer flex gap-4"
-			onmouseover={() => setHover(true)}
-			onmouseleave={() => setHover(false)}
+			onMouseEnter={() => setHover(true)}
+			onMouseLeave={() => setHover(false)}
 		>
 			<img src={hang()} alt="hang" class="w-24" />
 			<img

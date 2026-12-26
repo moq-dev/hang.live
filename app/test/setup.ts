@@ -1,5 +1,5 @@
-import * as Babel from "@babel/core";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import * as Solid from "@solidjs/compiler";
 import * as Bun from "bun";
 
 GlobalRegistrator.register();
@@ -9,12 +9,9 @@ await Bun.plugin({
 	name: "solid-test",
 	setup(build) {
 		build.onLoad({ filter: /\.tsx$/ }, async ({ path }) => {
-			const result = Babel.transformSync(await Bun.file(path).text(), {
-				filename: path,
-				presets: [import.meta.resolve("babel-preset-solid"), import.meta.resolve("@babel/preset-typescript")],
-			});
-			if (!result?.code) throw new Error(`Failed to transform ${path}`);
-			return { contents: result.code, loader: "js" };
+			const { code } = Solid.transform(await Bun.file(path).text(), { filename: path });
+			// The compiler only lowers JSX, leaving the types to Bun.
+			return { contents: code, loader: "ts" };
 		});
 
 		// MoQ's `?worklet` imports are a Vite transform; tests never start a worklet, so stub its URL.

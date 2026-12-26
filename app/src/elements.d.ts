@@ -1,6 +1,6 @@
 // Provides TypeScript support for any web components that add themselves to HTMLElementTagNameMap.
 // See: https://github.com/solidjs/solid/issues/616#issuecomment-1144074821
-declare module "solid-js" {
+declare module "@solidjs/web/jsx-runtime" {
 	namespace JSX {
 		type ElementProps<T> = {
 			// Add both the element's prefixed properties and the attributes

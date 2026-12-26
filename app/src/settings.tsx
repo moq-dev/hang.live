@@ -1,6 +1,6 @@
 import { Effect, Signal } from "@moq/signals";
-import { createSelector, Show } from "solid-js";
-import type { JSX } from "solid-js/jsx-runtime";
+import type { JSX } from "@solidjs/web";
+import { Show } from "solid-js";
 import { randomAvatar, randomName } from "./random";
 import * as Sanitize from "./room/sanitize";
 import * as Speaker from "./speaker";
@@ -103,8 +103,6 @@ export function Modal(): JSX.Element {
 		pixelRatioOptions.push(i);
 	}
 
-	const isSelectedRatio = createSelector(() => devicePixelRatio());
-
 	const rerollAvatar = () => {
 		const current = Settings.account.avatar.peek();
 		let next: string;
@@ -168,11 +166,13 @@ export function Modal(): JSX.Element {
 					{pixelRatioOptions.map((ratio) => (
 						<button
 							type="button"
-							class="px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer"
-							classList={{
-								"bg-blue-500 text-white shadow-sm": isSelectedRatio(ratio),
-								"text-white/60 hover:text-white/80 hover:bg-white/5": !isSelectedRatio(ratio),
-							}}
+							class={[
+								"px-3 py-1.5 rounded-md text-xs font-medium transition-all cursor-pointer",
+								{
+									"bg-blue-500 text-white shadow-sm": devicePixelRatio() === ratio,
+									"text-white/60 hover:text-white/80 hover:bg-white/5": devicePixelRatio() !== ratio,
+								},
+							]}
 							onClick={() => Settings.render.scale.set(ratio)}
 						>
 							{ratio}x

@@ -1,5 +1,6 @@
 import { useNavigate } from "@solidjs/router";
-import { createMemo, createSignal, type JSX, Match, onCleanup, Switch } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createMemo, createSignal, Match, onCleanup, Switch } from "solid-js";
 import * as Protocol from "../protocol";
 import { randomRoom } from "../random";
 
@@ -46,12 +47,14 @@ export default function Create(): JSX.Element {
 			<form onSubmit={handleCreate} class="space-y-4">
 				<div class="flex flex-wrap gap-3">
 					<div
-						class="flex-1 basis-48 flex items-center bg-gray-900/50 border rounded-xl transition-colors text-lg overflow-hidden"
-						classList={{
-							"border-red-500": !!roomNameError(),
-							"border-gray-600": !roomNameError() && !roomInput(),
-							"border-link-hue": !roomNameError() && !!roomInput(),
-						}}
+						class={[
+							"flex-1 basis-48 flex items-center bg-gray-900/50 border rounded-xl transition-colors text-lg overflow-hidden",
+							{
+								"border-red-500": !!roomNameError(),
+								"border-gray-600": !roomNameError() && !roomInput(),
+								"border-link-hue": !roomNameError() && !!roomInput(),
+							},
+						]}
 					>
 						<span class="pl-4 text-gray-500 select-none">@</span>
 						<input
@@ -64,16 +67,18 @@ export default function Create(): JSX.Element {
 							autocomplete="off"
 							autocorrect="off"
 							autocapitalize="off"
-							spellcheck={false}
+							spellcheck="false"
 						/>
 					</div>
 					<button
 						type="submit"
-						class="px-3 py-2 bg-link-hue rounded-xl font-medium transition-colors flex items-center gap-2"
-						classList={{
-							"opacity-50 cursor-not-allowed": !!roomNameError(),
-							"cursor-pointer": !roomNameError(),
-						}}
+						class={[
+							"px-3 py-2 bg-link-hue rounded-xl font-medium transition-colors flex items-center gap-2",
+							{
+								"opacity-50 cursor-not-allowed": !!roomNameError(),
+								"cursor-pointer": !roomNameError(),
+							},
+						]}
 						disabled={!!roomNameError()}
 					>
 						<span class="icon-[mdi--play]" />
