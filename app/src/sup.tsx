@@ -78,7 +78,9 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 								<span role="alert" class="wrap-anywhere text-red-300">
 									Couldn't join this hang: {message()}
 								</span>
-								<a href={"/"}>Home</a>
+								<a href="/" class="px-2 py-2 hover:text-white">
+									Home
+								</a>
 							</>
 						)}
 					</Show>
