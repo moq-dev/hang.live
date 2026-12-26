@@ -257,7 +257,7 @@ Test.test(
 					await retry.evaluate(
 						(button) => document.getElementById(button.getAttribute("aria-describedby") ?? "")?.textContent,
 					),
-				).toContain("Permission was refused.");
+				).toContain("permission was refused.");
 				await retry.click();
 				await live(kind);
 				await decoded(kind);
@@ -554,6 +554,55 @@ Test.test(
 		}
 	},
 	90_000,
+);
+
+Test.test(
+	"a tile says when its video froze or failed, and a retry plays it again",
+	async () => {
+		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
+		try {
+			const join = async (name: string, params: Record<string, string> = {}) => {
+				const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
+				page.setDefaultTimeout(15_000);
+				const url = new URL("test/room.html", base);
+				url.search = new URLSearchParams({ relay: relayUrl, name: `trouble-${name}`, ...params }).toString();
+				await page.goto(url.href);
+				return page;
+			};
+			const alice = await join("alice");
+			const bob = await join("bob", { broken: "" });
+			const plays = async () => {
+				const since = await alice.evaluate(() => window.roomTest.state().encoded);
+				await bob.waitForFunction((since) => (window.roomTest.state().remotes[0]?.frame ?? -1) > since, since);
+			};
+
+			// A decoder that works again doesn't bring back a player that gave up, but a retry does.
+			// By keyboard, since this page has no styles to lift the badge above the canvas.
+			const failed = bob.getByText("Video failed", { exact: true });
+			await failed.waitFor();
+			await bob.evaluate(() => window.roomTest.decoding("working"));
+			await bob.getByRole("button", { name: /^Retry / }).press("Enter");
+			await plays();
+			await failed.waitFor({ state: "detached" });
+
+			const buffering = bob.getByText("Buffering", { exact: true });
+			await buffering.waitFor({ state: "hidden" });
+			await bob.evaluate(() => window.roomTest.decoding("frozen"));
+			await buffering.waitFor();
+			await bob.evaluate(() => window.roomTest.decoding("working"));
+			await buffering.waitFor({ state: "hidden" });
+			await plays();
+
+			for (const page of [alice, bob]) await page.evaluate(() => window.roomTest.close());
+			Test.expect((await bob.evaluate(() => window.roomTest.state())).open).toBe(0);
+		} catch (error) {
+			console.error(relayLog);
+			throw error;
+		} finally {
+			await browser.close();
+		}
+	},
+	60_000,
 );
 
 Test.test(

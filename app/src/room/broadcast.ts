@@ -10,6 +10,7 @@ import type * as Metadata from "./metadata";
 import { Name } from "./name";
 import { Deform } from "./physics";
 import type { Sound } from "./sound";
+import { badge } from "./status";
 import { Video } from "./video";
 import { WatchBroadcast } from "./watch";
 
@@ -118,7 +119,11 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 		this.signals.run(this.#runLocation.bind(this));
 		this.signals.run(this.#runChat.bind(this));
-		if (this.source instanceof WatchBroadcast) this.signals.run(this.#runTarget.bind(this, this.source));
+		const { source } = this;
+		if (source instanceof WatchBroadcast) {
+			this.signals.run(this.#runTarget.bind(this, source));
+			this.signals.run((effect) => badge(effect, this, source));
+		}
 	}
 
 	// Load the broadcaster's position from the network.

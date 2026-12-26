@@ -1,6 +1,8 @@
+import * as Clock from "@moq/clock";
 import type { Source } from "@moq/publish";
-import { Computed, type Getter } from "@moq/signals";
+import { Computed, Effect, type Getter, Signal } from "@moq/signals";
 import {
+	type Accessor,
 	createEffect,
 	createMemo,
 	createSelector,
@@ -57,10 +59,10 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 	return (
 		<>
 			{/* These sit above what floats over the tiles (`Broadcast.overlay`), which would cover an open menu. */}
-			{/* Left: Publish section */}
+			{/* Left: Publish section, whose notices wrap before they reach the chat */}
 			<div
 				ref={publishRef}
-				class="fixed bottom-0 left-0 z-[901] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
+				class="fixed bottom-0 left-0 z-[901] md:max-w-[calc(50vw-8rem)] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
 				style={{
 					width: mobile() && expandedSection() === "publish" ? "100vw" : "fit-content",
 					opacity: mobile() && expandedSection() && expandedSection() !== "publish" ? "0" : "1",
@@ -109,7 +111,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 						</Tooltip>
 					</Show>
 					<div
-						class="flex gap-4 items-end"
+						class="flex flex-wrap gap-4 items-end"
 						style={{
 							animation:
 								mobile() && expandedSection() === "publish" ? "slideInFromLeft 0.3s ease-out" : "none",
@@ -199,16 +201,17 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 	);
 }
 
-// Briefly announces a device being plugged in or removed, returning [active, message].
-function deviceToast(available: () => MediaDeviceInfo[] | undefined, kind: "Microphone" | "Camera") {
+// Briefly announces a device being plugged in or removed, returning the message or an empty string.
+function deviceToast(available: () => MediaDeviceInfo[] | undefined, kind: "Microphone" | "Camera"): Accessor<string> {
 	const [message, setMessage] = createSignal("");
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	onCleanup(() => clearTimeout(timer));
 
-	let previous = available()?.length ?? 0;
+	// Unknown until permission is granted, when the devices listed were there all along.
+	let previous = available()?.length;
 	createEffect(() => {
-		const count = available()?.length ?? 0;
-		if (count !== previous && previous !== 0) {
+		const count = available()?.length;
+		if (count !== undefined && previous !== undefined && count !== previous) {
 			setMessage(count > previous ? `New ${kind.toLowerCase()} detected` : `${kind} disconnected`);
 			clearTimeout(timer);
 			timer = setTimeout(() => setMessage(""), 5000);
@@ -216,7 +219,7 @@ function deviceToast(available: () => MediaDeviceInfo[] | undefined, kind: "Micr
 		previous = count;
 	});
 
-	return [() => message() !== "", message] as const;
+	return message;
 }
 
 // The browser's refusal carries no error of its own once the source classifies it.
@@ -235,40 +238,99 @@ export function failure(state: Source.State): Error | undefined {
 	}
 }
 
+// The device a capture uses: the one asked for, or whichever the browser chose.
+function current(device: Local["microphone"]["device"] | Local["webcam"]["device"]): string | undefined {
+	return device.out.requested.peek() ?? device.out.active.peek();
+}
+
+// Why a camera or microphone failed and what to do about it.
+function explain(kind: "Camera" | "Microphone", error: Error): string {
+	if (error === REFUSED) return `${kind} permission was refused. Allow it in your browser's site settings.`;
+	switch (error.name) {
+		case "NotReadableError":
+		case "AbortError":
+			return `${kind} is busy or was disconnected. Close other apps using it.`;
+		case "NotFoundError":
+		case "OverconstrainedError":
+			return `${kind} not found. Check that it is connected.`;
+		default:
+			return `${kind} could not start. ${error.message}`;
+	}
+}
+
+// Long enough for audio the browser allows to start, or to come back from a change of sample rate, without a tap.
+const SETTLE = Clock.Duration.secs(1);
+
+/**
+ * Whether the microphone is captured but sends nothing until a tap: the page had none yet, or something such as a
+ * phone call interrupted the audio.
+ */
+function suspended(local: Local): Accessor<boolean> {
+	const silent = new Signal(false);
+	const signals = new Effect();
+	signals.run((effect) => {
+		if (!effect.get(local.microphone.out.source)) return;
+		let started = false;
+		effect.run((effect) => {
+			if (effect.get(local.camera.audio.root)) {
+				started = true;
+				return;
+			}
+			effect.timer(() => {
+				// Once the page was pressed, audio that has yet to start is only slow, as on a busy machine.
+				if (started || !navigator.userActivation?.hasBeenActive) silent.set(true);
+			}, SETTLE);
+			effect.cleanup(() => silent.set(false));
+		});
+	});
+	onCleanup(() => signals.close());
+	return solid(silent);
+}
+
+// Lays out a capture's buttons in a row beneath its notice, which widens the toolbar rather than cover the next one's.
+const CAPTURE = "grid grid-cols-[auto_1fr] items-start justify-items-start pointer-events-auto relative";
+
+// Narrow enough on a phone for the microphone, the camera, and their buttons to share a row.
+const NOTICE = "mb-1 w-24 sm:w-32 break-words rounded border border-white/30 bg-black/90 p-2 shadow-lg";
+
+// What a capture has to say above its buttons, in words a touch screen shows too.
 function CaptureStatus(props: {
-	kind: "Camera" | "Microphone";
-	pending: boolean;
-	unavailable: boolean;
-	error: Error | undefined;
-	retry: () => void;
+	name: string;
+	pending?: boolean;
+	/** Why there is no capture, if something is wrong. */
+	problem: string | undefined;
+	/** Offered beside the problem. */
+	retry?: () => void;
+	/** A passing remark about the devices. */
+	toast?: string;
+	children?: JSX.Element;
 }): JSX.Element {
 	const status = createUniqueId();
+	const retry = () => (props.problem ? props.retry : undefined);
 	return (
-		<>
-			<span id={status} role="status" class="sr-only" aria-atomic="true">
-				{props.error
-					? `${props.kind} could not start. ${props.error.message}`
-					: props.unavailable
-						? `No ${props.kind.toLowerCase()} found.`
-						: props.pending
-							? `Starting ${props.kind.toLowerCase()}…`
-							: ""}
+		<div class="col-span-2 flex flex-col items-start text-xs leading-snug text-white">
+			{/* Both stay mounted while empty, since a screen reader only announces changes to a region it knows. */}
+			<span role="status" classList={{ [NOTICE]: !!props.toast }}>
+				{props.toast}
 			</span>
-			<Show when={props.error}>
-				{(error) => (
+			<span id={status} role="status" classList={{ [NOTICE]: !!props.problem, "sr-only": !props.problem }}>
+				{props.problem ?? (props.pending ? `Starting ${props.name}…` : "")}
+			</span>
+			<Show when={retry()}>
+				{(retry) => (
 					<button
 						type="button"
-						onClick={props.retry}
-						title={`${props.kind} could not start. ${error().message}`}
-						class="self-center text-xs text-red-300 underline cursor-pointer"
-						aria-label={`Retry ${props.kind.toLowerCase()}`}
+						onClick={() => retry()()}
+						class="mb-1 rounded bg-black/90 px-2 py-1 text-red-300 underline cursor-pointer"
+						aria-label={`Retry ${props.name}`}
 						aria-describedby={status}
 					>
 						Retry
 					</button>
 				)}
 			</Show>
-		</>
+			{props.children}
+		</div>
 	);
 }
 
@@ -282,6 +344,7 @@ export function Microphone(props: { local: Local }): JSX.Element {
 	const root = solid(props.local.camera.audio.root);
 	const source = solid(props.local.microphone.out.source);
 	const error = solid(failed);
+	const silent = suspended(props.local);
 
 	const [showMenu, setShowMenu] = createSignal(false);
 	const volume = solid(Settings.microphone.gain);
@@ -295,7 +358,9 @@ export function Microphone(props: { local: Local }): JSX.Element {
 		!enabled()
 			? "off"
 			: source()
-				? "live"
+				? silent()
+					? "suspended"
+					: "live"
 				: available()?.length === 0
 					? "unavailable"
 					: error()
@@ -305,7 +370,12 @@ export function Microphone(props: { local: Local }): JSX.Element {
 	const requested = createSelector(solid(device.out.requested));
 	const active = createSelector(solid(device.out.active));
 
-	const [deviceChangeIndicator, deviceChangeMessage] = deviceToast(available, "Microphone");
+	const toast = deviceToast(available, "Microphone");
+	const problem = () => {
+		if (state() === "unavailable") return "No microphone found. Connect one to be heard.";
+		const failure = state() === "failed" && error();
+		return failure ? explain("Microphone", failure) : undefined;
+	};
 
 	// Disabling closes the menu instead of leaving it to reopen on the next enable.
 	createEffect(() => {
@@ -328,8 +398,8 @@ export function Microphone(props: { local: Local }): JSX.Element {
 
 	// Handle device selection
 	const selectDevice = (deviceId: string) => {
-		if (enabled() && deviceId === Settings.microphone.device.peek()) {
-			// Selecting the requested device again disables even a pending capture.
+		if (enabled() && deviceId === current(device)) {
+			// Selecting the current device again disables even a pending capture.
 			props.local.core.microphone.enabled.set(false);
 			Settings.microphone.device.set(undefined);
 		} else {
@@ -341,14 +411,21 @@ export function Microphone(props: { local: Local }): JSX.Element {
 	};
 
 	return (
-		<div class="flex items-start pointer-events-auto relative">
+		<div class={CAPTURE}>
 			<CaptureStatus
-				kind="Microphone"
+				name="microphone"
 				pending={state() === "pending"}
-				unavailable={state() === "unavailable"}
-				error={state() === "failed" ? error() : undefined}
-				retry={() => props.local.microphone.retry()}
-			/>
+				problem={problem()}
+				retry={state() === "failed" ? () => props.local.microphone.retry() : undefined}
+				toast={toast()}
+			>
+				<Show when={state() === "suspended"}>
+					{/* Needs no handler, since the capture resumes on any press the page receives. */}
+					<button type="button" class={`${NOTICE} text-left cursor-pointer`}>
+						Tap to activate mic
+					</button>
+				</Show>
+			</CaptureStatus>
 			<Tooltip content={enabled() ? "Disable microphone" : "Enable microphone"} position="top">
 				<button
 					type="button"
@@ -372,7 +449,7 @@ export function Microphone(props: { local: Local }): JSX.Element {
 								? "icon-[mdi--loading] animate-spin"
 								: state() === "failed"
 									? "icon-[mdi--microphone-message]"
-									: source()
+									: state() === "live"
 										? "icon-[mdi--microphone]"
 										: "icon-[mdi--microphone-off]"
 						}
@@ -380,11 +457,7 @@ export function Microphone(props: { local: Local }): JSX.Element {
 				</button>
 			</Tooltip>
 			<Show when={enabled()}>
-				<Tooltip
-					content={deviceChangeMessage() || "Microphone settings"}
-					position="top"
-					force={deviceChangeIndicator()}
-				>
+				<Tooltip content="Microphone settings" position="top">
 					<button
 						ref={buttonRef}
 						type="button"
@@ -392,9 +465,6 @@ export function Microphone(props: { local: Local }): JSX.Element {
 						class="text-xs hover:bg-white/10 transition-all cursor-pointer p-1 backdrop-blur-sm bg-transparent rounded mt-1"
 						aria-label="Microphone settings"
 						aria-expanded={showMenu()}
-						classList={{
-							"animate-pulse": deviceChangeIndicator(),
-						}}
 					>
 						<span class={showMenu() ? "icon-[mdi--chevron-up]" : "icon-[mdi--chevron-down]"} />
 					</button>
@@ -520,7 +590,12 @@ export function Camera(props: { local: Local; room?: Room }): JSX.Element {
 	const requested = createSelector(solid(device.out.requested));
 	const active = createSelector(solid(device.out.active));
 
-	const [deviceChangeIndicator, deviceChangeMessage] = deviceToast(available, "Camera");
+	const toast = deviceToast(available, "Camera");
+	const problem = () => {
+		if (state() === "unavailable") return "No camera found. Connect a webcam to turn on video.";
+		const failure = state() === "failed" && error();
+		return failure ? explain("Camera", failure) : undefined;
+	};
 
 	// Turning the camera off closes its menu.
 	createEffect(() => {
@@ -543,8 +618,8 @@ export function Camera(props: { local: Local; room?: Room }): JSX.Element {
 
 	// Handle device selection
 	const selectDevice = (deviceId: string) => {
-		if (enabled() && deviceId === Settings.camera.device.peek()) {
-			// Selecting the requested device again disables even a pending capture.
+		if (enabled() && deviceId === current(device)) {
+			// Selecting the current device again disables even a pending capture.
 			props.local.core.camera.enabled.set(false);
 			Settings.camera.device.set(undefined);
 		} else {
@@ -556,18 +631,13 @@ export function Camera(props: { local: Local; room?: Room }): JSX.Element {
 	};
 
 	return (
-		<div class="flex items-start pointer-events-auto relative">
-			<Show when={noCamera()}>
-				<div class="absolute bottom-full mb-2 left-0 w-56 rounded border border-white/30 bg-black/90 p-2 text-sm leading-snug text-white shadow-lg">
-					No camera found. Connect a webcam to turn on video.
-				</div>
-			</Show>
+		<div class={CAPTURE}>
 			<CaptureStatus
-				kind="Camera"
+				name="camera"
 				pending={state() === "pending"}
-				unavailable={state() === "unavailable"}
-				error={state() === "failed" ? error() : undefined}
-				retry={() => props.local.webcam.retry()}
+				problem={problem()}
+				retry={state() === "failed" ? () => props.local.webcam.retry() : undefined}
+				toast={toast()}
 			/>
 			<Tooltip
 				content={noCamera() ? "No camera found" : enabled() ? "Disable camera" : "Enable camera"}
@@ -602,11 +672,7 @@ export function Camera(props: { local: Local; room?: Room }): JSX.Element {
 			</Tooltip>
 			{/* Shown while off too, so a camera can be picked before capture starts. */}
 			<Show when={(available()?.length ?? 0) > 1}>
-				<Tooltip
-					content={deviceChangeMessage() || "Camera settings"}
-					position="top"
-					force={deviceChangeIndicator()}
-				>
+				<Tooltip content="Camera settings" position="top">
 					<button
 						ref={buttonRef}
 						type="button"
@@ -614,9 +680,6 @@ export function Camera(props: { local: Local; room?: Room }): JSX.Element {
 						class="text-xs hover:bg-white/10 transition-all cursor-pointer p-1 backdrop-blur-sm bg-transparent rounded mt-1"
 						aria-label="Camera settings"
 						aria-expanded={showMenu()}
-						classList={{
-							"animate-pulse": deviceChangeIndicator(),
-						}}
 					>
 						<span class={showMenu() ? "icon-[mdi--chevron-up]" : "icon-[mdi--chevron-down]"} />
 					</button>
@@ -692,33 +755,48 @@ export function Camera(props: { local: Local; room?: Room }): JSX.Element {
 	);
 }
 
-function Screen(props: { local: Local; room: Room }): JSX.Element {
+// The screen share toggle, which says why a share failed.
+export function Screen(props: { local: Local; room?: Room }): JSX.Element {
 	const toggle = () => {
 		props.local.core.screen.enabled.update((prev: boolean) => !prev);
 	};
 	const media = solid(props.local.screen.out.source);
+	const share = solid(props.local.screen.out.state);
+	// Dismissing the picker or stopping the share is a choice, not a failure.
+	const problem = () => {
+		const state = share();
+		if (state.kind !== "ended" || state.reason !== "error") return undefined;
+		return `Screen share could not start. ${state.error.message}`;
+	};
 
 	// Check if getDisplayMedia is supported
 	const supportsScreenShare = "mediaDevices" in navigator && "getDisplayMedia" in navigator.mediaDevices;
 
 	return (
 		<Show when={supportsScreenShare}>
-			<Tooltip content={media() ? "Disable screen sharing" : "Enable screen sharing"} position="top">
-				<button
-					type="button"
-					onClick={toggle}
-					class="relative border hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded"
-					role="switch"
-					aria-checked={!!media()}
-					aria-label="Toggle screen sharing"
-					classList={{
-						"border-white": !!media(),
-						"border-transparent": !media(),
-					}}
-				>
-					<span class={media() ? "icon-[mdi--monitor-screenshot]" : "icon-[mdi--monitor-off]"} />
-				</button>
-			</Tooltip>
+			<div class={CAPTURE}>
+				<CaptureStatus
+					name="screen share"
+					problem={problem()}
+					retry={() => props.local.core.screen.enabled.set(true)}
+				/>
+				<Tooltip content={media() ? "Disable screen sharing" : "Enable screen sharing"} position="top">
+					<button
+						type="button"
+						onClick={toggle}
+						class="relative border hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded"
+						role="switch"
+						aria-checked={!!media()}
+						aria-label="Toggle screen sharing"
+						classList={{
+							"border-white": !!media(),
+							"border-transparent": !media(),
+						}}
+					>
+						<span class={media() ? "icon-[mdi--monitor-screenshot]" : "icon-[mdi--monitor-off]"} />
+					</button>
+				</Tooltip>
+			</div>
 		</Show>
 	);
 }
