@@ -32,6 +32,9 @@ export class Space {
 	// A lookup of broadcasts by path.
 	lookup = new Map<string, Broadcast>();
 
+	/** The Inspect MoQ overlay of every tile. */
+	readonly debugs = new Set<Debug>();
+
 	// The broadcasts that have been closed and are fading away.
 	#rip: Broadcast[] = [];
 
@@ -277,7 +280,11 @@ export class Space {
 		// The profile preview has no Inspect MoQ switch, so only a room's tiles show its overlay.
 		if (!this.profile) {
 			const debug = new Debug(broadcast);
-			broadcast.signals.cleanup(() => debug.close());
+			this.debugs.add(debug);
+			broadcast.signals.cleanup(() => {
+				this.debugs.delete(debug);
+				debug.close();
+			});
 		}
 
 		if (this.lookup.has(id)) {

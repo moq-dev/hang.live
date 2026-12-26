@@ -49,7 +49,7 @@ export class Room {
 		this.local = props.local;
 		this.space = new Space(props.canvas, props.sound);
 
-		const network = new NetworkDebug(this.connection);
+		const network = new NetworkDebug(this.connection, this.space.debugs);
 		this.#signals.cleanup(() => network.close());
 
 		// Our camera's tile is up for as long as we're in the room, and our screen's while we share it.

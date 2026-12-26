@@ -3,6 +3,7 @@ import { randomAvatar } from "../random";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
 import { fade, timestamp } from "./canvas";
+import { wallDelta } from "./diagnostics";
 import { Vector } from "./geometry";
 import type { GLContext } from "./gl/context";
 import * as Sanitize from "./sanitize";
@@ -67,6 +68,14 @@ export class Video {
 
 	// Computed opacity values (calculated once per frame instead of per pixel)
 	frameOpacity: number = 0;
+
+	/**
+	 * How old the frame on screen was when uploaded, in milliseconds by its publisher's wall clock, which is only as
+	 * right as both clocks. Measured per frame, since a slow screen share's frame ages on screen between uploads.
+	 */
+	wallDeltaMs?: number;
+	// The timestamp of the frame that measured, since a restored GL context uploads it again.
+	#measured?: number;
 
 	/** This tile's textures on the live GL context, unset while it is lost. */
 	textures = new Signal<Textures | undefined>(undefined);
@@ -160,6 +169,10 @@ export class Video {
 
 	#runFrame(effect: Effect) {
 		const frame = effect.get(this.broadcast.source.video.frame);
+		if (!frame) {
+			this.wallDeltaMs = undefined;
+			this.#measured = undefined;
+		}
 		// With no avatar to fall back to, a game holds its last picture through a brief gap.
 		if (!frame && this.broadcast.source.role === "game") return;
 
@@ -169,7 +182,17 @@ export class Video {
 		}
 
 		const textures = effect.get(this.textures);
-		if (frame && textures) textures.upload(textures.frame, frame);
+		if (!frame || !textures) return;
+		textures.upload(textures.frame, frame);
+		this.#measure(frame.timestamp);
+	}
+
+	#measure(timestamp: number) {
+		const source = this.broadcast.source;
+		if (source.role === "publish" || timestamp === this.#measured) return;
+		this.#measured = timestamp;
+		const clock = source.catalog.peek()?.sync?.clock;
+		this.wallDeltaMs = clock && wallDelta(clock, timestamp);
 	}
 
 	#runRenderSize(effect: Effect) {

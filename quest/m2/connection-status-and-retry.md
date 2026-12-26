@@ -31,5 +31,4 @@ Implementation guidance:
 
 - [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md)
 - [Drop notification sounds, Git LFS, and redundant SVGs](/quest/m2/drop-sounds-lfs-extra-svgs.md)
-- [Surface playout latency, transport metrics, demo telemetry, and diagnostics export](/quest/m2/latency-and-diagnostics-hud.md)
 - [moq-dev/moq#14079](https://github.com/moq-dev/moq/issues/14079) - upstream follow-up for `navigator.connection` handoff redial and exposing `Connection.version`
