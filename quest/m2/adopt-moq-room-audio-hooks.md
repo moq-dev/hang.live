@@ -25,4 +25,3 @@ Implementation guidance:
 ## Related
 
 - [Adopt upstream @moq/watch player state and quality in the Inspect MoQ HUD](/quest/m2/adopt-moq-ui-health-hud.md)
-- [Surface silent tile codec/stall failures and actionable capture/hot-swap errors](/quest/m2/tile-media-recovery-and-errors.md)

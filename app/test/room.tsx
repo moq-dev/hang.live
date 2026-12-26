@@ -37,9 +37,15 @@ VideoFrame.prototype.clone = function (this: VideoFrame) {
 window.VideoFrame = new Proxy(VideoFrame, {
 	construct: (target, args, newTarget) => own(Reflect.construct(target, args, newTarget)),
 });
+// How this page's decoders behave: as they should, refusing to start, or never finishing a picture.
+type Decoding = "working" | "broken" | "frozen";
+let decoding: Decoding = params.has("broken") ? "broken" : "working";
 window.VideoDecoder = new Proxy(VideoDecoder, {
-	construct: (target, [init]: [VideoDecoderInit], newTarget) =>
-		Reflect.construct(target, [{ ...init, output: (frame: VideoFrame) => init.output(own(frame)) }], newTarget),
+	construct: (target, [init]: [VideoDecoderInit], newTarget) => {
+		if (decoding === "broken") throw new DOMException("no decoder left", "OperationError");
+		const output = (frame: VideoFrame) => (decoding === "frozen" ? frame.close() : init.output(own(frame)));
+		return Reflect.construct(target, [{ ...init, output }], newTarget);
+	},
 });
 // Captured frames reach us only by reading a stream.
 const read = ReadableStreamDefaultReader.prototype.read;
@@ -111,6 +117,9 @@ const harness = {
 	},
 	restore() {
 		lose.restoreContext();
+	},
+	decoding(next: Decoding) {
+		decoding = next;
 	},
 	camera(enabled: boolean) {
 		Settings.camera.enabled.set(enabled);
