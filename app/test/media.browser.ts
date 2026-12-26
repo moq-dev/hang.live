@@ -557,6 +557,52 @@ Test.test(
 );
 
 Test.test(
+	"WebSocket peers see the cursor and dragged tile before release",
+	async () => {
+		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
+		try {
+			const viewport = { width: 320, height: 240 };
+			const alice = await browser.newPage({ viewport });
+			const bob = await browser.newPage({ viewport, hasTouch: true });
+			const errors: string[] = [];
+			for (const page of [alice, bob]) page.on("pageerror", (error) => errors.push(error.message));
+			const url = new URL("test/room.html", base);
+			url.searchParams.set("relay", `${relayUrl}/motion`);
+			url.searchParams.set("websocket", "");
+			url.searchParams.set("name", "alice");
+			await alice.goto(url.href);
+			// Grab our tile while it is the only one in the room, so no other can cover it.
+			await alice.waitForFunction(() => window.roomTest.motion().centered);
+			await alice.mouse.move(160, 120);
+			await alice.mouse.down();
+
+			url.searchParams.set("name", "bob");
+			await bob.goto(url.href);
+			await alice.mouse.move(240, 60);
+			// Both the pointer and the tile's target should track the press at (3/4, 1/4).
+			await bob.waitForFunction(() => {
+				const { cursor, drag, target } = window.roomTest.motion();
+				return [cursor, drag, target].every((point) => point?.x === 0.25 && point.y === -0.25);
+			});
+			for (const page of [alice, bob]) {
+				Test.expect(await page.evaluate(() => window.roomTest.motion().websocket)).toBe(true);
+			}
+			await alice.mouse.up();
+			await bob.waitForFunction(() => {
+				const { drag, snapshot } = window.roomTest.motion();
+				return !drag && snapshot?.x === 0.25 && snapshot.y === -0.25;
+			});
+			for (const page of [alice, bob]) await page.evaluate(() => window.roomTest.close());
+			Test.expect(errors).toEqual([]);
+		} finally {
+			await browser.close();
+		}
+	},
+	// Allow for Chromium startup and both room pages, as in the other two-peer tests.
+	60_000,
+);
+
+Test.test(
 	"viewers label a screen share with its owner's name",
 	async () => {
 		// Fake UI also accepts the screen picker.

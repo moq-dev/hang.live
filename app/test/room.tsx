@@ -94,7 +94,11 @@ Sound.prototype.load = async function (this: Sound) {
 };
 
 Settings.camera.enabled.set(true);
-const connection = new Moq.Connection({ url: new URL(params.get("relay") ?? ""), share: false });
+const connection = new Moq.Connection({
+	url: new URL(params.get("relay") ?? ""),
+	share: false,
+	webtransport: params.has("websocket") ? { enabled: false } : undefined,
+});
 const canvas = new Canvas(element);
 const gl = canvas.context.peek()?.gl;
 // Kept from the start, since a lost context hands out no extensions.
@@ -120,6 +124,19 @@ const harness = {
 	},
 	device(id: string) {
 		Settings.camera.device.set(id);
+	},
+	motion() {
+		const mine = room.space.lookup.get(local.camera.name.peek());
+		const peer = room.space.ordered.peek().find((tile) => tile.source.role === "watch");
+		const viewport = canvas.viewport.peek();
+		return {
+			websocket: connection.transport.peek() === "websocket",
+			centered: viewport.x > 0 && mine?.bounds.peek().contains(viewport.div(2)),
+			cursor: peer?.source.location.live.cursor.peek(),
+			drag: peer?.source.location.live.window.peek(),
+			target: peer?.position.peek(),
+			snapshot: peer?.source.location.window.position.peek(),
+		};
 	},
 	state() {
 		return {

@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import * as Clock from "@moq/clock";
 import { Manual } from "@moq/clock/test";
 import * as Json from "@moq/json";
@@ -41,15 +41,12 @@ test("location edits keep an existing subscription alive", async () => {
 });
 
 test("a watched window stays locked until its location arrives", () => {
-	const extras = consumeExtras(
-		{
-			out: {
-				catalog: new Signal<ExtendedCatalog>({}),
-				active: new Signal<Net.Broadcast.Consumer | undefined>(undefined),
-			},
+	const extras = consumeExtras({
+		out: {
+			catalog: new Signal<ExtendedCatalog>({}),
+			active: new Signal<Net.Broadcast.Consumer | undefined>(undefined),
 		},
-		new Signal(true),
-	);
+	});
 	try {
 		expect(extras.location.window.handle.peek()).toBeUndefined();
 	} finally {
@@ -69,12 +66,9 @@ test("a window peers may not move hides its handle and echoes from them", async 
 		chatFields(),
 		effect,
 	);
-	const extras = consumeExtras(
-		{
-			out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
-		},
-		new Signal(true),
-	);
+	const extras = consumeExtras({
+		out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+	});
 	try {
 		local.peers.positions.set({ peer: { x: 0.5, id: "m1" } });
 		await flush();
@@ -104,7 +98,7 @@ test("removed chat catalog entries clear stale typing", async () => {
 	if (!track) throw new Error("hang/chat.json already exists");
 	const publisher = new Json.Snapshot.Producer({ track });
 	publisher.update({ typing: true }, Net.Time.Timestamp.now());
-	const extras = consumeExtras({ out: { catalog, active } }, new Signal(true));
+	const extras = consumeExtras({ out: { catalog, active } });
 	try {
 		await flush();
 		expect(extras.chat.typing.active.peek()).toBe(true);
@@ -129,12 +123,9 @@ test("windowed chat delivers a repeated message twice", async () => {
 		local,
 		effect,
 	);
-	const extras = consumeExtras(
-		{
-			out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
-		},
-		new Signal(true),
-	);
+	const extras = consumeExtras({
+		out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+	});
 	const seen: (string | undefined)[] = [];
 	const dispose = extras.chat.message.latest.subscribe((value) => seen.push(value));
 	try {
@@ -165,12 +156,9 @@ test("a malformed location never reaches the UI", async () => {
 	if (!track) throw new Error("hang/location.json already exists");
 	const publisher = new Json.Snapshot.Producer({ track });
 	publisher.update({ window: { position: { x: "left" } } }, Net.Time.Timestamp.now());
-	const extras = consumeExtras(
-		{
-			out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
-		},
-		new Signal(true),
-	);
+	const extras = consumeExtras({
+		out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+	});
 	try {
 		await flush();
 		expect(extras.location.window.position.peek()).toBeUndefined();
@@ -197,10 +185,9 @@ test("a peer's stacking order and out-of-range scale never reach the UI", async 
 		},
 		Net.Time.Timestamp.now(),
 	);
-	const extras = consumeExtras(
-		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
-		new Signal(true),
-	);
+	const extras = consumeExtras({
+		out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+	});
 	try {
 		await flush();
 		expect(extras.location.window.position.peek()).toEqual({ x: 0.1, y: 0.2, s: 4 });
@@ -240,12 +227,9 @@ test("a late joiner applies only the newest retained chat message", async () => 
 			await flush();
 		}
 
-		const extras = consumeExtras(
-			{
-				out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
-			},
-			new Signal(true),
-		);
+		const extras = consumeExtras({
+			out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+		});
 		// Watch it the way the chat bubble does, so a superseded `huh` would show here.
 		const seen: string[] = [];
 		const watcher = new Effect();
@@ -285,12 +269,9 @@ test("a late joiner does not replay older chat windows the publisher still holds
 			.finish();
 	}
 
-	const extras = consumeExtras(
-		{
-			out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
-		},
-		new Signal(true),
-	);
+	const extras = consumeExtras({
+		out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+	});
 	const seen: string[] = [];
 	const watcher = new Effect();
 	watcher.run((effect) => {
@@ -323,12 +304,9 @@ test("a watcher shows only the newest chat message after a delivery gap", async 
 	};
 
 	const group = write(1, ["hi"]);
-	const extras = consumeExtras(
-		{
-			out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
-		},
-		new Signal(true),
-	);
+	const extras = consumeExtras({
+		out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+	});
 	// Watch it the way the chat bubble does, so a superseded `huh` would show here.
 	const seen: string[] = [];
 	const watcher = new Effect();
@@ -356,10 +334,9 @@ test("a watcher shows only the newest chat message after a delivery gap", async 
 test("a broadcast without Hang's location, as OBS publishes, is placed locally", async () => {
 	const net = new Net.Broadcast.Producer();
 	const catalog = new Signal<ExtendedCatalog | undefined>(undefined);
-	const extras = consumeExtras(
-		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
-		new Signal(true),
-	);
+	const extras = consumeExtras({
+		out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+	});
 	try {
 		// Locked until the catalog says whether a location is coming.
 		await flush();
@@ -382,7 +359,7 @@ test("a broadcast without Hang's location, as OBS publishes, is placed locally",
 });
 
 // Serve live state from `local` and read it back the way a watcher does, on a manual clock.
-function live(datagrams = new Signal(true)) {
+function live() {
 	const clock = new Manual();
 	const installed = clock.install();
 	const net = new Net.Broadcast.Producer();
@@ -395,12 +372,14 @@ function live(datagrams = new Signal(true)) {
 		chatFields(),
 		effect,
 	);
-	const extras = consumeExtras(
-		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
-		datagrams,
-	);
+	const active = new Signal<Net.Broadcast.Consumer | undefined>(net.consume());
+	const extras = consumeExtras({ out: { catalog, active } });
 	return {
 		clock,
+		active,
+		net,
+		position: local.window.position,
+		snapshot: extras.location.window.position,
 		local: local.live,
 		remote: extras.location.live,
 		stop: () => effect.close(),
@@ -448,21 +427,29 @@ test("a still pointer repeats, and one whose sender vanishes expires", async () 
 	expect(room.remote.window.peek()).toBeUndefined();
 });
 
-test("a transport without datagrams keeps only the snapshot", async () => {
-	const datagrams = new Signal(false);
-	using room = live(datagrams);
+test("an unsupported datagram subscription closes quietly and snapshots still move the tile", async () => {
+	using errors = spyOn(console, "error");
+	using recv = spyOn(Net.Datagram.Consumer.prototype, "recv");
+	using close = spyOn(Net.Datagram.Consumer.prototype, "close");
+	recv.mockRejectedValueOnce(new Error("transport does not support datagram tracks"));
+	using room = live();
 	await flush();
+	expect(close).toHaveBeenCalledTimes(1);
+	await room.clock.advance(Clock.Duration.millis(1));
 	room.local.cursor.set({ x: 0.1, y: 0.1 });
+	room.position.set({ x: 0.3, y: 0.2 });
 	await flush();
 	expect(room.remote.cursor.peek()).toBeUndefined();
+	expect(room.snapshot.peek()).toEqual({ x: 0.3, y: 0.2 });
+	expect(errors).not.toHaveBeenCalled();
 
-	// Reconnecting over WebTransport subscribes from the next datagram on.
-	datagrams.set(true);
+	// A new active broadcast gets its own chance to carry datagrams.
+	room.active.set(room.net.consume());
 	await flush();
 	await room.clock.advance(Clock.Duration.millis(250));
 	expect(room.remote.cursor.peek()).toEqual({ x: 0.1, y: 0.1 });
 
-	datagrams.set(false);
+	room.active.set(undefined);
 	await flush();
 	expect(room.remote.cursor.peek()).toBeUndefined();
 });
@@ -472,10 +459,9 @@ test("a malformed live datagram is dropped and later ones still arrive", async (
 	const catalog = new Signal<ExtendedCatalog>({ hang: { live: { track: "hang/live.json" } } });
 	const track = net.createDatagrams("hang/live.json", { timescale: Net.Time.Timescale.MILLI });
 	if (!track) throw new Error("hang/live.json already exists");
-	const extras = consumeExtras(
-		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
-		new Signal(true),
-	);
+	const extras = consumeExtras({
+		out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+	});
 	// Each datagram takes a fresh key, as the publisher's do.
 	let ms = 0;
 	const write = (payload: Uint8Array) => track.write({ timestamp: Net.Time.Timestamp.fromMillis(++ms), payload });
@@ -505,10 +491,9 @@ test("a live datagram arriving after a newer one is ignored", async () => {
 	const catalog = new Signal<ExtendedCatalog>({ hang: { live: { track: "hang/live.json" } } });
 	const track = net.createDatagrams("hang/live.json", { timescale: Net.Time.Timescale.MILLI });
 	if (!track) throw new Error("hang/live.json already exists");
-	const extras = consumeExtras(
-		{ out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) } },
-		new Signal(true),
-	);
+	const extras = consumeExtras({
+		out: { catalog, active: new Signal<Net.Broadcast.Consumer | undefined>(net.consume()) },
+	});
 	const send = (ms: number, value: unknown) =>
 		track.write({
 			timestamp: Net.Time.Timestamp.fromMillis(ms),

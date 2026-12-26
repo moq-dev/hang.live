@@ -51,7 +51,7 @@ a {
 body {
 	margin: 0;
 	min-width: 320px;
-	min-height: 100vh;
+	min-height: 100dvh;
 }
 
 /* Container for the app */
@@ -59,6 +59,7 @@ body {
 	display: flex;
 	flex-direction: column;
 	position: relative;
+	padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 header {
@@ -66,10 +67,19 @@ header {
 
 	/* Prevent text selection. */
 	user-select: none;
+	padding-top: env(safe-area-inset-top);
 
 	a {
 		text-decoration: none;
 	}
+}
+
+footer {
+	padding-bottom: env(safe-area-inset-bottom);
+}
+
+.room-toolbar {
+	padding-bottom: calc(1rem + env(safe-area-inset-bottom));
 }
 
 nav > * {

@@ -351,14 +351,8 @@ type ConsumedExtras = {
 	close: () => void;
 };
 
-/**
- * Subscribe to location and chat on a watched broadcast, and to live pointers while `datagrams` says the
- * connection's transport carries them.
- */
-export function consumeExtras(
-	broadcast: { out: Pick<Watch.Broadcast["out"], "catalog" | "active"> },
-	datagrams: Getter<boolean>,
-): ConsumedExtras {
+/** Subscribe to location, live pointers, and chat whenever the active broadcast advertises them. */
+export function consumeExtras(broadcast: { out: Pick<Watch.Broadcast["out"], "catalog" | "active"> }): ConsumedExtras {
 	const location = locationFields();
 	const chat = chatFields();
 	const signals = new Effect();
@@ -399,9 +393,8 @@ export function consumeExtras(
 	signals.run((effect) => {
 		const active = effect.get(broadcast.out.active);
 		const track = effect.get(liveTrack);
-		const enabled = effect.get(datagrams);
 		effect.cleanup(() => clearLive(location.live));
-		if (!active || track === undefined || !enabled) return;
+		if (!active || track === undefined) return;
 
 		subscribeLive(active, track, effect, location.live);
 	});
@@ -498,7 +491,9 @@ function subscribeLive(
 		let warned = false;
 		try {
 			for (;;) {
-				const datagram = await effect.race([consumer.recv()]);
+				// QMux 01+ carries datagrams too. Older transports reject the read, leaving the
+				// independent location snapshot to move the tile on release.
+				const datagram = await effect.race([consumer.recv()]).catch(() => undefined);
 				if (!datagram) break;
 				if (latest && !latest.isBefore(datagram.timestamp)) continue;
 				const value = parseLive(decoder.decode(datagram.payload));
