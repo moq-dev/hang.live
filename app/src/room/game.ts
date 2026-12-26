@@ -156,7 +156,7 @@ export class Game {
 		effect.run((effect) => {
 			const buttons = effect.get(this.#buttons);
 			if (effect.get(track.closed) !== undefined) return;
-			commands.update({ type: "buttons", buttons }, Moq.Time.Timestamp.now());
+			commands.update({ type: "buttons", buttons }, track.atOrAfter(Moq.Time.Timestamp.now()));
 		});
 	}
 

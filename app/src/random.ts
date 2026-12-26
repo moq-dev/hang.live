@@ -31,10 +31,12 @@ function pick(list: string[]): string {
 	return list[Math.floor(Math.random() * list.length)];
 }
 
-// One of the app's bundled default avatars.
-export function randomAvatar(): string {
-	const index = Math.floor(Math.random() * 50) + 1;
-	return `/avatar/${index}.svg`;
+const avatars = Array.from({ length: 50 }, (_, i) => `/avatar/${i + 1}.svg`);
+
+// Pick a bundled avatar, excluding the requested and saved paths if they failed to load.
+export function randomAvatar(requested?: string, saved?: string): string {
+	const choices = avatars.filter((path) => path !== requested && path !== saved);
+	return choices[Math.floor(Math.random() * choices.length)];
 }
 
 // A random two-word display name, such as "Brave Otter".

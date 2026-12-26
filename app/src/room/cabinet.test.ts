@@ -168,3 +168,13 @@ test("a thumb on the pad means the nearest direction, and none at rest", () => {
 	expect(direction(5, -40)).toBe("up");
 	expect(direction(5, 40)).toBe("down");
 });
+
+test("a context menu restores the corner controls after a drag", () => {
+	const row = button("Unmute the game")?.parentElement;
+	if (!row) throw new Error("missing corner controls");
+
+	window.dispatchEvent(new MouseEvent("mousedown"));
+	expect(row.style.pointerEvents).toBe("none");
+	window.dispatchEvent(new MouseEvent("contextmenu"));
+	expect(row.style.pointerEvents).toBe("");
+});
