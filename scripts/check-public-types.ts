@@ -66,7 +66,7 @@ writeFileSync(
 	JSON.stringify({
 		extends: join(root, "app/tsconfig.json"),
 		compilerOptions: { paths, rootDir: root },
-		include: ["src", "worker", "test"]
+		include: ["src", "worker", "dev", "test"]
 			.map((dir) => join(root, "app", dir))
 			.concat(join(root, "moq/js/common/worklet.d.ts")),
 	}),

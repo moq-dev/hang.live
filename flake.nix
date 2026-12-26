@@ -55,8 +55,7 @@
             inherit PLAYWRIGHT_BROWSERS_PATH;
             packages = with pkgs; [
               bun
-              # Wrangler's local dev server refuses to run under Bun, whose fetch()
-              # ignores Miniflare's dispatcher; `bun wrangler` picks Node from PATH.
+              # `just ship`'s `bun wrangler` deployment commands reject the Bun runtime and require Node 22.19+.
               nodejs_24
               # moq's libav build, run by `just install`, takes its file lock through python3.
               python3

@@ -42,8 +42,7 @@ In an existing checkout, run `git submodule update --init` first.
 
 `just dev` starts these processes concurrently:
 
-- **app** — Vite dev server on port 1420, passing token requests on to the Worker
-- **worker** — Cloudflare Workers dev server (via wrangler) on port 3000
+- **app** — Vite dev server on port 1420, including the Worker's room-token routes
 - **relay** — MoQ relay server on port 4443
 - **auth** — Local token verification service on port 4440
 

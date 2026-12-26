@@ -24,11 +24,6 @@
 		"run_worker_first": ["/room/*"]
 	},
 
-	// `just dev` signs here, behind Vite's proxy.
-	"dev": {
-		"port": 3000
-	},
-
 	// Vars and secrets do not inherit, so each environment repeats them. A new version takes its secrets from the last
 	// one uploaded, and without a required one the upload fails; set it with: bun wrangler versions secret put RELAY_SECRET --env live
 	"vars": {
