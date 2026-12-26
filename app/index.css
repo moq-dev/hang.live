@@ -5,7 +5,7 @@
 }
 
 :root {
-	/* Slowly rotated via JavaScript. */
+	/* The accent for links, borders, and gradients. */
 	--link-hue: 140;
 
 	font-family: system-ui, sans-serif;
@@ -43,6 +43,15 @@ a {
 	text-decoration-color: hsl(var(--link-hue), 75%, 50%);
 }
 
+.bg-link-hue {
+	background: linear-gradient(
+		135deg,
+		hsl(calc(var(--link-hue) - 15), 75%, 40%),
+		hsl(var(--link-hue), 75%, 40%),
+		hsl(calc(var(--link-hue) + 15), 75%, 40%)
+	);
+}
+
 body {
 	margin: 0;
 	min-width: 320px;
@@ -65,10 +74,6 @@ header {
 	a {
 		text-decoration: none;
 	}
-}
-
-nav > * {
-	@apply backdrop-blur-sm rounded bg-transparent;
 }
 
 main {
@@ -95,25 +100,4 @@ input[type="range"] {
 
 .animate-throb {
 	animation: throb 2s ease-in-out infinite;
-}
-
-/* Mobile menus expanding from the edge they sit on */
-@keyframes slideInFromLeft {
-	from {
-		opacity: 0;
-		transform: translateX(-20px);
-	}
-}
-
-@keyframes slideInFromRight {
-	from {
-		opacity: 0;
-		transform: translateX(20px);
-	}
-}
-
-@keyframes fadeIn {
-	from {
-		opacity: 0;
-	}
 }

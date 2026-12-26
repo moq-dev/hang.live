@@ -4,7 +4,7 @@ import type { Broadcast } from "./broadcast";
 import { fade, PannedSound, type Sound, steer } from "./sound";
 
 /** Smooth `previous` toward the RMS of `magnitudes`, each a sample's distance from silence in an analyser's bytes. */
-export function level(previous: number, magnitudes: ArrayLike<number>): number {
+function smooth(previous: number, magnitudes: ArrayLike<number>): number {
 	let sum = 0;
 	for (let i = 0; i < magnitudes.length; i++) sum += magnitudes[i] * magnitudes[i];
 	return previous * 0.7 + (Math.sqrt(sum) / magnitudes.length) * 0.3;
@@ -60,6 +60,7 @@ export class Audio {
 			effect.cleanup(() => {
 				detach(root, analyser);
 				this.#analyser = undefined;
+				if (this.broadcast.source.role === "publish") this.broadcast.source.audio.level.set(0);
 			});
 		});
 
@@ -125,11 +126,18 @@ export class Audio {
 
 			this.#analyser.getByteTimeDomainData(this.#analyserBuffer);
 			for (let i = 0; i < this.#analyserBuffer.length; i++) {
-				soundBuffer[i] += Math.abs(this.#analyserBuffer[i] - 128);
+				this.#analyserBuffer[i] = Math.abs(this.#analyserBuffer[i] - 128);
+				soundBuffer[i] += this.#analyserBuffer[i];
+			}
+
+			// Our own level leaves out the notification sounds, which play from this tile but which nobody else hears.
+			if (this.broadcast.source.role === "publish") {
+				const { level } = this.broadcast.source.audio;
+				level.set(smooth(level.peek(), this.#analyserBuffer));
 			}
 		}
 
-		this.volume = level(this.volume, soundBuffer);
+		this.volume = smooth(this.volume, soundBuffer);
 	}
 
 	close() {

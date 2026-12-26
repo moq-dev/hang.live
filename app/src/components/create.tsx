@@ -3,8 +3,6 @@ import { createMemo, createSignal, type JSX, Match, onCleanup, Switch } from "so
 import * as Protocol from "../protocol";
 import { randomRoom } from "../random";
 import { Local } from "../room/local";
-import Dialog from "./dialog";
-import Gradient from "./gradient";
 
 // A form to join a room by name, or start one under a random name.
 export default function Create(): JSX.Element {
@@ -73,13 +71,10 @@ export default function Create(): JSX.Element {
 					</div>
 					<button
 						type="submit"
-						class="px-3 py-2 rounded-xl font-medium transition-colors flex items-center gap-2"
+						class="px-3 py-2 bg-link-hue rounded-xl font-medium transition-colors flex items-center gap-2"
 						classList={{
 							"opacity-50 cursor-not-allowed": !!roomNameError(),
 							"cursor-pointer": !roomNameError(),
-						}}
-						style={{
-							background: Gradient(),
 						}}
 						disabled={!!roomNameError()}
 					>
@@ -98,20 +93,22 @@ export default function Create(): JSX.Element {
 			>
 				<Match when={roomNameError()}>
 					{(error) => (
-						<Dialog
-							icon="icon-[mdi--alert-circle-outline]"
-							title="Invalid room name"
-							description={error()}
-							variant="error"
-						/>
+						<div class="mt-8 bg-red-500/10 border border-red-500 rounded-xl p-4 grid gap-2 grid-cols-[auto_1fr] items-center transition-opacity duration-300 starting:opacity-0">
+							<span class="icon-[mdi--alert-circle-outline] text-red-500" />
+							<span class="text-red-500 font-medium">Invalid room name</span>
+							<span class="text-gray-400 text-sm col-start-2">{error()}</span>
+						</div>
 					)}
 				</Match>
 				<Match when={roomInput()}>
-					<Dialog
-						icon="icon-[mdi--information-outline]"
-						title="Hangs are public"
-						description="Anybody with this URL can join. Use something cool and unique if you want to keep strangers out."
-					/>
+					<div class="mt-8 bg-[hsl(var(--link-hue),75%,40%,0.1)] border border-link-hue rounded-xl p-4 grid gap-2 grid-cols-[auto_1fr] items-center transition-opacity duration-300 starting:opacity-0">
+						<span class="icon-[mdi--information-outline] text-link-hue" />
+						<span class="text-link-hue font-medium">Hangs are public</span>
+						<span class="text-gray-400 text-sm col-start-2">
+							Anybody with this URL can join. Use something cool and unique if you want to keep strangers
+							out.
+						</span>
+					</div>
 				</Match>
 			</Switch>
 		</div>

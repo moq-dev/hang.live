@@ -9,7 +9,6 @@ import { fallbackName } from "../room/name";
 import * as Stream from "../stream";
 import { solid } from "../util/solid";
 import { wakes } from "../util/wake";
-import Tooltip from "./tooltip";
 
 type Minted = { external: External; expires: Clock.Wall };
 type Choice = { path: string; label: string };
@@ -19,8 +18,8 @@ function live(section: { renditions: Record<string, { enabled?: boolean }> } | u
 	return section !== undefined && Object.values(section.renditions).some((rendition) => rendition.enabled !== false);
 }
 
-// The tokens per room, kept past the button's unmount (the mobile Settings menu closing) so reopening shows the identity
-// OBS was already given; a mint in flight is shared rather than repeated.
+// The tokens per room, kept past the button's unmount (leaving the room) so reopening shows the identity OBS was
+// already given; a mint in flight is shared rather than repeated.
 const minting = new Map<string, Promise<Minted>>();
 
 async function mint(room: string): Promise<Minted> {
@@ -111,17 +110,16 @@ export function StreamButton(props: { name: string; room: Room }): JSX.Element {
 
 	return (
 		<>
-			<Tooltip content="Stream from OBS or the CLI" position="top">
-				<button
-					type="button"
-					onClick={show}
-					aria-label="Stream from OBS or the CLI"
-					aria-haspopup="dialog"
-					class="hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded"
-				>
-					<span class="icon-[mdi--video-input-antenna]" />
-				</button>
-			</Tooltip>
+			<button
+				type="button"
+				onClick={show}
+				aria-label="Stream from OBS or the CLI"
+				title="Stream from OBS or the CLI"
+				aria-haspopup="dialog"
+				class="hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded"
+			>
+				<span class="icon-[mdi--video-input-antenna]" />
+			</button>
 
 			<Show when={open()}>
 				<div
