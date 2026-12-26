@@ -2,7 +2,7 @@
 
 ## Goal
 
-Drive Hang's remote-tile Inspect MoQ telemetry and playback-error/autoplay states from `@moq/watch`'s canonical `player.out.quality` (`verdict`, `evidence`, rates, delay, counters) and `player.out.state` (`audioBlocked`, buffering, codec/decoder failures) once upstream ships them, removing duplicate viewer health polling and rate math while keeping Hang's Tailwind tile overlay, upload-sampled wall-clock latency estimate, `NetworkDebug`, and local publisher health grading here.
+Drive Hang's remote-tile Inspect MoQ telemetry and playback-error/autoplay states from `@moq/watch`'s canonical `player.out.quality` (`verdict`, `evidence`, rates, delay, counters) and `player.out.state` (`audioBlocked`, buffering, codec/decoder failures) once upstream ships them, removing duplicate viewer health polling and rate math while keeping Hang's Tailwind tile overlay, `NetworkDebug`, and local publisher health grading here.
 
 ## Plan
 
@@ -14,8 +14,8 @@ Superseded 2026-12-25 (maintainer, `/quest-import` of [moq-dev/moq#13844](https:
 
 Implementation guidance:
 - Bump the `moq/` submodule and `flake.nix` `inputs.moq.url` to a published revision containing [moq-dev/moq#13844](https://github.com/moq-dev/moq/issues/13844) (following `CONTRIBUTING.md`'s MoQ update steps).
-- Wire `connection` into `Watch.Player` (`app/src/room/watch.ts` and `app/src/room/game.ts`), replace Hang's viewer health poller (`app/src/room/health.ts` viewer branch) and manual bitrate/FPS/stall rate polling in `app/src/room/debug.ts` with `player.out.quality`, and drive remote-tile buffering/error/autoplay-blocked UI from `player.out.state`.
-- Keep Hang's Tailwind tile overlay positioning (`Broadcast.overlay()`), local publisher grading (`Health.publisher` in `app/src/room/health.ts`), upload-sampled wall-clock latency estimate, `NetworkDebug`, and diagnostic JSON export.
+- Wire `connection` into `Watch.Player` (`app/src/room/watch.ts`), replace Hang's viewer health poller (`app/src/room/health.ts` viewer branch) and manual bitrate/FPS/stall rate polling in `app/src/room/debug.ts` with `player.out.quality`, and drive remote-tile buffering/error/autoplay-blocked UI from `player.out.state`.
+- Keep Hang's Tailwind tile overlay positioning (`Broadcast.overlay()`), local publisher grading (`Health.publisher` in `app/src/room/health.ts`), and `NetworkDebug`.
 
 ## Waiting
 
@@ -25,4 +25,3 @@ Implementation guidance:
 
 - [Try and promote the Network X-Ray HUD](/quest/m2/network-xray-promote.md)
 - [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md)
-- [Surface playout latency, transport metrics, demo telemetry, and diagnostics export](/quest/m2/latency-and-diagnostics-hud.md)

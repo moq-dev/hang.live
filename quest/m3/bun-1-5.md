@@ -32,7 +32,7 @@ and Bun's built-in `happy-dom` test environment replaces
 - moq-dev/moq: the pinned `moq` flake input carries Bun 1.5+ (`flake.nix` sets
   `quest.follows = "moq/quest"` and `nixpkgs.follows = "quest/nixpkgs"`, so
   Hang does not pin Bun or `quest` independently; blocked upstream on nixpkgs
-  Bun 1.5 PRs #605407/#605617 ->
+  Bun 1.5 PRs (`NixOS/nixpkgs#605407` and `NixOS/nixpkgs#605617`) ->
   [kixel-ai/quest#2226](https://github.com/kixel-ai/quest/issues/2226) ->
   `moq-dev/moq`'s `quest/0.24/bun-1-5.md`). Check:
   `nix eval .#devShells.<system>.default` / the dev shell's `bun --version`
