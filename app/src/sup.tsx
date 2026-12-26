@@ -15,13 +15,14 @@ import type { Canvas } from "./room/canvas";
 import { DEMO } from "./room/game";
 import { Local } from "./room/local";
 import { solid } from "./util/solid";
+import { wakes } from "./util/wake";
 
 import "@moq/watch/support/element";
 import "@moq/publish/support/element";
 import { Sound } from "./room/sound";
 import Settings from "./settings";
 
-// The room page: a preview before joining, then the canvas and controls.
+// The room page: a preview before joining, then the canvas and controls. Mount a fresh one per room.
 export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	if (!props.canvas.supported) return <WebGLUnsupported />;
 
@@ -40,7 +41,13 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	// Leave the room when the component is unmounted for whatever reason
 	onCleanup(() => Local.join.set(false));
 
-	const join = new Join({ connection, tokens, identity: local.identity });
+	// These switches outlive `local`, so turn them off for the next room to start with both off.
+	onCleanup(() => {
+		local.core.camera.enabled.set(false);
+		local.core.microphone.enabled.set(false);
+	});
+
+	const join = new Join({ connection, tokens, identity: local.identity, wake: wakes() });
 	onCleanup(() => join.close());
 	const [attempt, setAttempt] = createSignal(0);
 

@@ -821,6 +821,12 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 		props.broadcast.chat.typing.active.set(typing);
 	});
 
+	// The draft goes with the input, so stop showing it as being typed.
+	onCleanup(() => {
+		props.room.local.core.typing.set(false);
+		props.broadcast.chat.typing.active.set(false);
+	});
+
 	const submit = (e: SubmitEvent) => {
 		e.preventDefault();
 
