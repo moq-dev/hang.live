@@ -1,3 +1,4 @@
+import * as Clock from "@moq/clock";
 import { Effect, Signal } from "@moq/signals";
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
@@ -7,8 +8,9 @@ import type { Room } from "../room";
 import { fallbackName } from "../room/name";
 import * as Stream from "../stream";
 import { solid } from "../util/solid";
+import { wakes } from "../util/wake";
 
-type Minted = { external: External; expires: Date };
+type Minted = { external: External; expires: Clock.Wall };
 type Choice = { path: string; label: string };
 
 // Whether a watched catalog section lists a rendition not marked `enabled: false`, as a camera turned off leaves its last one.
@@ -22,9 +24,16 @@ const minting = new Map<string, Promise<Minted>>();
 
 async function mint(room: string): Promise<Minted> {
 	// Counted from before the request, so the tokens are retired no later than the Worker's signed expiry.
-	const sent = Date.now();
+	const sent = Clock.wall();
 	const external = await Api.external(room);
-	return { external, expires: new Date(sent + external.lifetime * 1000) };
+	const expires = sent.add(Clock.Duration.secs(external.lifetime));
+	// As when the host slept through the request. Fail rather than mint again, which could repeat without end.
+	if (expired(expires)) throw new Error("the tokens expired before they arrived");
+	return { external, expires };
+}
+
+function expired(expires: Clock.Wall): boolean {
+	return expires.le(Clock.wall());
 }
 
 // The room's tokens while they last, minting new ones once they expire or a mint failed.
@@ -32,12 +41,15 @@ async function tokens(room: string): Promise<Minted> {
 	const cached = minting.get(room);
 	if (cached !== undefined) {
 		const minted = await cached.catch(() => undefined);
-		if (minted && minted.expires.getTime() > Date.now()) return minted;
+		if (minted && !expired(minted.expires)) return minted;
 		if (minting.get(room) !== cached) return tokens(room);
 	}
 
 	const next = mint(room);
 	minting.set(room, next);
+	next.catch(() => {
+		if (minting.get(room) === next) minting.delete(room);
+	});
 	return next;
 }
 
@@ -49,24 +61,36 @@ export function StreamButton(props: { name: string; room: Room }): JSX.Element {
 	// The broadcast picked to record, kept here so replacing expired tokens keeps it.
 	const [picked, setPicked] = createSignal<string | undefined>(undefined);
 
+	// Only the latest call may show its outcome, since an earlier one can settle after it.
+	let latest = 0;
 	const show = async () => {
+		const call = ++latest;
 		setOpen(true);
 		setError(undefined);
 		setMinted(undefined);
 		try {
-			setMinted(await tokens(props.name));
+			const minted = await tokens(props.name);
+			if (call === latest) setMinted(minted);
 		} catch (err) {
+			if (call !== latest) return;
 			console.error("Failed to mint stream tokens", err);
 			setError(err instanceof Error ? err.message : String(err));
 		}
 	};
 
 	// Replace the tokens as they expire, so an open dialog never offers ones the relay would refuse.
+	const wake = wakes();
 	createEffect(() => {
 		const current = minted();
 		if (!open() || !current) return;
-		const timer = setTimeout(show, current.expires.getTime() - Date.now());
-		onCleanup(() => clearTimeout(timer));
+		const signals = new Effect();
+		onCleanup(() => signals.close());
+		signals.run((effect) => {
+			// A timer may stand still while the host sleeps, so check again on each wake.
+			effect.get(wake);
+			if (expired(current.expires)) void show();
+			else effect.timer(() => void show(), current.expires.since(Clock.wall()));
+		});
 	});
 
 	// Move focus into the dialog so Escape and screen readers reach it at once, and hand it back on close.
@@ -265,7 +289,8 @@ function Details(props: {
 
 			<p class="text-sm text-gray-400">
 				Install the CLI with <code>curl -fsSL https://moq.sh | sh</code>. These tokens work until{" "}
-				{props.minted.expires.toLocaleTimeString()}; anyone holding them can stream into or watch this hang.
+				{new Date(props.minted.expires.asUnixMillis()).toLocaleTimeString()}; anyone holding them can stream
+				into or watch this hang.
 			</p>
 		</div>
 	);

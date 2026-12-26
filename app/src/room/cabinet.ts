@@ -26,6 +26,10 @@ const HEADER_HEIGHT = 64;
 const PAD_WIDTH = 180;
 const CHAT_HEIGHT = 80;
 const EDGE = 32;
+// A window narrower than this, Tailwind's `sm`, wraps the toolbar holding the chat bar onto up to three rows, which take
+// this much more at the bottom.
+const NARROW = 640;
+const WRAPPED_HEIGHT = 80;
 
 // A tile narrower than this, in CSS pixels, has room only for the Play button.
 const ROOMY = 210;
@@ -206,7 +210,7 @@ export class Cabinet {
 	#pad(effect: Effect, root: HTMLElement) {
 		const pad = DOM.create("div", {
 			className:
-				"fixed inset-x-0 bottom-20 mx-auto max-w-lg landscape:max-w-none px-5 flex items-end justify-between",
+				"fixed inset-x-0 bottom-40 sm:bottom-20 mx-auto max-w-lg landscape:max-w-none px-5 flex items-end justify-between",
 		});
 
 		const cross = DOM.create("div", {
@@ -303,7 +307,8 @@ export class Cabinet {
 
 			const wide = input === "touch" && viewport.x > viewport.y;
 			const top = wide ? EDGE : HEADER_HEIGHT;
-			const bottom = wide ? CHAT_HEIGHT : input === "touch" ? PAD_HEIGHT : HEADER_HEIGHT;
+			const wrapped = viewport.x < NARROW ? WRAPPED_HEIGHT : 0;
+			const bottom = (wide ? CHAT_HEIGHT : input === "touch" ? PAD_HEIGHT : HEADER_HEIGHT) + wrapped;
 			const free = viewport.y - top - bottom;
 			const across = wide ? viewport.x - 2 * PAD_WIDTH : viewport.x * 0.92;
 			const s = Math.min(PLAY_WIDTH, across, (free * size.x) / size.y) / (size.x * scale);

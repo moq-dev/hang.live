@@ -57,7 +57,7 @@ export default function Profile(props: { local: Local; sound?: Sound }): JSX.Ele
 			</Show>
 
 			{/* Media Controls, which their popups hang off on a narrow screen */}
-			<div class="relative -mx-4 self-stretch flex gap-3 justify-center mb-6">
+			<div class="relative -mx-10 self-stretch flex gap-3 justify-center mb-6">
 				<Microphone local={props.local} />
 				<Camera local={props.local} />
 			</div>

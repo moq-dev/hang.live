@@ -1,5 +1,4 @@
 import type { JSX } from "solid-js";
-import Divider from "../components/divider";
 import { Logo } from "./logo";
 
 // The layout outside a room, with the logo and contact links.
@@ -10,7 +9,7 @@ export default function Web(props: { children: JSX.Element }) {
 				<Logo />
 			</header>
 
-			<Divider />
+			<div class="w-full h-1 rounded-full my-2 bg-link-hue" />
 
 			<main class="flex flex-col relative p-4 sm:p-8 w-full bg-black text-white rounded-lg">
 				{props.children}

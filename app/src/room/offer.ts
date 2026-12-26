@@ -12,9 +12,9 @@ interface OfferProps {
 /** Offer a lone visitor a game, in a line above the chat bar, until `effect` cleans up. */
 export function offer(effect: Effect, { play, dismiss }: OfferProps) {
 	const root = DOM.create("div", {
-		// Clear of the toolbar, which wraps onto up to three rows on a narrow screen.
+		// Clear of the toolbar, which wraps onto up to three rows on a narrow screen (`WRAPPED_HEIGHT` in cabinet.ts).
 		className:
-			"fixed bottom-44 md:bottom-20 left-1/2 z-[890] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center rounded-full border border-white/30 bg-black/80 text-[13px] sm:text-sm font-bold text-white shadow-xl",
+			"fixed bottom-40 sm:bottom-20 left-1/2 z-[890] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center rounded-full border border-white/30 bg-black/80 text-[13px] sm:text-sm font-bold text-white shadow-xl",
 	});
 
 	const label = DOM.create(play ? "button" : "div", {

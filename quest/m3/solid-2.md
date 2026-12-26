@@ -34,8 +34,8 @@ dependency of its own and no user-visible change.
     where both exist on the same element.
   - `createEffect` (14 uses across 5 files) -> Solid 2's separate compute and
     apply functions.
-  - `createSelector` (6 uses: `app/src/controls.tsx:331,332,546,547`,
-    `app/src/settings.tsx:98`, `app/src/sup.tsx:144`).
+  - `createSelector` (4 uses: two in `app/src/controls.tsx`, and one each in
+    `app/src/settings.tsx` and `app/src/sup.tsx`).
   - `onMount` (2 uses, in `app/src/controls.tsx`).
   - `solid-js/web` imports (2 uses: `app/src/index.tsx:4`,
     `app/test/media.tsx:4`) ->

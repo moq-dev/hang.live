@@ -26,18 +26,18 @@ import { onClickOutside, solid } from "./util/solid";
 export function Controls(props: { name: string; room: Room; local: Local; canvas: Canvas }): JSX.Element {
 	return (
 		// Above what floats over the tiles (`Broadcast.overlay`), which would cover an open menu.
-		<div class="fixed bottom-0 inset-x-0 z-[901] p-4 flex flex-wrap items-end justify-between gap-x-1 gap-y-2 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 text-shadow-lg text-xl leading-none pointer-events-none">
-			<div class="flex flex-wrap items-end gap-1 md:gap-2 lg:gap-4">
+		<div class="fixed bottom-0 inset-x-0 z-[901] p-2 sm:p-4 flex flex-wrap items-end justify-between gap-1 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 text-shadow-lg text-xl leading-none pointer-events-none">
+			<div class="flex flex-wrap items-end sm:gap-1 md:gap-2 lg:gap-4">
 				<Microphone local={props.local} />
 				<Camera local={props.local} />
 				<Screen local={props.local} />
 			</div>
 
-			<div class="order-first basis-full flex justify-center md:order-none">
+			<div class="order-first basis-full flex justify-center sm:order-none sm:basis-auto">
 				<Chat broadcast={props.local.camera} room={props.room} />
 			</div>
 
-			<div class="ml-auto flex flex-wrap items-end justify-end gap-1 md:gap-2 lg:gap-4">
+			<div class="ml-auto flex flex-wrap items-end justify-end sm:gap-1 md:gap-2 lg:gap-4">
 				<Inspect />
 				<Volume />
 				<StreamButton name={props.name} room={props.room} />
@@ -198,9 +198,9 @@ function Device(props: {
 
 	return (
 		// On a narrow screen the popups hang off the whole toolbar, so they fit however far right this sits.
-		<div class="flex items-start pointer-events-auto md:relative">
+		<div class="flex items-start pointer-events-auto sm:relative">
 			<Show when={state() === "unavailable" && props.missing}>
-				<div class="absolute bottom-full mb-2 left-4 md:left-0 w-56 rounded border border-white/30 bg-black/90 p-2 text-sm leading-snug text-white shadow-lg">
+				<div class="absolute bottom-full mb-2 left-4 sm:left-0 w-56 rounded border border-white/30 bg-black/90 p-2 text-sm leading-snug text-white shadow-lg">
 					{props.missing}
 				</div>
 			</Show>
@@ -262,7 +262,7 @@ function Device(props: {
 			<Show when={showMenu()}>
 				<div
 					ref={menuRef}
-					class="absolute bottom-full mb-2 left-4 md:left-0 w-80 max-w-[calc(100vw-2rem)] bg-black/90 backdrop-blur-xl rounded-xl border border-white/20 shadow-2xl p-5 z-50 flex flex-col gap-4"
+					class="absolute bottom-full mb-2 left-4 sm:left-0 w-80 max-w-[calc(100vw-2rem)] bg-black/90 backdrop-blur-xl rounded-xl border border-white/20 shadow-2xl p-5 z-50 flex flex-col gap-4"
 				>
 					<h3 class="text-white font-semibold mb-1 text-2xl underline decoration-link-hue underline-offset-2">
 						{kind} Settings
@@ -478,6 +478,12 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 		props.broadcast.chat.typing.active.set(typing);
 	});
 
+	// The draft goes with the input, so stop showing it as being typed.
+	onCleanup(() => {
+		props.room.local.core.typing.set(false);
+		props.broadcast.chat.typing.active.set(false);
+	});
+
 	const submit = (e: SubmitEvent) => {
 		e.preventDefault();
 
@@ -519,11 +525,10 @@ function Volume(): JSX.Element {
 
 	const enabled = solid(Settings.audio.enabled);
 	const volume = solid(Settings.audio.volume);
-	const opacity = Opacity(() => showSlider());
 
 	return (
 		<fieldset
-			class="relative pointer-events-auto"
+			class="flex justify-center pointer-events-auto sm:relative"
 			aria-label="Volume controls"
 			onMouseEnter={() => setShowSlider(true)}
 			onMouseLeave={() => setShowSlider(false)}
@@ -542,23 +547,23 @@ function Volume(): JSX.Element {
 			>
 				<span class={!enabled() ? "icon-[mdi--volume-mute]" : "icon-[mdi--volume-high]"} />
 			</button>
-			<Show when={opacity() > 0}>
-				<input
-					type="range"
-					min={Speaker.VOLUME_RANGE.min}
-					step={Speaker.VOLUME_RANGE.step}
-					max={Speaker.VOLUME_RANGE.max}
-					value={enabled() ? volume() : 0}
-					onInput={(e) => Settings.audio.setVolume(Number(e.currentTarget.value))}
-					class="absolute bottom-full left-1/2 -translate-x-1/2 z-50 cursor-pointer backdrop-blur-sm bg-transparent rounded py-1 px-2 outline-none"
-					aria-label="Output Volume"
-					style={{
-						"writing-mode": "vertical-rl",
-						direction: "rtl",
-						opacity: opacity(),
-					}}
-				/>
-			</Show>
+			{/* Hidden rather than unmounted, so it can fade both ways, and out of flow, so it takes no hover while hidden.
+			On a narrow screen it hangs off the whole toolbar like the menus, clear of the chat in between. */}
+			<input
+				type="range"
+				min={Speaker.VOLUME_RANGE.min}
+				step={Speaker.VOLUME_RANGE.step}
+				max={Speaker.VOLUME_RANGE.max}
+				value={enabled() ? volume() : 0}
+				onInput={(e) => Settings.audio.setVolume(Number(e.currentTarget.value))}
+				class="absolute bottom-full z-50 cursor-pointer backdrop-blur-sm bg-transparent rounded py-1 px-2 outline-none transition-[opacity,visibility] duration-300"
+				classList={{ "invisible opacity-0": !showSlider() }}
+				aria-label="Output Volume"
+				style={{
+					"writing-mode": "vertical-rl",
+					direction: "rtl",
+				}}
+			/>
 		</fieldset>
 	);
 }
@@ -678,43 +683,4 @@ function Fullscreen(props: { canvas: Canvas }): JSX.Element {
 			<span class="icon-[mdi--fullscreen]" />
 		</button>
 	);
-}
-
-// A function that transitions between 0 and 1 based on the input function.
-function Opacity(fn: () => boolean): Accessor<number> {
-	let animation: number | undefined;
-
-	const [opacity, setOpacity] = createSignal(0);
-
-	const updateOpacity = () => {
-		if (fn()) {
-			setOpacity((prev) => Math.min(1, prev + 0.1));
-		} else {
-			setOpacity((prev) => Math.max(0, prev - 0.025));
-		}
-
-		// Only animate if we're not at 0 or 1.
-		if (opacity() !== 0 && opacity() !== 1) {
-			animation = requestAnimationFrame(updateOpacity);
-		} else {
-			animation = undefined;
-		}
-	};
-
-	// Request an animation frame when the function changes.
-	createEffect(() => {
-		fn();
-		if (animation) {
-			cancelAnimationFrame(animation);
-		}
-		animation = requestAnimationFrame(updateOpacity);
-	});
-
-	onCleanup(() => {
-		if (animation) {
-			cancelAnimationFrame(animation);
-		}
-	});
-
-	return opacity;
 }

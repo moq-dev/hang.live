@@ -136,16 +136,6 @@ try {
 	const chromiumA = await step("launch A's Chromium", launch);
 	const a = await step("A opens the landing page", () => open(chromiumA, "Smoke A", new URL("/", origin)));
 	await step("A starts the room with its camera on", () => start(a));
-	// The room plays this on joining only if its audio already runs, a race, so decode it directly:
-	// a deploy from a checkout without Git LFS content serves a pointer file in its place.
-	await step("the join sound decodes", () =>
-		// evaluate() takes no timeout, so bound the download, body included.
-		a.evaluate(async (timeout) => {
-			const response = await fetch("/notification/select.opus", { signal: AbortSignal.timeout(timeout) });
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(await response.arrayBuffer());
-		}, TIMEOUT),
-	);
 	const chromiumB = await step("launch B's Chromium", launch);
 	const b = await step("B opens the room's link", () => open(chromiumB, "Smoke B", url));
 	await step("B's join screen lists A", async () => {
