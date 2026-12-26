@@ -1,12 +1,7 @@
-@import "@fontsource-variable/montserrat";
 @import "tailwindcss";
 
 @plugin "@iconify/tailwind4" {
 	scale: 1.25;
-}
-
-@theme {
-	--font-montserrat: "Montserrat Variable", system-ui, sans-serif;
 }
 
 :root {
@@ -62,7 +57,7 @@ body {
 }
 
 header {
-	@apply text-white font-montserrat flex justify-between gap-2 text-shadow-lg;
+	@apply text-white flex justify-between gap-2 text-shadow-lg;
 
 	/* Prevent text selection. */
 	user-select: none;
@@ -100,4 +95,25 @@ input[type="range"] {
 
 .animate-throb {
 	animation: throb 2s ease-in-out infinite;
+}
+
+/* Mobile menus expanding from the edge they sit on */
+@keyframes slideInFromLeft {
+	from {
+		opacity: 0;
+		transform: translateX(-20px);
+	}
+}
+
+@keyframes slideInFromRight {
+	from {
+		opacity: 0;
+		transform: translateX(20px);
+	}
+}
+
+@keyframes fadeIn {
+	from {
+		opacity: 0;
+	}
 }

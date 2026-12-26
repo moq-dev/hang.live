@@ -1,9 +1,8 @@
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
-import { createEffect, createMemo, createSelector, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { createEffect, createSelector, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
-import { Badge } from "./components/badge";
 import Gradient from "./components/gradient";
 import Profile from "./components/profile";
 import { Controls } from "./controls";
@@ -16,11 +15,12 @@ import type { Canvas } from "./room/canvas";
 import { DEMO } from "./room/game";
 import { Local } from "./room/local";
 import { solid } from "./util/solid";
+import { wakes } from "./util/wake";
 
 import "@moq/watch/support/element";
 import "@moq/publish/support/element";
 
-// The room page: a preview before joining, then the canvas and controls.
+// The room page: a preview before joining, then the canvas and controls. Mount a fresh one per room.
 export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	if (!props.canvas.supported) return <WebGLUnsupported />;
 
@@ -36,7 +36,13 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	// Leave the room when the component is unmounted for whatever reason
 	onCleanup(() => Local.join.set(false));
 
-	const join = new Join({ connection, tokens, identity: local.identity });
+	// These switches outlive `local`, so turn them off for the next room to start with both off.
+	onCleanup(() => {
+		local.core.camera.enabled.set(false);
+		local.core.microphone.enabled.set(false);
+	});
+
+	const join = new Join({ connection, tokens, identity: local.identity, wake: wakes() });
 	onCleanup(() => join.close());
 	const [attempt, setAttempt] = createSignal(0);
 
@@ -99,14 +105,7 @@ function App(props: { connection: Moq.Connection; canvas: Canvas; room: string; 
 	element.classList.add("touch-none");
 	onCleanup(() => element.classList.remove("touch-none"));
 
-	// Badge how many others are here, counting each participant once however many tiles they share.
 	const names = solid(room.remotes.names);
-	const participants = createMemo(() => names().size);
-	const badge = new Badge();
-	createEffect(() => badge.set(participants()));
-
-	// Clear badge when leaving the room
-	onCleanup(() => badge.close());
 
 	return (
 		<AppLayout connection={room.connection}>

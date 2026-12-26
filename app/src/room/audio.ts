@@ -16,6 +16,12 @@ function fade(param: AudioParam, value: number, context: BaseAudioContext) {
 	param.linearRampToValueAtTime(value, now + FADE_TIME);
 }
 
+/** Ramp `panner` to `pan` for as long as `effect` runs. */
+function steer(effect: Effect, panner: StereoPannerNode, pan: number) {
+	effect.cleanup(() => panner.pan.cancelScheduledValues(panner.context.currentTime));
+	panner.pan.linearRampToValueAtTime(Math.max(-1, Math.min(1, pan)), panner.context.currentTime + FADE_TIME);
+}
+
 /** Smooth `previous` toward the RMS of `magnitudes`, each a sample's distance from silence in an analyser's bytes. */
 export function level(previous: number, magnitudes: ArrayLike<number>): number {
 	let sum = 0;
@@ -72,11 +78,7 @@ export class Audio {
 
 		this.#signals.run((effect) => {
 			const panner = effect.get(this.#panner);
-			if (!panner) return;
-
-			const pan = Math.max(-1, Math.min(1, effect.get(this.pan)));
-			effect.cleanup(() => panner.pan.cancelScheduledValues(panner.context.currentTime));
-			panner.pan.linearRampToValueAtTime(pan, panner.context.currentTime + FADE_TIME);
+			if (panner) steer(effect, panner, effect.get(this.pan));
 		});
 
 		this.#signals.run((effect) => {

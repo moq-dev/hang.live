@@ -1,8 +1,8 @@
 import { useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, type JSX, Match, onCleanup, Switch } from "solid-js";
 import * as Protocol from "../protocol";
+import { randomRoom } from "../random";
 import { Local } from "../room/local";
-import * as Random from "../util/random";
 import Dialog from "./dialog";
 import Gradient from "./gradient";
 
@@ -10,12 +10,12 @@ import Gradient from "./gradient";
 export default function Create(): JSX.Element {
 	const navigate = useNavigate();
 	const [roomInput, setRoomInput] = createSignal("");
-	const [placeholder, setPlaceholder] = createSignal(Random.room());
+	const [placeholder, setPlaceholder] = createSignal(randomRoom());
 
 	// Regenerate placeholder periodically
 	const interval = setInterval(() => {
 		if (!roomInput()) {
-			setPlaceholder(Random.room());
+			setPlaceholder(randomRoom());
 		}
 	}, 5000);
 	onCleanup(() => clearInterval(interval));
