@@ -39,4 +39,3 @@ Implementation guidance:
 - [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md) - shares `muted`/`volume` signal naming so migration onto `@moq/room` `Member` stays 1:1
 - [Drop the pre-join preview lobby](/quest/m2/drop-preview-lobby.md) - covers `#254`'s autoplay-blocked `"Tap to enable sound"` banner
 - [Fix mobile Safari/touch regressions and enable QMux live datagrams](/quest/m2/mobile-safari-and-qmux-polish.md) - shared coarse-pointer tile overlay visibility pattern
-- [Silence departing tiles, fix drag teardown and #runHeld races, and fix game cleanup order](/quest/m2/space-tile-teardown-and-gesture-races.md) - touches `app/src/room/audio.ts` and `app/src/room/space.ts`

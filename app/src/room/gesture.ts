@@ -9,6 +9,8 @@ export type Tile = {
 	bounds: Signal<Bounds>;
 	/** Where the tile is headed, which is where it's drawn unless a peer places it elsewhere. */
 	position: Signal<Required<Position>>;
+	/** Where to return after a live peer drag, until a local gesture takes over. */
+	heldFrom: Signal<Position | undefined>;
 	dragPoint: Signal<Vector>;
 	zoomCenter: Signal<Vector>;
 	deform: Deform;
@@ -141,7 +143,7 @@ export class Gesture<T extends Tile> {
 		if (locked(tile)) return tile;
 
 		tile.zoomCenter.set(within(tile, point));
-		if (tile !== this.#dragging) this.#remember(tile);
+		if (tile !== this.#dragging) this.#begin(tile);
 
 		const scale = -delta * 0.001;
 		tile.deform.zoom += scale * 5;
@@ -208,6 +210,7 @@ export class Gesture<T extends Tile> {
 
 	/** Lift the fingers `ended` with `remaining` still down, returning the tile let go once every finger lifts. */
 	touchEnd(ended: readonly number[], remaining: readonly Touch[]): T | undefined {
+		if (!this.#touches.size) return undefined;
 		for (const id of ended) this.#touches.delete(id);
 
 		const tile = this.#dragging;
@@ -244,6 +247,14 @@ export class Gesture<T extends Tile> {
 		return tile;
 	}
 
+	/** Drop a departing tile without publishing its transient position. */
+	drop(tile: T): boolean {
+		if (this.#dragging !== tile) return false;
+		this.#touches.clear();
+		this.#end();
+		return true;
+	}
+
 	/**
 	 * Stop moving a remote tile whose peer stopped accepting moves at `handle`, by locking or leaving, and put it
 	 * back if that rejected our move. Returns whether it ended the gesture holding the tile.
@@ -253,8 +264,7 @@ export class Gesture<T extends Tile> {
 		const pending = carrier ? Peers.drop(carrier, handle) : false;
 
 		// A lock mid-gesture ends it, pinch included, so a later touch can't resume its baseline.
-		const dragging = this.#dragging === tile;
-		if (dragging) this.#end();
+		const dragging = this.drop(tile);
 
 		// A rejected move puts the tile back where it sat before our moves, overlaid with whatever placement the
 		// peer published. A departing tile is already fading away.
@@ -280,11 +290,14 @@ export class Gesture<T extends Tile> {
 	// Start a gesture on `tile`, remembering where it was.
 	#grab(tile: T) {
 		this.#dragging = tile;
-		this.#remember(tile);
+		this.#begin(tile);
 	}
 
-	// Save where a remote tile sits before we ask it to move, keeping the spot from before any move still pending.
-	#remember(tile: T) {
+	// A grab or wheel supersedes a peer's drag, including any pending return to its starting point.
+	#begin(tile: T) {
+		tile.heldFrom.set(undefined);
+
+		// A rejected move should still return to the spot from before any move we have pending.
 		if (tile.source.role !== "watch") return;
 		const handle = tile.source.location.window.handle.peek();
 		if (handle && this.#carrier()?.peek()?.[handle]) return;
