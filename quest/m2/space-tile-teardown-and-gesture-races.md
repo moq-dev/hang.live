@@ -28,6 +28,5 @@ Implementation guidance:
 
 ## Related
 
-- [Isolate room switches, wake token renewals after sleep, and guard StreamButton and invalid routes](/quest/m2/room-switch-and-token-lifecycle.md)
 - [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md)
 - [Fix game command timestamps, chat gap blackouts, avatar load races, and render rest cap](/quest/m2/media-metadata-and-input-races.md)
