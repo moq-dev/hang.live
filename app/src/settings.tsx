@@ -47,7 +47,7 @@ const Settings = {
 			: new Signal(false),
 	},
 
-	// Device states that persist across sessions
+	// Capture switches are session-local. Device choices persist across sessions.
 	microphone: {
 		enabled: new Signal(false),
 		// Gain from the microphone's 0-200% slider; anything else, NaN included, resets to unity.
