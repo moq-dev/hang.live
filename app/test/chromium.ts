@@ -14,9 +14,6 @@ export function chromiumEnvironment(
 ): NodeJS.ProcessEnv {
 	const tmpdir = environment.TMPDIR;
 	if (!tmpdir || !socketPathTooLong(platform, tmpdir)) return environment;
-	if (Buffer.byteLength("/tmp") >= Buffer.byteLength(tmpdir)) {
-		throw new Error(`Chromium TMPDIR ${tmpdir} is too long, and /tmp is not shorter`);
-	}
 	Fs.accessSync("/tmp/", Fs.constants.W_OK | Fs.constants.X_OK);
 	return { ...environment, TMPDIR: "/tmp" };
 }
