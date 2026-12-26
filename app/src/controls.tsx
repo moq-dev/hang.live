@@ -71,6 +71,12 @@ function deviceToast(available: () => MediaDeviceInfo[] | undefined, kind: Kind)
 // The browser's refusal carries no error of its own once the source classifies it.
 const REFUSED = new Error("Permission was refused.");
 
+// Shown while a live capture is muted from outside the page, which only the person can undo.
+const MUTED: Record<Kind, string> = {
+	Microphone: "Mic muted by device or OS",
+	Camera: "Camera blocked by shutter or OS",
+};
+
 /** Why a capture failed, a refused permission included, or undefined while it has not. */
 export function failure(state: Source.State): Error | undefined {
 	if (state.kind !== "ended") return undefined;
@@ -133,6 +139,8 @@ function Device(props: {
 	active?: boolean;
 	/** Whether the capture sends nothing, which reddens the toggle. */
 	silent?: boolean;
+	/** Whether the OS or hardware mutes the capture, which turns the toggle amber and says so while live. */
+	muted: boolean;
 	/** Whether to offer the menu, given the number of devices known. */
 	menu: (devices: number) => boolean;
 	/** Shown above the toggle while no device is connected. */
@@ -151,18 +159,22 @@ function Device(props: {
 	const enabled = solid(props.enabled);
 	const error = solid(failed);
 	const available = solid(source.device.out.available);
-	// A known-empty device list explains a capture failure better than Retry.
+	// A refusal can empty the device list, so it comes first. Otherwise a known-empty list explains a capture failure
+	// better than Retry.
 	const state = createMemo(() =>
 		!enabled()
 			? "off"
 			: media()
 				? "live"
-				: available()?.length === 0
-					? "unavailable"
-					: error()
-						? "failed"
-						: "pending",
+				: error() === REFUSED
+					? "failed"
+					: available()?.length === 0
+						? "unavailable"
+						: error()
+							? "failed"
+							: "pending",
 	);
+	const muted = () => state() === "live" && props.muted;
 	const requested = solid(source.device.out.requested);
 	const active = solid(source.device.out.active);
 	const outlined = () => props.active ?? !!media();
@@ -216,6 +228,7 @@ function Device(props: {
 				aria-checked={`${enabled()}`}
 				aria-busy={`${state() === "pending"}`}
 				data-state={state()}
+				data-muted={muted() ? "true" : undefined}
 				aria-label={`Toggle ${name}`}
 				title={
 					state() === "unavailable" ? `No ${name} found` : enabled() ? `Disable ${name}` : `Enable ${name}`
@@ -223,9 +236,10 @@ function Device(props: {
 				class={[
 					"relative border hover:bg-gray-700 transition-all cursor-pointer p-2 backdrop-blur-sm bg-transparent rounded",
 					{
-						"border-white": outlined(),
-						"border-transparent": !outlined(),
-						"text-red-500": props.silent,
+						"border-amber-400 text-amber-400": muted(),
+						"border-white": !muted() && outlined(),
+						"border-transparent": !muted() && !outlined(),
+						"text-red-500": !muted() && props.silent,
 					},
 				]}
 			>
@@ -256,6 +270,9 @@ function Device(props: {
 				</button>
 			</Show>
 			{/* Mounted even while empty, since a screen reader only announces changes to a region it already knows. */}
+			<span role="status" class={["self-center text-xs text-amber-400", { "w-24": muted() }]}>
+				{muted() ? MUTED[kind] : ""}
+			</span>
 			<span role="status" class="self-center w-min text-xs">
 				{toast()}
 			</span>
@@ -335,6 +352,7 @@ export function Microphone(props: { local: Local }): JSX.Element {
 	const enabled = solid(props.local.core.microphone.enabled);
 	const volume = solid(Settings.microphone.gain);
 	const level = solid(props.local.camera.audio.level);
+	const muted = solid(props.local.microphoneMuted);
 
 	return (
 		<Device
@@ -349,6 +367,7 @@ export function Microphone(props: { local: Local }): JSX.Element {
 			}}
 			active={!!root()}
 			silent={!!root() && volume() === 0}
+			muted={muted()}
 			menu={() => enabled()}
 			meter={<Meter level={level()} />}
 			extra={
@@ -379,6 +398,8 @@ export function Microphone(props: { local: Local }): JSX.Element {
 
 // The camera toggle and a menu with its device.
 export function Camera(props: { local: Local }): JSX.Element {
+	const muted = solid(props.local.cameraMuted);
+
 	return (
 		<Device
 			kind="Camera"
@@ -390,6 +411,7 @@ export function Camera(props: { local: Local }): JSX.Element {
 				off: "icon-[mdi--camera-off]",
 				failed: "icon-[mdi--camera-off-outline]",
 			}}
+			muted={muted()}
 			// Offered while off too, so a camera can be picked before capture starts.
 			menu={(devices) => devices > 1}
 			missing="No camera found. Connect a webcam to turn on video."

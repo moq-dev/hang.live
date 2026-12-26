@@ -1,0 +1,143 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import * as Clock from "@moq/clock";
+import { Manual } from "@moq/clock/test";
+import type { Source } from "@moq/publish";
+import { Signal } from "@moq/signals";
+import { type JSX, render } from "@solidjs/web";
+import { flush } from "solid-js";
+import { Camera, Microphone } from "./controls";
+import type { Local } from "./room/local";
+
+let clock: Manual;
+let installed: Clock.Installed;
+let dispose: (() => void) | undefined;
+
+beforeEach(() => {
+	clock = new Manual();
+	installed = clock.install();
+});
+
+afterEach(() => {
+	dispose?.();
+	dispose = undefined;
+	document.body.replaceChildren();
+	installed.close();
+});
+
+async function settle() {
+	await clock.advance(Clock.Duration.ZERO);
+	flush();
+}
+
+// The state of one capture, as `@moq/publish` reports it.
+function capture() {
+	return {
+		out: {
+			state: new Signal<Source.State>({ kind: "off" }),
+			source: new Signal<Source.Media | undefined>(undefined),
+		},
+		device: {
+			out: {
+				available: new Signal<MediaDeviceInfo[] | undefined>(undefined),
+				requested: new Signal<string | undefined>(undefined),
+				active: new Signal<string | undefined>(undefined),
+			},
+			preferred: new Signal<string | undefined>(undefined),
+			requestPermission() {},
+		},
+		retry() {},
+	};
+}
+
+// Only what the controls read of our own capture.
+function fake() {
+	return {
+		microphone: capture(),
+		microphoneMuted: new Signal(false),
+		webcam: capture(),
+		cameraMuted: new Signal(false),
+		camera: { audio: { root: new Signal<AudioNode | undefined>(undefined), level: new Signal(0) } },
+		core: { microphone: { enabled: new Signal(true) }, camera: { enabled: new Signal(true) } },
+	};
+}
+
+function show(control: (props: { local: Local }) => JSX.Element, local: ReturnType<typeof fake>) {
+	const Control = control;
+	dispose = render(() => <Control local={local as unknown as Local} />, document.body);
+}
+
+const text = () => document.body.textContent ?? "";
+const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+
+const KINDS = [
+	{ name: "microphone", Control: Microphone, source: "microphone", notice: "Mic muted by device or OS" },
+	{ name: "camera", Control: Camera, source: "webcam", notice: "Camera blocked by shutter or OS" },
+] as const;
+
+for (const { name, Control, source, notice } of KINDS) {
+	const setup = () => {
+		const local = fake();
+		show(Control, local);
+		const { out, device } = local[source];
+		const muted = name === "camera" ? local.cameraMuted : local.microphoneMuted;
+		return { out, device, muted, enabled: local.core[name].enabled };
+	};
+	const toggle = () => {
+		const found = button(`Toggle ${name}`);
+		if (!found) throw new Error("missing toggle");
+		return found;
+	};
+
+	test(`a live ${name} muted by the OS says so, and can still be turned off`, async () => {
+		const { out, muted, enabled } = setup();
+		out.source.set({});
+		await settle();
+		expect(toggle().dataset.muted).toBeUndefined();
+		expect(text()).not.toContain(notice);
+
+		muted.set(true);
+		await settle();
+		expect(toggle().dataset.state).toBe("live");
+		expect(toggle().dataset.muted).toBe("true");
+		expect(toggle().className).toContain("amber");
+		expect(text()).toContain(notice);
+
+		muted.set(false);
+		await settle();
+		expect(toggle().dataset.muted).toBeUndefined();
+		expect(toggle().className).not.toContain("amber");
+		expect(text()).not.toContain(notice);
+
+		muted.set(true);
+		await settle();
+		toggle().click();
+		await settle();
+		expect(enabled.peek()).toBe(false);
+		expect(toggle().dataset.muted).toBeUndefined();
+		expect(text()).not.toContain(notice);
+	});
+
+	test(`a refused ${name} says so even when the refusal empties the device list`, async () => {
+		const { out, device } = setup();
+		device.out.available.set([]);
+		out.state.set({ kind: "ended", reason: "dismissed" });
+		await settle();
+		expect(toggle().dataset.state).toBe("failed");
+		expect(text()).toContain("Permission was refused.");
+		expect(button(`Retry ${name}`)).not.toBeNull();
+
+		out.state.set({ kind: "ended", reason: "error", error: new DOMException("gone", "NotFoundError") });
+		await settle();
+		expect(toggle().dataset.state).toBe("unavailable");
+		expect(text()).toContain(`No ${name} found.`);
+		expect(button(`Retry ${name}`)).toBeNull();
+	});
+}
+
+test("the microphone menu still offers to grant permission while its devices are unknown", async () => {
+	show(Microphone, fake());
+	await settle();
+	button("Microphone settings")?.click();
+	await settle();
+	expect(text()).toContain("Grant Microphone Permission");
+});
