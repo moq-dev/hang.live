@@ -21,7 +21,6 @@ Implementation guidance:
 
 ## Related
 
-- [Simplify controls and drop bespoke UI micro-components](/quest/m2/simplify-controls-ui.md)
 - [Drop notification sounds, Git LFS, and redundant SVGs](/quest/m2/drop-sounds-lfs-extra-svgs.md)
 - [Ambient connection status pill, in-room reconnect banner, and retry](/quest/m2/connection-status-and-retry.md)
 - [Fix mobile Safari/touch regressions and enable QMux live datagrams](/quest/m2/mobile-safari-and-qmux-polish.md)

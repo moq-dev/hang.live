@@ -84,14 +84,12 @@ async function open(browser: Playwright.Browser, name: string, target: URL): Pro
 	return page;
 }
 
-// Starts the room from the landing page by name, then turns the camera on from the room's publish menu,
-// which the small viewport collapses.
+// Starts the room from the landing page by name, then turns the camera on from the room's toolbar.
 async function start(page: Playwright.Page): Promise<void> {
 	await page.getByRole("textbox", { name: "Room name", exact: true }).fill(room);
 	await page.getByRole("button", { name: "Join", exact: true }).click();
 	await page.waitForURL(url.href);
 	await page.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
-	await page.getByRole("button", { name: "Open publish menu", exact: true }).click();
 	await page.getByRole("switch", { name: "Toggle camera", exact: true }).click();
 	await page.locator('[role="switch"][aria-label="Toggle camera"][data-state="live"]').waitFor();
 }

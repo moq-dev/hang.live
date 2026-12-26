@@ -12,7 +12,7 @@ Baseline from the m2 run (2026-12-23): about 12.1k lines of TypeScript across `a
 Check first:
 
 - Unused class members: grep each method name (the m2 run found dead `Badge.increment`/`decrement` and `Local.name`/`avatar` this way).
-- Leftover cleanups in files that parallel m2 quests owned during the 2026-12-23 run (`app/src/controls.tsx`, `app/src/settings.tsx`, `app/src/sup.tsx`, `app/src/room/index.ts`): unused `room` props on `Camera` and `Screen` in `controls.tsx` and `Preview` in `sup.tsx`, duplicate device-list picker markup between `Microphone` and `Camera` in `controls.tsx`, redundant `core.chatting.set(true)` and split typing effects in `controls.tsx`'s `Chat`, stale comments (`// Reposition on show` in `controls.tsx`, `// name: props.room,` in `sup.tsx`).
+- Leftover cleanups in files that parallel m2 quests owned during the 2026-12-23 run (`app/src/controls.tsx`, `app/src/settings.tsx`, `app/src/sup.tsx`, `app/src/room/index.ts`): unused `room` prop on `Preview` in `sup.tsx`, redundant `core.chatting.set(true)` and split typing effects in `controls.tsx`'s `Chat`, stale comments (`// Reposition on show` in `controls.tsx`, `// name: props.room,` in `sup.tsx`).
 - Remaining local copies of `@moq/*` primitives (`watch.ts`, `local.ts`).
 
 Kept on purpose, so skip them:
@@ -20,7 +20,6 @@ Kept on purpose, so skip them:
 - The custom WebGL scene, and moving each other's tiles with its request, confirm, and rollback protocol (maintainer, 2026-12-23).
 - Hang's own live-state repeat and expiry and chat reader in `app/src/room/metadata.ts`: upstream left the first in Hang, and the maintainer chose on 2026-12-23 to keep the second rather than wait for `@moq/json`.
 - `Settings.captions`, `supportsWebGPU()`, and the commented-out `ClosedCaptions` in `app/src/controls.tsx`: [live captions](/quest/m2/live-captions.md) replaces them with a default-off key and re-enables the toggle.
-- The `noStaticElementInteractions` suppression in `app/src/components/tooltip.tsx`: the wrapper only observes its child's focus and hover.
 - The `noControlCharactersInRegex` suppression in `app/src/stream.ts`: matching control characters is the point of `pasteable()`.
 - `Sound.load` kept public in `app/src/room/sound.ts`: `app/test/room.tsx` stubs `Sound.prototype.load` so the WebGL browser test runs without Git LFS audio files.
 - `app/worker/room.ts` signs tokens directly with `@moq/auth` instead of importing `@moq/room`'s `claims` helper, keeping browser media packages out of the Worker bundle.

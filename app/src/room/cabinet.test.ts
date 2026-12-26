@@ -161,6 +161,14 @@ test("turning a phone while playing keeps the picture as large as the touch butt
 	expect(position.peek()).toEqual(HOME);
 });
 
+test("the picture stays clear of the touch buttons above a phone's wrapped toolbar", async () => {
+	input.set("touch");
+	await settle();
+	const bottom = (position.peek().y + 0.5) * 800 + (432 * 0.5 * position.peek().s) / 2;
+	// The buttons sit 160px up, and the pad is 144px tall.
+	expect(bottom).toBeLessThanOrEqual(800 - 160 - 144);
+});
+
 test("a thumb on the pad means the nearest direction, and none at rest", () => {
 	expect(direction(3, -4)).toBeUndefined();
 	expect(direction(40, 10)).toBe("right");
