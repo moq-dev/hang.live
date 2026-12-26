@@ -72,11 +72,16 @@ export class Name {
 			root.style.maxWidth = `${Math.min(maxWidthFromBroadcast, maxWidthFromCanvas)}px`;
 		});
 
-		// Control opacity based on hovering or profile mode
+		// A touch screen has no hover. Keep the name visible there, even between gestures.
+		const coarse = window.matchMedia?.("(pointer: coarse)");
 		effect.run((effect) => {
 			const hovering = effect.get(this.#hovering);
 			const profile = effect.get(this.#profile);
-			root.style.opacity = hovering || profile ? "1" : "0";
+			const update = () => {
+				root.style.opacity = hovering || profile ? "1" : coarse?.matches ? "0.75" : "0";
+			};
+			update();
+			if (coarse) effect.event(coarse, "change", update);
 		});
 
 		DOM.render(effect, document.body, root);

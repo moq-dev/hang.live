@@ -206,7 +206,7 @@ export class Cabinet {
 	#pad(effect: Effect, root: HTMLElement) {
 		const pad = DOM.create("div", {
 			className:
-				"fixed inset-x-0 bottom-20 mx-auto max-w-lg landscape:max-w-none px-5 flex items-end justify-between",
+				"fixed left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] above-chat mx-auto max-w-lg landscape:max-w-none px-5 flex items-end justify-between",
 		});
 
 		const cross = DOM.create("div", {

@@ -179,13 +179,17 @@ export class Canvas {
 		});
 	}
 
+	get fullscreenEnabled() {
+		return document.fullscreenEnabled && typeof document.documentElement.requestFullscreen === "function";
+	}
+
 	toggleFullscreen() {
-		if (document.fullscreenElement) {
-			document.exitFullscreen();
-		} else {
-			// Request fullscreen on the document element to include all UI
-			document.documentElement.requestFullscreen();
-		}
+		if (!this.fullscreenEnabled) return;
+		// Even a supported request can be denied. Only fullscreenchange updates the button.
+		const change = document.fullscreenElement
+			? document.exitFullscreen()
+			: document.documentElement.requestFullscreen();
+		change.catch(() => {});
 	}
 
 	relative(x: number, y: number): Vector {

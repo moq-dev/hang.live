@@ -62,7 +62,7 @@ function roomName(pathname: string): string | undefined {
 // The room's full-page WebGL canvas, created only once a room opens so other pages hold no GPU context.
 // It outlives a switch between rooms, since the `*` route stays mounted.
 function RoomCanvas(props: { children: (canvas: Canvas) => JSX.Element }): JSX.Element {
-	const background = (<canvas class="fixed inset-0 w-full h-full bg-black" />) as HTMLCanvasElement;
+	const background = (<canvas class="room-canvas bg-black" />) as HTMLCanvasElement;
 	const canvas = new Canvas(background);
 	onCleanup(() => canvas.close());
 

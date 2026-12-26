@@ -8,7 +8,7 @@ import { Logo } from "./logo";
 // The layout inside a room, under its header.
 export default function App(props: { children: JSX.Element; connection: Moq.Connection }) {
 	return (
-		<div class="p-4 mx-auto w-full flex flex-col min-h-screen">
+		<div class="p-4 mx-auto w-full flex flex-col min-h-dvh">
 			<Header connection={props.connection} />
 			{props.children}
 		</div>

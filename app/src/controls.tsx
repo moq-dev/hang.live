@@ -60,7 +60,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 			{/* Left: Publish section */}
 			<div
 				ref={publishRef}
-				class="fixed bottom-0 left-0 z-[901] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
+				class="room-toolbar fixed bottom-0 left-0 z-[901] flex items-end gap-4 p-4 pl-[calc(1rem+env(safe-area-inset-left))] text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
 				style={{
 					width: mobile() && expandedSection() === "publish" ? "100vw" : "fit-content",
 					opacity: mobile() && expandedSection() && expandedSection() !== "publish" ? "0" : "1",
@@ -124,7 +124,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 
 			{/* Center: Chat */}
 			<div
-				class="fixed bottom-0 left-1/2 z-[900] -translate-x-1/2 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out flex items-end"
+				class="room-toolbar fixed bottom-0 left-1/2 z-[900] -translate-x-1/2 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out flex items-end"
 				style={{
 					opacity: mobile() && expandedSection() ? "0" : "1",
 					"pointer-events": mobile() && expandedSection() ? "none" : "auto",
@@ -136,7 +136,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 			{/* Right: Settings section */}
 			<div
 				ref={settingsRef}
-				class="fixed bottom-0 right-0 z-[901] flex items-end gap-4 p-4 text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
+				class="room-toolbar fixed bottom-0 right-0 z-[901] flex items-end gap-4 p-4 pr-[calc(1rem+env(safe-area-inset-right))] text-shadow-lg text-xl pointer-events-auto leading-none transition-all duration-300 ease-in-out"
 				style={{
 					width: mobile() && expandedSection() === "settings" ? "100vw" : "fit-content",
 					"justify-content": mobile() && expandedSection() === "settings" ? "flex-end" : "flex-start",
@@ -172,7 +172,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 									: "none",
 						}}
 					>
-						<Inspect />
+						<Inspect canvas={props.canvas} />
 						<Volume />
 						<StreamButton name={props.name} room={props.room} />
 						<Advanced />
@@ -936,10 +936,9 @@ function Volume(): JSX.Element {
 // }
 
 // Toggles the MoQ telemetry overlay: live tracks, renditions, simulcast switches, and the connection's PROBE.
-function Inspect(): JSX.Element {
+function Inspect(props: { canvas: Canvas }): JSX.Element {
 	const enabled = solid(Settings.debug.tracks);
-	// Phones keep only the icon so the expanded toolbar fits.
-	const mobile = isMobile();
+	const viewport = solid(props.canvas.viewport);
 	return (
 		<Tooltip
 			content={enabled() ? "Hide MoQ telemetry" : "Show live MoQ tracks and simulcast switches"}
@@ -958,7 +957,8 @@ function Inspect(): JSX.Element {
 				}}
 			>
 				<span class="icon-[mdi--magnify-scan] text-xl" />
-				<span class={mobile() ? "sr-only" : undefined}>Inspect MoQ</span>
+				{/* Apply the mobile breakpoint to the width between the safe-area insets. */}
+				<span class={viewport().x < 768 ? "sr-only" : undefined}>Inspect MoQ</span>
 			</button>
 		</Tooltip>
 	);
@@ -997,7 +997,10 @@ function Advanced(): JSX.Element {
 			</Tooltip>
 
 			<Show when={showSettings()}>
-				<div ref={setModal} class="fixed z-[999] right-4 bottom-16 pointer-events-auto">
+				<div
+					ref={setModal}
+					class="fixed z-[999] right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto pointer-events-auto"
+				>
 					<div class="bg-black/90 backdrop-blur-xl rounded-xl border border-white/20 shadow-2xl p-5">
 						<Modal />
 					</div>
@@ -1007,7 +1010,9 @@ function Advanced(): JSX.Element {
 	);
 }
 
-function Fullscreen(props: { canvas: Canvas }): JSX.Element {
+/** Toggle fullscreen on browsers that can show the whole room, including controls. */
+export function Fullscreen(props: { canvas: Canvas }): JSX.Element {
+	if (!props.canvas.fullscreenEnabled) return null;
 	const toggle = () => props.canvas.toggleFullscreen();
 
 	const [isFullscreen, setIsFullscreen] = createSignal(false);
