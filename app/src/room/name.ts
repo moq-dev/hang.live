@@ -21,7 +21,6 @@ export class Name {
 	signals = new Effect();
 
 	#hovering = new Signal(false);
-	#profile = new Signal(false);
 
 	constructor(broadcast: Broadcast) {
 		this.broadcast = broadcast;
@@ -31,10 +30,6 @@ export class Name {
 
 	setHovering(hovering: boolean) {
 		this.#hovering.set(hovering);
-	}
-
-	setProfile(profile: boolean) {
-		this.#profile.set(profile);
 	}
 
 	#render(effect: Effect) {
@@ -76,9 +71,8 @@ export class Name {
 		const coarse = window.matchMedia?.("(pointer: coarse)");
 		effect.run((effect) => {
 			const hovering = effect.get(this.#hovering);
-			const profile = effect.get(this.#profile);
 			const update = () => {
-				root.style.opacity = hovering || profile ? "1" : coarse?.matches ? "0.75" : "0";
+				root.style.opacity = hovering ? "1" : coarse?.matches ? "0.75" : "0";
 			};
 			update();
 			if (coarse) effect.event(coarse, "change", update);

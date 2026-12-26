@@ -234,9 +234,12 @@ export class Debug {
 			if (event.target instanceof Node && wrapper.contains(event.target)) return;
 			wrapper.style.pointerEvents = "none";
 		});
-		parent.event(window, "mouseup", () => {
+		// Opening a context menu can swallow the mouseup.
+		const restore = () => {
 			wrapper.style.pointerEvents = "";
-		});
+		};
+		parent.event(window, "mouseup", restore);
+		parent.event(window, "contextmenu", restore);
 
 		parent.run((effect) => {
 			const open = effect.get(hovered) || effect.get(pressed);

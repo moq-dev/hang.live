@@ -1,10 +1,11 @@
 import { Route, Router, type RouteSectionProps, useCurrentMatches, useLocation } from "@solidjs/router";
-import { onCleanup, Show } from "solid-js";
+import { createMemo, onCleanup, Show } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import { render } from "solid-js/web";
 import { About } from "./about";
 import { NotFound } from "./not-found";
 import Privacy from "./privacy";
+import * as Protocol from "./protocol";
 import { Canvas } from "./room/canvas";
 import { Sup } from "./sup";
 
@@ -31,11 +32,31 @@ function Root(props: RouteSectionProps): JSX.Element {
 
 function Fallback() {
 	const path = useLocation();
+	const room = createMemo(() => roomName(path.pathname));
 	return (
-		<Show when={path.pathname.startsWith("/@")} fallback={<NotFound />}>
-			<RoomCanvas>{(canvas) => <Sup canvas={canvas} room={path.pathname.slice(2)} />}</RoomCanvas>
+		<Show when={room() !== undefined} fallback={<NotFound />}>
+			<RoomCanvas>
+				{(canvas) => (
+					// Keyed, so nothing said, shared, or switched on in one room carries into the next.
+					<Show when={room()} keyed>
+						{(name) => <Sup canvas={canvas} room={name} />}
+					</Show>
+				)}
+			</RoomCanvas>
 		</Show>
 	);
+}
+
+// The room a `/@name` path opens, unless its name is one the Worker would refuse.
+function roomName(pathname: string): string | undefined {
+	if (!pathname.startsWith("/@")) return undefined;
+	try {
+		const name = decodeURIComponent(pathname.slice(2));
+		return Protocol.isValidRoom(name) ? name : undefined;
+	} catch {
+		// Malformed escapes, like `/@%zz`.
+		return undefined;
+	}
 }
 
 // The room's full-page WebGL canvas, created only once a room opens so other pages hold no GPU context.

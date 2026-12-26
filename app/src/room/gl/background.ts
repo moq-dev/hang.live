@@ -1,7 +1,7 @@
 import backgroundFragSource from "./background.frag";
 import backgroundVertSource from "./background.vert";
 import type { GLContext } from "./context";
-import { Shader, type Uniform1f, type Uniform2f } from "./shader";
+import { Shader } from "./shader";
 
 // Draws the animated background behind the tiles.
 export class BackgroundRenderer {
@@ -10,9 +10,8 @@ export class BackgroundRenderer {
 	#vao: WebGLVertexArrayObject;
 	#positionBuffer: WebGLBuffer;
 
-	// Typed uniforms and attributes
-	#u_resolution: Uniform2f;
-	#u_time: Uniform1f;
+	#u_resolution: WebGLUniformLocation;
+	#u_time: WebGLUniformLocation;
 	#a_position: number;
 
 	constructor(glContext: GLContext) {
@@ -21,9 +20,8 @@ export class BackgroundRenderer {
 
 		this.#program = new Shader(gl, backgroundVertSource, backgroundFragSource);
 
-		// Initialize typed uniforms and attributes
-		this.#u_resolution = this.#program.createUniform2f("u_resolution");
-		this.#u_time = this.#program.createUniform1f("u_time");
+		this.#u_resolution = this.#program.uniform("u_resolution");
+		this.#u_time = this.#program.uniform("u_time");
 		this.#a_position = this.#program.createAttribute("a_position");
 
 		const vao = gl.createVertexArray();
@@ -58,8 +56,8 @@ export class BackgroundRenderer {
 		const viewport = this.#glContext.viewport.peek();
 
 		this.#program.use();
-		this.#u_resolution.set(viewport.x, viewport.y);
-		this.#u_time.set(now);
+		gl.uniform2f(this.#u_resolution, viewport.x, viewport.y);
+		gl.uniform1f(this.#u_time, now);
 
 		gl.bindVertexArray(this.#vao);
 		gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

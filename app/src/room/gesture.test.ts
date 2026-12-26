@@ -21,6 +21,7 @@ function tile<S extends Tile["source"]>(source: S, x: number, y: number, positio
 	return {
 		bounds: new Signal(new Bounds(Vector.create(x, y), Vector.create(200, 200))),
 		position: new Signal(position),
+		heldFrom: new Signal<Position | undefined>(undefined),
 		dragPoint: new Signal(Vector.create(0.5, 0.5)),
 		zoomCenter: new Signal(Vector.create(0.5, 0.5)),
 		deform: new Deform(),
@@ -43,11 +44,6 @@ function remote(handle: string, x: number, y: number, position?: Required<Positi
 
 // A room with our camera far off in the corner, plus `others`.
 function room(...others: Tile[]): Room {
-	return roomOf({ publish: true }, others);
-}
-
-// `room`, with the gesture's props overridden.
-function roomOf(props: { publish: boolean }, others: Tile[]): Room {
 	const moves = new Signal<Peers.Moves>(undefined);
 	const camera = tile(
 		{
@@ -63,7 +59,7 @@ function roomOf(props: { publish: boolean }, others: Tile[]): Room {
 
 	const tiles = [camera, ...others];
 	const joined = new Map(tiles.map((tile, i) => [`${i}`, tile]));
-	const gesture = new Gesture({ ordered: new Signal(tiles), joined, viewport, stack: new Stack(), ...props });
+	const gesture = new Gesture({ ordered: new Signal(tiles), joined, viewport, stack: new Stack() });
 	return { gesture, moves, camera };
 }
 
@@ -282,20 +278,6 @@ test("a tile that is locked is not held, so its touch scrolls the page", () => {
 	expect(r.gesture.touchMove([finger(1, 150, 150)])).toBe(false);
 });
 
-test("a gesture that publishes nothing moves its tile without touching the placement the room reads", () => {
-	const r = roomOf({ publish: false }, []);
-	const published = r.camera.source.location.window.position;
-
-	r.gesture.wheel(at(5100, 5100), -100);
-	r.gesture.down(at(5100, 5100));
-	r.gesture.move(at(500, 500));
-	expect(r.gesture.up()).toBe(r.camera);
-
-	expect(r.camera.position.peek()).toMatchObject({ x: 0, y: 0 });
-	expect(r.camera.position.peek().s).toBeGreaterThan(1);
-	expect(published.peek()).toBeUndefined();
-});
-
 test("a stray touch move leaves a tile the mouse holds alone", () => {
 	const peer = remote("a", 0, 0);
 	const r = room(peer);
@@ -304,4 +286,16 @@ test("a stray touch move leaves a tile the mouse holds alone", () => {
 	expect(r.gesture.touchMove([finger(1, 700, 700)])).toBe(false);
 	expect(r.gesture.dragging).toBe(peer);
 	expect(peer.position.peek()).toMatchObject({ x: -0.4, y: -0.4 });
+});
+
+test("dropping a departing tile ends its gesture without publishing", () => {
+	const peer = remote("a", 0, 0);
+	const r = room(peer);
+
+	r.gesture.down(at(100, 100));
+	r.gesture.move(at(700, 700));
+	expect(r.gesture.drop(peer)).toBe(true);
+	expect(r.gesture.dragging).toBeUndefined();
+	expect(r.moves.peek()).toBeUndefined();
+	expect(r.gesture.drop(peer)).toBe(false);
 });

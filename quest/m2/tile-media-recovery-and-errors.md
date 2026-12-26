@@ -28,7 +28,6 @@ Implementation guidance:
 
 ## Related
 
-- [Simplify controls and drop bespoke UI micro-components](/quest/m2/simplify-controls-ui.md)
 - [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md)
 - [moq-dev/moq#14078](https://github.com/moq-dev/moq/issues/14078) - upstream follow-up for exposing `RoomLocal` encoder errors and fixing device-unplug `OverconstrainedError` races
 - [moq-dev/moq#14079](https://github.com/moq-dev/moq/issues/14079) - upstream follow-up for catching `Audio.Decoder` `audioWorklet.addModule` failures

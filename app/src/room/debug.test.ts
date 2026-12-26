@@ -101,3 +101,21 @@ test("the evidence describes the grade and opens without a mouse", async () => {
 		debug.close();
 	}
 });
+
+test("a context menu restores the health control after a drag", async () => {
+	Settings.debug.tracks.set(true);
+	const debug = new Debug(tile().broadcast);
+	try {
+		await flush();
+		const pill = document.querySelector("button");
+		if (!pill?.parentElement) throw new Error("missing health control");
+		const wrapper = pill.parentElement;
+
+		window.dispatchEvent(new MouseEvent("mousedown"));
+		expect(wrapper.style.pointerEvents).toBe("none");
+		window.dispatchEvent(new MouseEvent("contextmenu"));
+		expect(wrapper.style.pointerEvents).toBe("");
+	} finally {
+		debug.close();
+	}
+});

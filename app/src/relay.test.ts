@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import * as Clock from "@moq/clock";
 import { Manual } from "@moq/clock/test";
+import { Signal } from "@moq/signals";
 import { renew } from "./relay";
 
 let clock: Manual;
@@ -87,6 +88,69 @@ test("waking from a sleep past the renewal renews within seconds, retrying soon 
 	clock.suspend(Clock.Duration.secs(8 * 60 * 60));
 	expect((await clock.drive(next)).value?.token).toBe("b");
 	expect(calls).toEqual([0, 70, 71]);
+});
+
+test("a wake after a sleep past the renewal renews at once, and one before it is due renews nothing", async () => {
+	const { calls, sign } = signer([
+		{ token: "a", lifetime: 600 },
+		{ token: "b", lifetime: 600 },
+	]);
+	const wake = new Signal(0);
+	const grants = renew(sign, new AbortController().signal, wake);
+	await grants.next();
+	const next = grants.next();
+	await clock.advance(Clock.Duration.secs(63));
+	wake.set(1);
+	await clock.advance(Clock.Duration.secs(1));
+	expect(calls).toEqual([0]);
+
+	clock.suspend(Clock.Duration.secs(8 * 60 * 60));
+	wake.set(2);
+	await clock.advance(Clock.Duration.ZERO);
+	expect(calls).toEqual([0, 64]);
+	expect((await next).value?.token).toBe("b");
+});
+
+test("a wake ends the wait after a failed renewal and starts the backoff over", async () => {
+	const { calls, sign } = signer([
+		{ token: "a", lifetime: 600 },
+		...Array.from({ length: 6 }, () => new Error("offline")),
+		{ token: "b", lifetime: 600 },
+	]);
+	const wake = new Signal(0);
+	const grants = renew(sign, new AbortController().signal, wake);
+	await grants.next();
+	const next = grants.next();
+	// Failed at 300, 301, 303, 307, and 315, so the next retry is due at 325.
+	await clock.advance(Clock.Duration.secs(317));
+	expect(calls).toEqual([0, 300, 301, 303, 307, 315]);
+	wake.set(1);
+	await clock.advance(Clock.Duration.ZERO);
+	expect(calls.at(-1)).toBe(317);
+	expect((await clock.drive(next)).value?.token).toBe("b");
+	expect(calls.at(-1)).toBe(318);
+});
+
+test("a wake while a renewal is failing retries it once at once", async () => {
+	const { calls, sign } = signer([
+		{ token: "a", lifetime: 600 },
+		new Error("offline"),
+		new Error("still offline"),
+		{ token: "b", lifetime: 600 },
+	]);
+	const wake = new Signal(0);
+	const grants = renew(
+		() => {
+			// The network returns with the first renewal already in flight.
+			if (calls.length === 1) wake.set(1);
+			return sign();
+		},
+		new AbortController().signal,
+		wake,
+	);
+	await grants.next();
+	expect((await clock.drive(grants.next())).value?.token).toBe("b");
+	expect(calls).toEqual([0, 300, 300, 301]);
 });
 
 test("setting the wall clock back delays no renewal", async () => {

@@ -1,16 +1,11 @@
-@import "@fontsource-variable/montserrat";
 @import "tailwindcss";
 
 @plugin "@iconify/tailwind4" {
 	scale: 1.25;
 }
 
-@theme {
-	--font-montserrat: "Montserrat Variable", system-ui, sans-serif;
-}
-
 :root {
-	/* Slowly rotated via JavaScript. */
+	/* The accent for links, borders, and gradients. */
 	--link-hue: 140;
 
 	font-family: system-ui, sans-serif;
@@ -48,6 +43,15 @@ a {
 	text-decoration-color: hsl(var(--link-hue), 75%, 50%);
 }
 
+.bg-link-hue {
+	background: linear-gradient(
+		135deg,
+		hsl(calc(var(--link-hue) - 15), 75%, 40%),
+		hsl(var(--link-hue), 75%, 40%),
+		hsl(calc(var(--link-hue) + 15), 75%, 40%)
+	);
+}
+
 body {
 	margin: 0;
 	min-width: 320px;
@@ -72,7 +76,7 @@ body {
 }
 
 header {
-	@apply text-white font-montserrat flex justify-between gap-2 text-shadow-lg;
+	@apply text-white flex justify-between gap-2 text-shadow-lg;
 
 	/* Prevent text selection. */
 	user-select: none;

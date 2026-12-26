@@ -4,123 +4,33 @@ import type { GLContext } from "./context";
 import { Meshes } from "./mesh";
 import tileVertSource from "./tile.vert";
 
-// A float uniform.
-export class Uniform1f {
-	#location: WebGLUniformLocation;
-	#gl: WebGL2RenderingContext;
-
-	constructor(location: WebGLUniformLocation, gl: WebGL2RenderingContext) {
-		this.#location = location;
-		this.#gl = gl;
-	}
-
-	set(value: number) {
-		this.#gl.uniform1f(this.#location, value);
-	}
-}
-
-// A vec2 uniform.
-export class Uniform2f {
-	#location: WebGLUniformLocation;
-	#gl: WebGL2RenderingContext;
-
-	constructor(location: WebGLUniformLocation, gl: WebGL2RenderingContext) {
-		this.#location = location;
-		this.#gl = gl;
-	}
-
-	set(x: number, y: number) {
-		this.#gl.uniform2f(this.#location, x, y);
-	}
-}
-
-// A vec3 uniform.
-export class Uniform3f {
-	#location: WebGLUniformLocation;
-	#gl: WebGL2RenderingContext;
-
-	constructor(location: WebGLUniformLocation, gl: WebGL2RenderingContext) {
-		this.#location = location;
-		this.#gl = gl;
-	}
-
-	set(x: number, y: number, z: number) {
-		this.#gl.uniform3f(this.#location, x, y, z);
-	}
-}
-
-// A vec4 uniform.
-class Uniform4f {
-	#location: WebGLUniformLocation;
-	#gl: WebGL2RenderingContext;
-
-	constructor(location: WebGLUniformLocation, gl: WebGL2RenderingContext) {
-		this.#location = location;
-		this.#gl = gl;
-	}
-
-	set(x: number, y: number, z: number, w: number) {
-		this.#gl.uniform4f(this.#location, x, y, z, w);
-	}
-}
-
-// An int uniform, which also binds a sampler to a texture unit.
-export class Uniform1i {
-	#location: WebGLUniformLocation;
-	#gl: WebGL2RenderingContext;
-
-	constructor(location: WebGLUniformLocation, gl: WebGL2RenderingContext) {
-		this.#location = location;
-		this.#gl = gl;
-	}
-
-	set(value: number) {
-		this.#gl.uniform1i(this.#location, value);
-	}
-}
-
-// A 4x4 matrix uniform.
-class UniformMatrix4fv {
-	#location: WebGLUniformLocation;
-	#gl: WebGL2RenderingContext;
-
-	constructor(location: WebGLUniformLocation, gl: WebGL2RenderingContext) {
-		this.#location = location;
-		this.#gl = gl;
-	}
-
-	set(value: Float32Array) {
-		this.#gl.uniformMatrix4fv(this.#location, false, value);
-	}
-}
-
 /** Shared vertex program, meshes, and placement/wobble uniforms for every tile renderer. */
 export class TileShader {
 	readonly program: Shader;
 	#meshes: Meshes;
-	#u_projection: UniformMatrix4fv;
-	#u_bounds: Uniform4f;
-	#u_depth: Uniform1f;
-	#u_radius: Uniform1f;
-	#u_size: Uniform2f;
-	#u_opacity: Uniform1f;
-	#u_dragPoint: Uniform2f;
-	#u_velocity: Uniform2f;
-	#u_zoomDeform: Uniform1f;
-	#u_zoomCenter: Uniform2f;
+	#u_projection: WebGLUniformLocation;
+	#u_bounds: WebGLUniformLocation;
+	#u_depth: WebGLUniformLocation;
+	#u_radius: WebGLUniformLocation;
+	#u_size: WebGLUniformLocation;
+	#u_opacity: WebGLUniformLocation;
+	#u_dragPoint: WebGLUniformLocation;
+	#u_velocity: WebGLUniformLocation;
+	#u_zoomDeform: WebGLUniformLocation;
+	#u_zoomCenter: WebGLUniformLocation;
 
 	constructor(context: GLContext, fragmentSource: string) {
 		this.program = new Shader(context.gl, tileVertSource, fragmentSource);
-		this.#u_projection = this.program.createUniformMatrix4fv("u_projection");
-		this.#u_bounds = this.program.createUniform4f("u_bounds");
-		this.#u_depth = this.program.createUniform1f("u_depth");
-		this.#u_radius = this.program.createUniform1f("u_radius");
-		this.#u_size = this.program.createUniform2f("u_size");
-		this.#u_opacity = this.program.createUniform1f("u_opacity");
-		this.#u_dragPoint = this.program.createUniform2f("u_dragPoint");
-		this.#u_velocity = this.program.createUniform2f("u_velocity");
-		this.#u_zoomDeform = this.program.createUniform1f("u_zoomDeform");
-		this.#u_zoomCenter = this.program.createUniform2f("u_zoomCenter");
+		this.#u_projection = this.program.uniform("u_projection");
+		this.#u_bounds = this.program.uniform("u_bounds");
+		this.#u_depth = this.program.uniform("u_depth");
+		this.#u_radius = this.program.uniform("u_radius");
+		this.#u_size = this.program.uniform("u_size");
+		this.#u_opacity = this.program.uniform("u_opacity");
+		this.#u_dragPoint = this.program.uniform("u_dragPoint");
+		this.#u_velocity = this.program.uniform("u_velocity");
+		this.#u_zoomDeform = this.program.uniform("u_zoomDeform");
+		this.#u_zoomCenter = this.program.uniform("u_zoomCenter");
 		this.#meshes = new Meshes(context, this.program.createAttribute("a_position"));
 	}
 
@@ -136,21 +46,22 @@ export class TileShader {
 		const width = bounds.size.x + expand * 2;
 		const height = bounds.size.y + expand * 2;
 
+		const gl = this.program.gl;
 		this.program.use();
-		this.#u_projection.set(camera.projection);
-		this.#u_bounds.set(bounds.position.x - expand, bounds.position.y - expand, width, height);
-		this.#u_depth.set(camera.zToDepth(broadcast.position.peek().z, maxZ) + (props.depthOffset ?? 0));
-		this.#u_radius.set(12 * broadcast.zoom.peek());
-		this.#u_size.set(width, height);
-		this.#u_opacity.set(props.opacity ?? broadcast.opacity);
+		gl.uniformMatrix4fv(this.#u_projection, false, camera.projection);
+		gl.uniform4f(this.#u_bounds, bounds.position.x - expand, bounds.position.y - expand, width, height);
+		gl.uniform1f(this.#u_depth, camera.zToDepth(broadcast.position.peek().z, maxZ) + (props.depthOffset ?? 0));
+		gl.uniform1f(this.#u_radius, 12 * broadcast.zoom.peek());
+		gl.uniform2f(this.#u_size, width, height);
+		gl.uniform1f(this.#u_opacity, props.opacity ?? broadcast.opacity);
 
 		const dragPoint = broadcast.dragPoint.peek();
 		const zoomCenter = broadcast.zoomCenter.peek();
 		const deform = broadcast.deform;
-		this.#u_dragPoint.set(dragPoint.x, dragPoint.y);
-		this.#u_velocity.set(deform.velocity.x, deform.velocity.y);
-		this.#u_zoomDeform.set(deform.zoom);
-		this.#u_zoomCenter.set(zoomCenter.x, zoomCenter.y);
+		gl.uniform2f(this.#u_dragPoint, dragPoint.x, dragPoint.y);
+		gl.uniform2f(this.#u_velocity, deform.velocity.x, deform.velocity.y);
+		gl.uniform1f(this.#u_zoomDeform, deform.zoom);
+		gl.uniform2f(this.#u_zoomCenter, zoomCenter.x, zoomCenter.y);
 	}
 
 	/** Draw the tile using the subdivided grid while wobbling and the plain quad otherwise. */
@@ -220,7 +131,8 @@ export class Shader {
 		this.gl.useProgram(this.program);
 	}
 
-	#getUniform(name: string): WebGLUniformLocation {
+	/** The location of the uniform `name`. */
+	uniform(name: string): WebGLUniformLocation {
 		const loc = this.gl.getUniformLocation(this.program, name);
 		if (!loc) {
 			throw new Error(`Uniform ${name} not found`);
@@ -234,31 +146,6 @@ export class Shader {
 			throw new Error(`Attribute ${name} not found`);
 		}
 		return loc;
-	}
-
-	// Typed wrapper factory methods
-	createUniform1f(name: string): Uniform1f {
-		return new Uniform1f(this.#getUniform(name), this.gl);
-	}
-
-	createUniform2f(name: string): Uniform2f {
-		return new Uniform2f(this.#getUniform(name), this.gl);
-	}
-
-	createUniform3f(name: string): Uniform3f {
-		return new Uniform3f(this.#getUniform(name), this.gl);
-	}
-
-	createUniform4f(name: string): Uniform4f {
-		return new Uniform4f(this.#getUniform(name), this.gl);
-	}
-
-	createUniform1i(name: string): Uniform1i {
-		return new Uniform1i(this.#getUniform(name), this.gl);
-	}
-
-	createUniformMatrix4fv(name: string): UniformMatrix4fv {
-		return new UniformMatrix4fv(this.#getUniform(name), this.gl);
 	}
 
 	/** The location of the vertex attribute `name`. */

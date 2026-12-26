@@ -16,11 +16,6 @@ import { LIVE_EXPIRY, type Point, type Position } from "./metadata";
 import * as Physics from "./physics";
 import type { Sound } from "./sound";
 
-// Whether names show as on the profile page.
-type SpaceProps = {
-	profile?: boolean;
-};
-
 // How far a press may wander, in canvas pixels, and still be a tap.
 const TAP = 8;
 
@@ -37,7 +32,6 @@ export class Space {
 
 	canvas: Canvas;
 	sound: Sound;
-	profile: boolean;
 
 	#hovering: Broadcast | undefined = undefined;
 	#stack = new Gesture.Stack();
@@ -56,16 +50,14 @@ export class Space {
 
 	#signals = new Effect();
 
-	constructor(canvas: Canvas, sound: Sound, props?: SpaceProps) {
+	constructor(canvas: Canvas, sound: Sound) {
 		this.canvas = canvas;
 		this.sound = sound;
-		this.profile = props?.profile ?? false;
 		this.#gesture = new Gesture.Gesture({
 			ordered: this.ordered,
 			joined: this.lookup,
 			viewport: canvas.viewport,
 			stack: this.#stack,
-			publish: !this.profile,
 		});
 
 		this.#signals.run(this.#runRenderers.bind(this));
@@ -209,8 +201,6 @@ export class Space {
 		}
 	}
 
-	// Cancel a touch only while a gesture holds a tile, so a swipe on no tile scrolls the profile page. The joined room's
-	// canvas sets `touch-action: none` instead (`App` in `sup.tsx`), which keeps its background swipes from the browser.
 	// Only fingers that began on the canvas count, not one holding a game's buttons.
 	#onTouchStart(e: TouchEvent) {
 		const fingers = this.#fingers(e.targetTouches);
@@ -271,14 +261,8 @@ export class Space {
 		// NOTE: This is not sent over the network.
 		this.#stack.push(broadcast.position);
 
-		// Set profile mode for the name display
-		broadcast.name.setProfile(this.profile);
-
-		// The profile preview has no Inspect MoQ switch, so only a room's tiles show its overlay.
-		if (!this.profile) {
-			const debug = new Debug(broadcast);
-			broadcast.signals.cleanup(() => debug.close());
-		}
+		const debug = new Debug(broadcast);
+		broadcast.signals.cleanup(() => debug.close());
 
 		if (this.lookup.has(id)) {
 			throw new Error(`broadcast already exists: ${id}`);
@@ -390,8 +374,13 @@ export class Space {
 		this.ordered.update((prev) => prev.filter((b) => b !== broadcast));
 		this.#rip.push(broadcast);
 
-		// Wait for the fade to complete, roughly.
-		await Clock.sleep(Clock.Duration.secs(1));
+		// Keep the source for the fade, unless the entire space closes first.
+		const signal = this.#signals.abort;
+		try {
+			await Clock.sleep(Clock.Duration.secs(1), { signal });
+		} catch (error) {
+			if (error !== signal.reason) throw error;
+		}
 
 		// Space.close may have closed it already.
 		const index = this.#rip.indexOf(broadcast);
@@ -403,9 +392,14 @@ export class Space {
 		return broadcast.source;
 	}
 
-	// Forget the peer moves a departing local publisher asked for, right away, since a publisher reused
-	// later (such as a new screen share) would replay them, and nothing settles them anymore.
+	// Drop input immediately, even on tiles without a remote handle to revoke.
 	#leave(broadcast: Broadcast) {
+		if (this.#gesture.drop(broadcast) || this.#hovering === broadcast) document.body.style.cursor = "default";
+		if (this.#hovering === broadcast) this.#hover(undefined);
+		if (this.#tap?.game === broadcast.source) this.#tap = undefined;
+		broadcast.heldFrom.set(undefined);
+
+		// A reused publisher (such as a new screen share) would replay the old moves.
 		if (broadcast.source.role !== "publish") return;
 		const location = broadcast.source.location;
 		location.peers.positions.set(undefined);
@@ -416,25 +410,28 @@ export class Space {
 
 	// Follow a peer's drag of this window while it streams, then fall back to the durable snapshot.
 	#runHeld(broadcast: Broadcast) {
-		// Where the window sat before a peer's drag held it.
-		let home: Position | undefined;
 		broadcast.signals.run((effect) => {
-			// The latest sender's hold wins while several drag at once.
+			if (!effect.get(broadcast.visible)) return;
+
+			// Keep listening during a local drag, so the next peer update after release still takes effect.
 			const live = [...effect.get(broadcast.holds).values()].at(-1);
+			if (this.#gesture.dragging === broadcast) return;
 			if (live) {
-				home ??= { ...broadcast.position.peek() };
-				if (this.#gesture.dragging !== broadcast) broadcast.position.update((prev) => ({ ...prev, ...live }));
+				// Clearing the return position must not replay a still-live hold over a local zoom.
+				if (!broadcast.heldFrom.peek()) broadcast.heldFrom.set(broadcast.position.peek());
+				broadcast.position.update((prev) => ({ ...prev, ...live }));
 				return;
 			}
-			if (!home) return;
-			const from = home;
+			const from = effect.get(broadcast.heldFrom);
+			if (!from) return;
 
 			// The drag's end can beat the snapshot it settles into, and a refused move never lands in one,
 			// so wait a moment before putting the window back where the snapshot says, or where it sat
 			// before the drag when it never published a position.
 			effect.timer(() => {
-				home = undefined;
-				if (this.#gesture.dragging === broadcast) return;
+				// A gesture or leave can win even after the timer's wakeup was queued.
+				if (!broadcast.visible.peek() || !broadcast.heldFrom.peek()) return;
+				broadcast.heldFrom.set(undefined);
 				const placed = broadcast.source.location.window.position.peek();
 				// The stacking order stays local.
 				broadcast.position.update((prev) => ({

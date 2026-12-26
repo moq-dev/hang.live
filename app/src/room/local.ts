@@ -23,8 +23,6 @@ export class Local {
 	readonly camera: HangLocalSource;
 	readonly share: HangLocalSource;
 
-	static join = new Signal<boolean>(false);
-
 	#signals = new Effect();
 
 	constructor(props: LocalProps) {
@@ -34,7 +32,7 @@ export class Local {
 			origin: props.connection.origin,
 			bandwidth: props.connection.allocator,
 			identity: this.identity,
-			enabled: Local.join,
+			enabled: true,
 			camera: { enabled: Settings.camera.enabled },
 			microphone: { enabled: Settings.microphone.enabled },
 			user: {
@@ -157,6 +155,8 @@ export class HangLocalSource {
 	readonly audio: {
 		root: Getter<AudioNode | undefined>;
 		source: Getter<unknown>;
+		/** How loud we are, from 0 to 1, which our tile measures for as long as one shows this source. */
+		level: Signal<number>;
 	};
 	readonly enabled: Getter<boolean>;
 	readonly signals = new Effect();
@@ -178,6 +178,7 @@ export class HangLocalSource {
 		this.audio = {
 			root: props.audioRoot,
 			source: props.audioSource,
+			level: new Signal(0),
 		};
 
 		this.signals.run((effect) => {

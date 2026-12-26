@@ -6,7 +6,7 @@ import { Cabinet } from "./cabinet";
 import type { Canvas } from "./canvas";
 import { NetworkDebug } from "./debug";
 import { Game, type Input } from "./game";
-import { Local } from "./local";
+import type { Local } from "./local";
 import { Locator } from "./locator";
 import { offer } from "./offer";
 import * as Peers from "./peers";
@@ -35,6 +35,8 @@ export class Room {
 	space: Space;
 	/** The remote participants, one per identity however many broadcasts each publishes. */
 	remotes: Remotes;
+	/** Watched audio contexts waiting for a visitor gesture. Each player owns its own context. */
+	readonly suspended = new Signal(new Set<AudioContext>());
 
 	// Whether the visitor turned the game down, for as long as they stay in this room.
 	#declined = new Signal(false);
@@ -58,7 +60,7 @@ export class Room {
 			[this.local.share, (effect: Effect) => !!effect.get(this.local.screen.out.source)],
 		] as const) {
 			this.#signals.run((effect) => {
-				if (!effect.get(Local.join) || !shown(effect)) return;
+				if (!shown(effect)) return;
 
 				const path = effect.get(source.name);
 				const broadcast = this.space.add(path, source);
@@ -79,10 +81,26 @@ export class Room {
 		this.remotes = new Remotes({
 			origin: this.connection.origin,
 			identity: this.local.identity,
-			enabled: Local.join,
+			enabled: true,
 			watch: (effect, path) => {
-				const watch = this.#addRemote(path);
+				const watch = this.#addRemote(effect, path);
 				effect.cleanup(() => void this.space.remove(path).then((source) => source?.close()));
+				effect.run((effect) => {
+					// The player deliberately suspends its idle graph when the audio track disappears.
+					if (!effect.get(watch.audio.active)) return;
+					const context = effect.get(watch.audio.root)?.context;
+					if (!(context instanceof AudioContext)) return;
+
+					const remove = () => this.suspended.mutate((contexts) => contexts.delete(context));
+					const update = () => {
+						// Safari can also interrupt an active context, for example during a call.
+						if (context.state === "running" || context.state === "closed") remove();
+						else this.suspended.mutate((contexts) => contexts.add(context));
+					};
+					effect.event(context, "statechange", update);
+					effect.cleanup(remove);
+					update();
+				});
 				return watch.user.name;
 			},
 		});
@@ -108,7 +126,7 @@ export class Room {
 
 	// Offer a lone visitor a game, connecting to it only once they ask.
 	#runGame(relay: string, effect: Effect) {
-		if (!effect.get(Local.join) || effect.get(this.#declined)) return;
+		if (effect.get(this.#declined)) return;
 
 		whileAlone(effect, { origin: this.connection.origin, names: this.remotes.names }, (effect) => {
 			const asked = new Signal<Input | undefined>(undefined);
@@ -125,6 +143,9 @@ export class Room {
 		const game = new Game({ relay, video: this.space.canvas.visible, audio: this.space.sound.enabled });
 		let left: Promise<unknown> = Promise.resolve();
 		let started = false;
+
+		// Register before the child effect so its LIFO cleanup runs after the tile starts leaving.
+		effect.cleanup(() => void left.then(() => game.close()));
 
 		// The tile waits for the first frame, and gives way to the same line again if the demo goes down.
 		effect.run((effect) => {
@@ -151,12 +172,9 @@ export class Room {
 		effect.run((effect) => {
 			if (effect.get(game.input)) this.#played.set(true);
 		});
-
-		// Registered last, so the tile above has started leaving; its last frame shows until it's gone.
-		effect.cleanup(() => void left.then(() => game.close()));
 	}
 
-	#addRemote(path: Moq.Path.Valid): WatchBroadcast {
+	#addRemote(effect: Effect, path: Moq.Path.Valid): WatchBroadcast {
 		const watch = new WatchBroadcast({
 			connection: this.connection,
 			name: path,
@@ -168,9 +186,9 @@ export class Room {
 		for (const local of [this.local.camera, this.local.share]) {
 			const target = local.location.window;
 			const inbox = new Peers.Inbox(target);
-			watch.signals.cleanup(() => inbox.close());
+			effect.cleanup(() => inbox.close());
 
-			watch.signals.run((effect) => {
+			effect.run((effect) => {
 				const handle = effect.get(target.handle);
 				const movable = effect.get(target.movable);
 				const request = handle && movable ? effect.get(watch.location.peers.positions)?.[handle] : undefined;
@@ -186,5 +204,6 @@ export class Room {
 		this.#signals.close();
 		this.remotes.close();
 		this.space.close();
+		this.suspended.set(new Set());
 	}
 }
