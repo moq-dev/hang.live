@@ -71,7 +71,10 @@ function RoomNav() {
 				<span class="icon-[mdi--share-variant]" />
 			</button>
 			{/* Mounted even while empty, since a screen reader only announces changes to a region it already knows. */}
-			<span role="status" class="absolute top-full right-0 w-max max-w-[calc(100vw-2rem)] px-2 text-sm text-right">
+			<span
+				role="status"
+				class="absolute top-full right-0 w-max max-w-[calc(100vw-2rem)] px-2 text-sm text-right"
+			>
 				{copied() === "copied"
 					? "Copied to clipboard"
 					: copied() === "failed"
