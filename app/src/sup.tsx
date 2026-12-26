@@ -1,9 +1,8 @@
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
-import { createEffect, createMemo, createSelector, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
+import { createEffect, createSelector, createSignal, For, Match, onCleanup, Show, Switch } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import * as Api from "./api";
-import { Badge } from "./components/badge";
 import Gradient from "./components/gradient";
 import Profile from "./components/profile";
 import { Controls } from "./controls";
@@ -112,14 +111,7 @@ function App(props: {
 	element.classList.add("touch-none");
 	onCleanup(() => element.classList.remove("touch-none"));
 
-	// Badge how many others are here, counting each participant once however many tiles they share.
 	const names = solid(room.remotes.names);
-	const participants = createMemo(() => names().size);
-	const badge = new Badge();
-	createEffect(() => badge.set(participants()));
-
-	// Clear badge when leaving the room
-	onCleanup(() => badge.close());
 
 	return (
 		<AppLayout connection={room.connection}>
