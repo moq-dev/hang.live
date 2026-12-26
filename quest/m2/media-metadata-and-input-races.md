@@ -29,6 +29,5 @@ Implementation guidance:
 
 ## Related
 
-- [Fix departing-tile teardown, gesture retention, and Room.close() lifecycle races](/quest/m2/space-tile-teardown-and-gesture-races.md)
 - [Surface silent tile codec/stall failures and actionable capture/hot-swap errors](/quest/m2/tile-media-recovery-and-errors.md)
 - [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md)

@@ -21,6 +21,7 @@ function tile<S extends Tile["source"]>(source: S, x: number, y: number, positio
 	return {
 		bounds: new Signal(new Bounds(Vector.create(x, y), Vector.create(200, 200))),
 		position: new Signal(position),
+		heldFrom: new Signal<Position | undefined>(undefined),
 		dragPoint: new Signal(Vector.create(0.5, 0.5)),
 		zoomCenter: new Signal(Vector.create(0.5, 0.5)),
 		deform: new Deform(),
@@ -304,4 +305,16 @@ test("a stray touch move leaves a tile the mouse holds alone", () => {
 	expect(r.gesture.touchMove([finger(1, 700, 700)])).toBe(false);
 	expect(r.gesture.dragging).toBe(peer);
 	expect(peer.position.peek()).toMatchObject({ x: -0.4, y: -0.4 });
+});
+
+test("dropping a departing tile ends its gesture without publishing", () => {
+	const peer = remote("a", 0, 0);
+	const r = room(peer);
+
+	r.gesture.down(at(100, 100));
+	r.gesture.move(at(700, 700));
+	expect(r.gesture.drop(peer)).toBe(true);
+	expect(r.gesture.dragging).toBeUndefined();
+	expect(r.moves.peek()).toBeUndefined();
+	expect(r.gesture.drop(peer)).toBe(false);
 });
