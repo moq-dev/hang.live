@@ -4,9 +4,12 @@
 
 Demonstrate what Media over QUIC makes easy that WebRTC and HLS struggle with
 (real-time transport and media telemetry, external OBS/CLI interoperability,
-synchronized on-demand captions, datagram-driven spatial interactivity) while
-migrating Hang onto public `@moq/*` APIs so third-party apps can follow the same
-patterns without copying internal plumbing.
+instant -30s relay-cache time-travel and local clips, zero-mode-switch
+town-hall scaling with per-viewer latency budgets, per-viewer quality and QUIC
+priority overrides, synchronized on-demand captions, and datagram-driven
+spatial interactivity) while migrating Hang onto public `@moq/*` APIs so
+third-party apps can follow the same patterns without copying internal
+plumbing.
 
 ## Plan
 
