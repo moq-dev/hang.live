@@ -12,6 +12,13 @@ interface LocalProps {
 	identity?: Signal<Moq.Path.Valid> | Moq.Path.Valid;
 }
 
+/** The capture track behind a source, unless it carries media decoded elsewhere. */
+function captured(source: Publish.Video.Source | Publish.Audio.Source | undefined): MediaStreamTrack | undefined {
+	if (!source) return undefined;
+	if ("track" in source) return source.track;
+	return "muted" in source ? source : undefined;
+}
+
 /**
  * Local camera and screen, wrapping `@moq/room` Local and adding hang.live
  * location/chat catalog extras plus the spatial renderer's source shape.
@@ -22,6 +29,11 @@ export class Local {
 
 	readonly camera: HangLocalSource;
 	readonly share: HangLocalSource;
+
+	/** Whether the OS or hardware, such as a privacy shutter, withholds the live camera's picture. */
+	readonly cameraMuted: Getter<boolean>;
+	/** Whether the OS or hardware, such as a headset's button, withholds the live microphone's sound. */
+	readonly microphoneMuted: Getter<boolean>;
 
 	#signals = new Effect();
 
@@ -43,15 +55,22 @@ export class Local {
 		this.#signals.cleanup(() => this.core.close());
 		this.#signals.run((effect) => {
 			this.webcam.device.preferred.set(effect.get(Settings.camera.device));
+		});
+		this.#signals.run((effect) => {
 			// Pin the resolved OS default for the mic so capture matches the user's default input.
-			// An explicit choice still wins, and an unresolvable default stays browser-managed.
-			this.microphone.device.preferred.set(
-				effect.get(Settings.microphone.device) ?? effect.get(this.microphone.device.out.default),
-			);
+			// An explicit choice still wins unless it is unplugged, staying saved so replugging it brings it back.
+			// An unresolvable default stays browser-managed.
+			const { available, default: fallback } = this.microphone.device.out;
+			const saved = effect.get(Settings.microphone.device);
+			const unplugged = effect.get(available)?.every((device) => device.deviceId !== saved);
+			this.microphone.device.preferred.set(saved && !unplugged ? saved : effect.get(fallback));
 		});
 		this.#signals.run((effect) => {
 			this.core.microphone.volume.set(effect.get(Settings.microphone.gain));
 		});
+
+		this.cameraMuted = this.#muted((effect) => effect.get(this.webcam.out.source)?.video);
+		this.microphoneMuted = this.#muted((effect) => effect.get(this.microphone.out.source)?.audio);
 
 		this.camera = new HangLocalSource({
 			connection: props.connection,
@@ -114,6 +133,20 @@ export class Local {
 
 	get screen() {
 		return this.core.screen.source;
+	}
+
+	// Whether the track behind a source is muted from outside the page, and false without one.
+	#muted(source: (effect: Effect) => Publish.Video.Source | Publish.Audio.Source | undefined): Getter<boolean> {
+		const muted = new Signal(false);
+		this.#signals.run((effect) => {
+			const track = captured(source(effect));
+			if (!track) return;
+			const update = () => muted.set(track.muted);
+			effect.event(track, "mute", update);
+			effect.event(track, "unmute", update);
+			effect.set(muted, track.muted, false);
+		});
+		return muted;
 	}
 
 	close() {

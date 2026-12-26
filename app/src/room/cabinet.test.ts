@@ -5,10 +5,11 @@ import { Cabinet, direction } from "./cabinet";
 import type { Button, Game, Input } from "./game";
 import { Vector } from "./geometry";
 
-const HOME = { x: 0.2, y: 0.1, z: 1, s: 1 };
+const HOME = { x: 0.2, y: 0.1, s: 1 };
 
 let input: Signal<Input | undefined>;
 let position: Signal<typeof HOME>;
+let z: Signal<number>;
 let viewport: Signal<Vector>;
 let held: Set<Button>;
 let closed: number;
@@ -21,6 +22,7 @@ const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 beforeEach(async () => {
 	input = new Signal<Input | undefined>(undefined);
 	position = new Signal(HOME);
+	z = new Signal(1);
 	viewport = new Signal(Vector.create(400, 800));
 	held = new Set();
 	closed = 0;
@@ -36,6 +38,7 @@ beforeEach(async () => {
 	const tile = {
 		source,
 		position,
+		z,
 		scale: new Signal(0.5),
 		canvas: { viewport },
 		video: { targetSize: new Signal(Vector.create(480, 432)) },
@@ -124,11 +127,13 @@ test("playing by touch enlarges the tile, then puts it back unless it was moved"
 
 	input.set("touch");
 	await settle();
-	// A tap moves the tile too, so it still shrinks.
-	position.update((prev) => ({ ...prev, x: -0.3, y: 0.3, z: 2 }));
+	// A tap moves and raises the tile too, so it still shrinks.
+	position.update((prev) => ({ ...prev, x: -0.3, y: 0.3 }));
+	z.set(2);
 	input.set(undefined);
 	await settle();
-	expect(position.peek()).toEqual({ x: -0.3, y: 0.3, z: 2, s: HOME.s });
+	expect(position.peek()).toEqual({ x: -0.3, y: 0.3, s: HOME.s });
+	expect(z.peek()).toBe(2);
 
 	input.set("touch");
 	await settle();

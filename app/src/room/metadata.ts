@@ -35,11 +35,10 @@ const LIVE_REPEAT = Clock.Duration.millis(250);
 /** How long a viewer keeps the last live state without hearing from its sender. */
 export const LIVE_EXPIRY = Clock.Duration.millis(1000);
 
-/** A window's placement: x and y in room coordinates, z order, and scale `s`. */
+/** A window's placement: x and y in room coordinates, and scale `s`. */
 export type Position = {
 	x?: number;
 	y?: number;
-	z?: number;
 	s?: number;
 };
 

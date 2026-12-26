@@ -259,7 +259,7 @@ export class Space {
 
 		// Put new broadcasts on top of the stack.
 		// NOTE: This is not sent over the network.
-		this.#stack.push(broadcast.position);
+		this.#stack.push(broadcast.z);
 
 		const debug = new Debug(broadcast);
 		broadcast.signals.cleanup(() => debug.close());
@@ -276,7 +276,7 @@ export class Space {
 		// Resort the broadcasts when the z-index changes.
 		broadcast.signals.run((effect) => {
 			// Get our z-index so we resort when it changes.
-			const z = effect.get(broadcast.position).z;
+			const z = effect.get(broadcast.z);
 			if (z > this.#stack.top) {
 				// Save the higher z-index so we can use it for new broadcasts.
 				this.#stack.top = z;
@@ -286,7 +286,7 @@ export class Space {
 			this.ordered.mutate((ordered) =>
 				ordered.sort(
 					// Peek at the other broadcasts' z-index to avoid re-sorting every time.
-					(a, b) => a.position.peek().z - b.position.peek().z,
+					(a, b) => a.z.peek() - b.z.peek(),
 				),
 			);
 		});
@@ -297,7 +297,7 @@ export class Space {
 				if (!effect.get(source.enabled)) return;
 				if (!effect.get(source.video.source) && !effect.get(source.audio.source)) return;
 
-				this.#stack.push(broadcast.position);
+				this.#stack.push(broadcast.z);
 			});
 		}
 
@@ -305,7 +305,7 @@ export class Space {
 			const message = effect.get(broadcast.source.chat.message.latest);
 			if (!message) return;
 
-			this.#stack.push(broadcast.position);
+			this.#stack.push(broadcast.z);
 		});
 
 		this.#runHeld(broadcast);
@@ -433,7 +433,6 @@ export class Space {
 				if (!broadcast.visible.peek() || !broadcast.heldFrom.peek()) return;
 				broadcast.heldFrom.set(undefined);
 				const placed = broadcast.source.location.window.position.peek();
-				// The stacking order stays local.
 				broadcast.position.update((prev) => ({
 					...prev,
 					x: placed?.x ?? from.x ?? prev.x,

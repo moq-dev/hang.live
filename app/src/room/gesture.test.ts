@@ -21,6 +21,7 @@ function tile<S extends Tile["source"]>(source: S, x: number, y: number, positio
 	return {
 		bounds: new Signal(new Bounds(Vector.create(x, y), Vector.create(200, 200))),
 		position: new Signal(position),
+		z: new Signal(1),
 		heldFrom: new Signal<Position | undefined>(undefined),
 		dragPoint: new Signal(Vector.create(0.5, 0.5)),
 		zoomCenter: new Signal(Vector.create(0.5, 0.5)),
@@ -30,7 +31,7 @@ function tile<S extends Tile["source"]>(source: S, x: number, y: number, positio
 	};
 }
 
-const place = (x: number, y: number, s = 1): Required<Position> => ({ x, y, z: 1, s });
+const place = (x: number, y: number, s = 1): Required<Position> => ({ x, y, s });
 
 // A peer's tile at `x, y` that accepts moves at `handle` and echoes their IDs.
 function remote(handle: string, x: number, y: number, position?: Required<Position>): Tile & { source: Remote } {
@@ -154,9 +155,10 @@ test("a rejected move keeps the tile's current stacking order", () => {
 	r.gesture.up();
 
 	// The tile was raised locally after its home was remembered.
-	peer.position.update((prev) => ({ ...prev, z: 9 }));
+	peer.z.set(9);
 	lock(r, peer);
-	expect(peer.position.peek()).toEqual({ ...place(-0.4, -0.4), z: 9 });
+	expect(peer.position.peek()).toEqual(place(-0.4, -0.4));
+	expect(peer.z.peek()).toBe(9);
 });
 
 test("a lock with no move pending leaves the tile alone", () => {
