@@ -14,7 +14,6 @@ import type { GLContext } from "./gl/context";
 import type { HangLocalSource } from "./local";
 import { LIVE_EXPIRY, type Point, type Position } from "./metadata";
 import * as Physics from "./physics";
-import type { Sound } from "./sound";
 
 // Whether names show as on the profile page.
 type SpaceProps = {
@@ -36,7 +35,6 @@ export class Space {
 	#rip: Broadcast[] = [];
 
 	canvas: Canvas;
-	sound: Sound;
 	profile: boolean;
 
 	#hovering: Broadcast | undefined = undefined;
@@ -56,9 +54,8 @@ export class Space {
 
 	#signals = new Effect();
 
-	constructor(canvas: Canvas, sound: Sound, props?: SpaceProps) {
+	constructor(canvas: Canvas, props?: SpaceProps) {
 		this.canvas = canvas;
-		this.sound = sound;
 		this.profile = props?.profile ?? false;
 		this.#gesture = new Gesture.Gesture({
 			ordered: this.ordered,
@@ -263,7 +260,6 @@ export class Space {
 			path: id,
 			source,
 			canvas: this.canvas,
-			sound: this.sound,
 			scale: this.#scale,
 		});
 

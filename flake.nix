@@ -60,7 +60,6 @@
               nodejs_24
               # moq's libav build, run by `just install`, takes its file lock through python3.
               python3
-              git-lfs
               moq.packages.${system}.moq-relay
               moq.packages.${system}.moq
             ];

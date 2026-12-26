@@ -8,7 +8,6 @@ import type { Input } from "./game";
 import { Bounds, Vector } from "./geometry";
 import { Local } from "./local";
 import { chatFields, LIVE_EXPIRY, locationFields } from "./metadata";
-import type { Sound } from "./sound";
 
 // Track the actual edges each tile attaches to a source, including the output gain.
 class Node {
@@ -68,10 +67,9 @@ beforeEach(async () => {
 	element.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 1000);
 	canvas = new Canvas(element);
 	canvas.viewport.set(Vector.create(1000, 1000));
-	const sound = { enabled: new Signal(false), context: {}, gain: new Gain() } as unknown as Sound;
 	const local = new Local({ connection, identity: Moq.Path.from("me") });
 	Local.join.set(true);
-	room = new Room({ connection, local, canvas, sound, demo: "https://demo.invalid" });
+	room = new Room({ connection, local, canvas, demo: "https://demo.invalid" });
 	await settle();
 });
 

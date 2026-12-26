@@ -27,14 +27,16 @@ function words(list: string): string[] {
 	return list.trim().split(/\s+/);
 }
 
-function pick(list: string[]): string {
+function pick(list: readonly string[]): string {
 	return list[Math.floor(Math.random() * list.length)];
 }
 
-// One of the app's bundled default avatars.
+// The avatars the app bundles, in `app/public/avatar/`.
+export const AVATARS: readonly string[] = Array.from({ length: 12 }, (_, i) => `/avatar/${i + 1}.svg`);
+
+// One of the app's bundled avatars.
 export function randomAvatar(): string {
-	const index = Math.floor(Math.random() * 50) + 1;
-	return `/avatar/${index}.svg`;
+	return pick(AVATARS);
 }
 
 // A random two-word display name, such as "Brave Otter".

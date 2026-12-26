@@ -19,8 +19,6 @@ import { wakes } from "./util/wake";
 
 import "@moq/watch/support/element";
 import "@moq/publish/support/element";
-import { Sound } from "./room/sound";
-import Settings from "./settings";
 
 // The room page: a preview before joining, then the canvas and controls. Mount a fresh one per room.
 export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
@@ -30,9 +28,6 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	const tokens = new Signal<readonly string[]>([]);
 	const connection = new Moq.Connection({ enabled: true, tokens });
 	onCleanup(() => connection.close());
-
-	const sound = new Sound({ enabled: Settings.audio.enabled });
-	onCleanup(() => sound.close());
 
 	// Create the local broadcasts (camera and screen)
 	const local = new Local({ connection });
@@ -73,14 +68,13 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 				<Preview
 					room={props.room}
 					local={local}
-					sound={sound}
 					connection={connection}
 					state={state()}
 					retry={() => setAttempt((n) => n + 1)}
 				/>
 			}
 		>
-			<App connection={connection} canvas={props.canvas} room={props.room} sound={sound} local={local} />
+			<App connection={connection} canvas={props.canvas} room={props.room} local={local} />
 		</Show>
 	);
 }
@@ -95,18 +89,11 @@ function WebGLUnsupported(): JSX.Element {
 	);
 }
 
-function App(props: {
-	connection: Moq.Connection;
-	canvas: Canvas;
-	sound: Sound;
-	room: string;
-	local: Local;
-}): JSX.Element {
+function App(props: { connection: Moq.Connection; canvas: Canvas; room: string; local: Local }): JSX.Element {
 	const room = new Room({
 		// name: props.room,
 		canvas: props.canvas,
 		local: props.local,
-		sound: props.sound,
 		connection: props.connection,
 		demo: DEMO,
 	});
@@ -135,7 +122,6 @@ function App(props: {
 function Preview(props: {
 	room: string;
 	local: Local;
-	sound: Sound;
 	connection: Moq.Connection;
 	state: State;
 	retry: () => void;
@@ -195,7 +181,7 @@ function Preview(props: {
 				<div class="flex-1 min-w-[300px] grow space-y-6">
 					<Show when={status("connected")} fallback={<div class="text-center text-gray-400">Loading...</div>}>
 						<div class="rounded-2xl border border-gray-800 p-6">
-							<Profile local={props.local} sound={props.sound} />
+							<Profile local={props.local} />
 						</div>
 					</Show>
 				</div>

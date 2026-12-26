@@ -1,20 +1,11 @@
-import { afterAll, beforeAll, expect, mock, spyOn, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
 import * as Api from "./api";
 import type { Canvas } from "./room/canvas";
 import { Local } from "./room/local";
 import Settings from "./settings";
-
-// The tests have no Web Audio, and the preview never plays a sound.
-const sound = await import("./room/sound");
-mock.module("./room/sound", () => ({
-	...sound,
-	Sound: class {
-		close() {}
-	},
-}));
-const { Sup } = await import("./sup");
+import { Sup } from "./sup";
 
 // The Worker never answers, so the page stays on its preview and dials nothing.
 const join = spyOn(Api, "join").mockImplementation(() => new Promise(() => {}));

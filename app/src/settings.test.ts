@@ -8,7 +8,7 @@ localStorage.setItem("settings.oauth.token", "jwt");
 localStorage.setItem("settings.oauth.verifier", "verifier");
 localStorage.setItem("settings.account.guest", "a.b.c");
 localStorage.setItem("settings.account.name", "Alice");
-localStorage.setItem("settings.account.avatar", "https://public.hang.live/avatar/uploaded.png");
+localStorage.setItem("settings.account.avatar", "/avatar/13.svg");
 
 const { default: Settings } = await import("./settings");
 
@@ -25,7 +25,7 @@ test("credentials from builds with accounts are dropped while the profile and pr
 	expect(localStorage.getItem("settings.debug.tracks")).toBe("true");
 });
 
-test("an avatar peers would not load becomes a bundled one", () => {
-	expect(Settings.account.avatar.peek()).toMatch(/^\/avatar\/\d+\.svg$/);
+test("an avatar this build no longer bundles becomes a bundled one", () => {
+	expect(Settings.account.avatar.peek()).toMatch(/^\/avatar\/(?:[1-9]|1[0-2])\.svg$/);
 	expect(localStorage.getItem("settings.account.avatar")).toBe(Settings.account.avatar.peek() ?? "");
 });

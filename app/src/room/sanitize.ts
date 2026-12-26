@@ -1,17 +1,14 @@
-// Whether an avatar URL may be loaded: only from the app itself, which bundles the defaults. Any other host
-// would learn every viewer's IP.
-export function avatar(url: string, app: string): boolean {
-	try {
-		// Relative paths resolve against the app, as an <img> would.
-		return new URL(url, app).origin === new URL(app).origin;
-	} catch {
-		return false;
-	}
+import { AVATARS } from "../random";
+
+// Whether an avatar URL may be loaded: only one this build bundles. Another host would learn every viewer's IP, and
+// earlier builds bundled more avatars, which would no longer load.
+export function avatar(url: string): boolean {
+	return AVATARS.includes(url);
 }
 
 // A peer's avatar URL when this build may load it, otherwise undefined.
 export function peerAvatar(url: string | undefined): string | undefined {
-	return url && avatar(url, location.href) ? url : undefined;
+	return url && avatar(url) ? url : undefined;
 }
 
 // A hex color, a named color, or a color function whose arguments hold no nested function. Anything else,
