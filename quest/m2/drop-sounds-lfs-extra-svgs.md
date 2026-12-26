@@ -12,13 +12,13 @@ Decided 2026-12-24 (maintainer, `/quest-plan`):
 
 Implementation guidance:
 - Delete `app/src/room/sound.ts`, `app/src/room/sound.test.ts`, and `app/public/notification/*.opus`. Remove `PannedSound` mixing from `app/src/room/audio.ts` (each tile's `AnalyserNode` now reads only its own broadcast `AudioNode`), and remove `sound` plumbing from `app/src/sup.tsx`, `app/src/components/profile.tsx` (if still present), `app/src/room/{index,space,broadcast}.ts`, and `app/test/room.tsx` (deleting the `Sound.prototype.load` stub).
-- Un-track `app/public/image/icon-default-128px.png` from Git LFS and commit its real 9 KB PNG bytes directly in git. Remove LFS rules from `.gitattributes`, delete the broken brace-expansion `app/public/avatar/.gitattributes` and `app/public/image/.gitattributes`, remove `git-lfs` from `flake.nix`, remove `lfs: true` from `.github/workflows/deploy.yml`, remove `just app lfs` from `justfile` and `app/justfile`, and update `README.md` / `CONTRIBUTING.md`. Before landing, verify `https://hang.live/commit.txt` has already deployed [drop the smoke test's select.opus decode check](/quest/m2/drop-smoke-sound-check.md) so `just ship`'s live-commit smoke no longer fetches `/notification/select.opus`.
+- Un-track `app/public/image/icon-default-128px.png` from Git LFS and commit its real 9 KB PNG bytes directly in git. Remove LFS rules from `.gitattributes`, delete the broken brace-expansion `app/public/avatar/.gitattributes` and `app/public/image/.gitattributes`, remove `git-lfs` from `flake.nix`, remove `lfs: true` from `.github/workflows/deploy.yml`, remove `just app lfs` from `justfile` and `app/justfile`, and update `README.md` / `CONTRIBUTING.md`.
 - Simplify `app/src/layout/logo.tsx` to render static `/image/hang/0.svg` alongside `/image/live/0.svg` or `/image/offline/0.svg` (deleting the hover cycler and the other 24 SVGs under `app/public/image/{hang,live,offline}/`).
 - Keep 12 avatars (`app/public/avatar/1.svg`–`12.svg`), delete `13.svg`–`50.svg`, update `randomAvatar()` in `app/src/random.ts` to pick `1..12`, and tighten `Sanitize.avatar` (`app/src/room/sanitize.ts`) to accept only `/avatar/(1..12).svg` so returning visitors' saved `localStorage` paths (`settings.tsx`) and peers on older tabs during deploy cutover gracefully fall back to a bundled `1..12` avatar instead of 404ing. Update `app/src/room/sanitize.test.ts` and `app/src/settings.test.ts`.
 
-## Required
+## Waiting
 
-- [Drop the smoke test's select.opus decode check](/quest/m2/drop-smoke-sound-check.md) - must land and deploy to `hang.live` first so `just ship`'s live-commit smoke stops fetching `/notification/select.opus`
+- moq-dev/hang.live: https://github.com/moq-dev/hang.live/pull/257 is live, so `just ship`'s live-commit smoke no longer fetches `/notification/select.opus`; check that the commit `https://hang.live/commit.txt` names contains it
 
 ## Related
 
