@@ -11,6 +11,7 @@ import { Name } from "./name";
 import { Deform } from "./physics";
 import type { Sound } from "./sound";
 import { Video } from "./video";
+import { Volume } from "./volume";
 import { WatchBroadcast } from "./watch";
 
 // Anything a tile can show: a remote broadcast, one of ours, or the game that keeps a lone visitor company.
@@ -44,6 +45,8 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 	video: Video;
 	chat: Chat;
 	name: Name;
+	/** The volume control, on remote tiles only. */
+	volume?: Volume;
 
 	// The current chat message, if any.
 	message = new Signal<HTMLElement | undefined>(undefined);
@@ -118,7 +121,10 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 		this.signals.run(this.#runLocation.bind(this));
 		this.signals.run(this.#runChat.bind(this));
-		if (this.source instanceof WatchBroadcast) this.signals.run(this.#runTarget.bind(this, this.source));
+		if (this.source instanceof WatchBroadcast) {
+			this.signals.run(this.#runTarget.bind(this, this.source));
+			this.volume = new Volume(this, this.source);
+		}
 	}
 
 	// Load the broadcaster's position from the network.
@@ -292,6 +298,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		this.audio.close();
 		this.chat.close();
 		this.name.close();
+		this.volume?.close();
 
 		// NOTE: Don't close the source broadcast; we need it for the local preview.
 		// this.source.close();
