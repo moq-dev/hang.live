@@ -77,3 +77,10 @@ test("closing stops repaints, even during a rest", async () => {
 	await clock.advance(Clock.Duration.secs(1));
 	expect(due).toBeUndefined();
 });
+
+test("a long pause caps the rest before rendering resumes", async () => {
+	animate(effect, () => {});
+	await repaint(Clock.Duration.millis(55));
+	// The slow repaint's rest is measured after a suspended event loop wakes up.
+	expect(await repaint(Clock.Duration.secs(60))).toBe(1000);
+});
