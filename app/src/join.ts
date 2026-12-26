@@ -11,7 +11,7 @@ export type State = { kind: "pending" } | { kind: "granted" } | { kind: "failed"
 
 /** What a join drives: the room connection, the tokens it presents, and the identity we publish as. */
 interface JoinProps {
-	connection: Pick<Moq.Connection, "url" | "status" | "retry">;
+	connection: Pick<Moq.Connection, "url" | "status" | "error" | "retry">;
 	tokens: Signal<readonly string[]>;
 	identity: Signal<Moq.Path.Valid>;
 }
@@ -24,7 +24,7 @@ export class Join {
 	#props: JoinProps;
 	#state = new Signal<State>({ kind: "pending" });
 
-	/** The active attempt's state. A grant outlives a dial that gives up, so retry that on the connection. */
+	/** The active attempt's state. A grant outlives a dial that gives up, which {@link retry} repeats. */
 	readonly state: Getter<State> = this.#state;
 
 	constructor(props: JoinProps) {
@@ -47,6 +47,15 @@ export class Join {
 			console.error("Failed to join room", err);
 			this.#state.set({ kind: "failed", error: err instanceof Error ? err : new Error(String(err)) });
 		});
+	}
+
+	/** Dial again with the grant already held, or call `rejoin` to {@link start} afresh when that can't help. */
+	retry(rejoin: () => void): void {
+		const { connection } = this.#props;
+		// A relay that left by naming a host we won't follow is one MoQ never redials until the URL is set anew.
+		const refused = connection.error.peek() instanceof Moq.Errors.RefusedRedirect;
+		if (this.#state.peek().kind === "failed" || refused) rejoin();
+		else connection.retry();
 	}
 
 	async #run(sign: () => Promise<Grant>, signal: AbortSignal): Promise<void> {

@@ -57,6 +57,8 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 		join.start(() => Api.join(room, abort.signal), abort.signal);
 	});
 
+	const retry = () => join.retry(() => setAttempt((n) => n + 1));
+
 	const state = solid(join.state);
 	// Create sets `Local.join` before the grant, so the room opens only once one is held.
 	const publish = solid(local.camera.enabled);
@@ -71,11 +73,18 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 					sound={sound}
 					connection={connection}
 					state={state()}
-					rejoin={() => setAttempt((n) => n + 1)}
+					retry={retry}
 				/>
 			}
 		>
-			<App connection={connection} canvas={props.canvas} room={props.room} sound={sound} local={local} />
+			<App
+				connection={connection}
+				retry={retry}
+				canvas={props.canvas}
+				room={props.room}
+				sound={sound}
+				local={local}
+			/>
 		</Show>
 	);
 }
@@ -92,6 +101,7 @@ function WebGLUnsupported(): JSX.Element {
 
 function App(props: {
 	connection: Moq.Connection;
+	retry: () => void;
 	canvas: Canvas;
 	sound: Sound;
 	room: string;
@@ -123,7 +133,7 @@ function App(props: {
 	onCleanup(() => badge.close());
 
 	return (
-		<AppLayout connection={room.connection}>
+		<AppLayout connection={room.connection} retry={props.retry}>
 			{/* The canvas draws the peers, so list them for screen readers. WebKit drops a list's role without a marker. */}
 			<ul class="sr-only list-disc" aria-label="Others in this hang">
 				{/* Keyed by identity, so a rename updates its entry in place. */}
@@ -157,7 +167,7 @@ function Preview(props: {
 	sound: Sound;
 	connection: Moq.Connection;
 	state: State;
-	rejoin: () => void;
+	retry: () => void;
 }): JSX.Element {
 	const status = createSelector(solid(props.connection.status));
 	const stopped = solid(props.connection.error);
@@ -166,8 +176,6 @@ function Preview(props: {
 		return error && reason(error);
 	};
 	const ready = () => !!error() || (props.state.kind === "granted" && status("connected"));
-	// A grant already held only needs another dial.
-	const retry = () => (props.state.kind === "failed" ? props.rejoin() : props.connection.retry());
 
 	return (
 		<WebLayout>
@@ -185,7 +193,7 @@ function Preview(props: {
 						"opacity-50 cursor-not-allowed": !ready(),
 					}}
 					disabled={!ready()}
-					onClick={() => (error() ? retry() : Local.join.set(true))}
+					onClick={() => (error() ? props.retry() : Local.join.set(true))}
 					style={{
 						background: Gradient(),
 						"text-shadow": "0 0 2px rgba(0, 0, 0, 0.8)",

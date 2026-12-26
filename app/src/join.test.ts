@@ -19,6 +19,7 @@ function harness() {
 	const connection = {
 		url: new Signal<URL | undefined>(undefined),
 		status: new Signal<Moq.Connection.Status>("disconnected"),
+		error: new Signal<Error | undefined>(undefined),
 		retry: () => void retries.push(tokens.peek()),
 	};
 	const tokens = new Signal<readonly string[]>([]);
@@ -123,4 +124,29 @@ test("a renewed token wakes a connection waiting to redial, and only that", asyn
 	// With the new token already in place for the dial to present.
 	expect(retries).toEqual([["token-4"]]);
 	expect(join.state.peek()).toEqual({ kind: "granted" });
+});
+
+test("a retry redials with the grant held, and joins afresh only when that can't help", async () => {
+	const { connection, join, retries } = harness();
+	let rejoins = 0;
+	const rejoin = () => void rejoins++;
+	join.start(async () => grant("a"), new AbortController().signal);
+	await settle();
+
+	connection.error.set(new Error("connection closed"));
+	join.retry(rejoin);
+	expect({ retries, rejoins }).toEqual({ retries: [["a-token"]], rejoins: 0 });
+
+	// MoQ's own retry does nothing after this one.
+	connection.error.set(new Moq.Errors.RefusedRedirect("the GOAWAY redirect leaves the current host"));
+	join.retry(rejoin);
+	expect({ retries: retries.length, rejoins }).toEqual({ retries: 1, rejoins: 1 });
+
+	connection.error.set(undefined);
+	const refused = pending();
+	join.start(refused.sign, new AbortController().signal);
+	refused.reject(new Error("Forbidden"));
+	await settle();
+	join.retry(rejoin);
+	expect({ retries: retries.length, rejoins }).toEqual({ retries: 1, rejoins: 2 });
 });

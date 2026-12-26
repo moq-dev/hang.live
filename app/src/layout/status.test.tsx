@@ -35,7 +35,7 @@ beforeEach(() => {
 			<>
 				<Logo connection={connection} />
 				<StatusPill connection={connection} />
-				<StatusBanner connection={connection} />
+				<StatusBanner connection={connection} retry={() => connection.retry()} />
 			</>
 		),
 		root,

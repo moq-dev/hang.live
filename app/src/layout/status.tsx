@@ -130,13 +130,13 @@ export function StatusPill(props: { connection: Connection }): JSX.Element {
 	);
 }
 
-/** Says why the connection gave up, and dials again on request. */
-export function StatusBanner(props: { connection: Connection }): JSX.Element {
+/** Says why the connection gave up, and calls `retry` on request. */
+export function StatusBanner(props: { connection: Connection; retry: () => void }): JSX.Element {
 	const error = solid(props.connection.error);
 	return (
 		<Show when={error()}>
 			{(error) => (
-				<Banner action="Retry" onAction={() => props.connection.retry()}>
+				<Banner action="Retry" onAction={() => props.retry()}>
 					Couldn't connect to this hang: {reason(error())}
 				</Banner>
 			)}
