@@ -811,7 +811,7 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 	const [input, setInput] = createSignal<HTMLInputElement | undefined>(undefined);
 	const [message, setMessage] = createSignal("");
 
-	// Update typing status in preview
+	// Update typing status while composing
 	createEffect(() => {
 		const hasText = message().length > 0;
 		props.room.local.core.typing.set(hasText);

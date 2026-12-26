@@ -34,7 +34,7 @@ async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
 	return result;
 }
 
-// Opens `target`, the landing page or the room's join screen, as a guest with a known name.
+// Opens `target`, the landing page or a room, as a guest with a known name.
 async function open(browser: Playwright.Browser, name: string, target: URL): Promise<Playwright.Page> {
 	// SwiftShader draws the full-page canvas on the CPU every frame, so keep it small for a CI runner.
 	const page = await browser.newPage({ viewport: { width: 320, height: 240 } });
@@ -84,25 +84,19 @@ async function open(browser: Playwright.Browser, name: string, target: URL): Pro
 	return page;
 }
 
-// Starts the room from the landing page by name, then turns the camera on from the room's publish menu,
-// which the small viewport collapses.
-async function start(page: Playwright.Page): Promise<void> {
-	await page.getByRole("textbox", { name: "Room name", exact: true }).fill(room);
-	await page.getByRole("button", { name: "Join", exact: true }).click();
-	await page.waitForURL(url.href);
-	await page.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
+// Both entry paths start with capture off. The small viewport collapses the room's publish menu.
+async function enableCamera(page: Playwright.Page): Promise<void> {
 	await page.getByRole("button", { name: "Open publish menu", exact: true }).click();
+	for (const kind of ["camera", "microphone"]) {
+		if (
+			(await page.getByRole("switch", { name: `Toggle ${kind}`, exact: true }).getAttribute("aria-checked")) !==
+			"false"
+		) {
+			throw new Error(`${kind} was already enabled on entry`);
+		}
+	}
 	await page.getByRole("switch", { name: "Toggle camera", exact: true }).click();
 	await page.locator('[role="switch"][aria-label="Toggle camera"][data-state="live"]').waitFor();
-}
-
-// Turns the camera on from the join screen, then joins once the page reached the relay.
-async function join(page: Playwright.Page): Promise<void> {
-	await page.getByRole("switch", { name: "Toggle camera", exact: true }).click();
-	await page.locator('[role="switch"][aria-label="Toggle camera"][data-state="live"]').waitFor();
-	// The button stays disabled until the Worker granted a token and the relay connection is up.
-	await page.getByRole("button", { name: "Join", exact: true }).click();
-	await page.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
 }
 
 // Waits until the room's screen-reader list names `other` and nobody else.
@@ -137,7 +131,13 @@ console.info(`smoke: ${url.href}`);
 try {
 	const chromiumA = await step("launch A's Chromium", launch);
 	const a = await step("A opens the landing page", () => open(chromiumA, "Smoke A", new URL("/", origin)));
-	await step("A starts the room with its camera on", () => start(a));
+	await step("A starts the room and enables its camera", async () => {
+		await a.getByRole("textbox", { name: "Room name", exact: true }).fill(room);
+		await a.getByRole("button", { name: "Join", exact: true }).click();
+		await a.waitForURL(url.href);
+		await a.getByRole("textbox", { name: "Chat message", exact: true }).waitFor();
+		await enableCamera(a);
+	});
 	// The room plays this on joining only if its audio already runs, a race, so decode it directly:
 	// a deploy from a checkout without Git LFS content serves a pointer file in its place.
 	await step("the join sound decodes", () =>
@@ -150,14 +150,13 @@ try {
 	);
 	const chromiumB = await step("launch B's Chromium", launch);
 	const b = await step("B opens the room's link", () => open(chromiumB, "Smoke B", url));
-	await step("B's join screen lists A", async () => {
-		await b.getByRole("heading", { name: "Hanging Now (1)", exact: true }).waitFor();
-		await b.getByRole("main").getByText("Smoke A", { exact: true }).waitFor();
-	});
-	await step("B joins with its camera on", () => join(b));
-	await step("A and B each list the other by name", async () => {
+	await step("B enters the room directly", () =>
+		b.getByRole("textbox", { name: "Chat message", exact: true }).waitFor(),
+	);
+	await step("A and B each list the other by name before B interacts", async () => {
 		await Promise.all([lists(a, "Smoke B"), lists(b, "Smoke A")]);
 	});
+	await step("B enables its camera in the room", () => enableCamera(b));
 	console.info("smoke passed");
 } catch (error) {
 	console.error(`smoke failed at step "${current}" on ${url.href}`);

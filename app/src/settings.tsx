@@ -1,5 +1,5 @@
 import { Effect, Signal } from "@moq/signals";
-import { createSelector } from "solid-js";
+import { createSelector, Show } from "solid-js";
 import type { JSX } from "solid-js/jsx-runtime";
 import { randomAvatar, randomName } from "./random";
 import * as Sanitize from "./room/sanitize";
@@ -26,6 +26,12 @@ for (const key of ["settings.oauth.token", "settings.oauth.verifier", "settings.
 	localStorage.removeItem(key);
 }
 
+// Camera and microphone capture must be explicitly enabled in every room session, so old persisted choices no
+// longer take effect.
+for (const key of ["settings.camera.enabled", "settings.microphone.enabled"]) {
+	localStorage.removeItem(key);
+}
+
 // Without WebGPU, captions can't be transcribed here, so capture stays off and the stored choice is dropped.
 if (!supportsWebGPU()) localStorage.removeItem("settings.captions.capture");
 
@@ -43,7 +49,7 @@ const Settings = {
 
 	// Device states that persist across sessions
 	microphone: {
-		enabled: persisted("settings.microphone.enabled", (stored) => stored === "true"),
+		enabled: new Signal(false),
 		// Gain from the microphone's 0-200% slider; anything else, NaN included, resets to unity.
 		gain: persisted("settings.microphone.gain", (stored) => {
 			const gain = Number.parseFloat(stored ?? "1");
@@ -52,7 +58,7 @@ const Settings = {
 		device: persisted("settings.microphone.device", (stored) => stored ?? undefined),
 	},
 	camera: {
-		enabled: persisted("settings.camera.enabled", (stored) => stored === "true"),
+		enabled: new Signal(false),
 		device: persisted("settings.camera.device", (stored) => stored ?? undefined),
 	},
 
@@ -87,6 +93,8 @@ export default Settings;
 export function Modal(): JSX.Element {
 	const draggable = solid(Settings.draggable);
 	const devicePixelRatio = solid(Settings.render.scale);
+	const name = solid(Settings.account.name);
+	const avatar = solid(Settings.account.avatar);
 	const maxDevicePixelRatio = window.devicePixelRatio;
 
 	// Calculate available pixel ratio options (0.5x, 1x, 2x, 4x, 8x)
@@ -97,12 +105,56 @@ export function Modal(): JSX.Element {
 
 	const isSelectedRatio = createSelector(() => devicePixelRatio());
 
+	const rerollAvatar = () => {
+		const current = Settings.account.avatar.peek();
+		let next: string;
+		do next = randomAvatar();
+		while (next === current);
+		Settings.account.avatar.set(next);
+	};
+
+	const rerollName = () => {
+		const current = Settings.account.name.peek();
+		let next: string;
+		do next = randomName();
+		while (next === current);
+		Settings.account.name.set(next);
+	};
+
 	return (
 		<div class="flex flex-col gap-5">
 			{/* Title */}
 			<h3 class="text-white font-semibold mb-1 text-2xl underline decoration-link-hue underline-offset-2">
 				Advanced Settings
 			</h3>
+			{/* Guest profile */}
+			<div class="flex flex-wrap gap-4 items-center">
+				<div class="flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 flex-shrink-0 self-start">
+					<span class="icon-[mdi--account] text-lg text-white/70" />
+				</div>
+				<div class="flex flex-col gap-0.5 flex-grow min-w-32">
+					<span class="text-white/90 font-medium">Your profile</span>
+					<span class="text-xs text-white/50 truncate">{name() ?? "Guest"}</span>
+				</div>
+				<ShowAvatar src={avatar()} />
+				<button
+					type="button"
+					class="px-2 py-1.5 rounded-md text-xs text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+					onClick={rerollAvatar}
+					aria-label="Randomize avatar"
+				>
+					<span class="icon-[mdi--dice-multiple]" /> Avatar
+				</button>
+				<button
+					type="button"
+					class="px-2 py-1.5 rounded-md text-xs text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+					onClick={rerollName}
+					aria-label="Randomize name"
+				>
+					<span class="icon-[mdi--dice-multiple]" /> Name
+				</button>
+			</div>
+			<div class="h-px bg-white/10" />
 			{/* Device Pixel Ratio */}
 			<div class="flex flex-wrap gap-4">
 				<div class="flex items-center justify-center w-8 h-8 rounded-lg bg-white/5 flex-shrink-0 self-start">
@@ -145,6 +197,16 @@ export function Modal(): JSX.Element {
 					class="cursor-pointer accent-blue-500 group-hover:accent-blue-400 transition-colors w-18"
 				/>
 			</div>
+		</div>
+	);
+}
+
+function ShowAvatar(props: { src: string | undefined }): JSX.Element {
+	return (
+		<div class="w-8 h-8 rounded-lg overflow-hidden bg-white/10 flex-shrink-0" title="Current avatar">
+			<Show when={props.src} fallback={<span class="icon-[mdi--account] text-white/50" />}>
+				{(src) => <img src={src()} alt="Current avatar" class="w-full h-full object-cover" />}
+			</Show>
 		</div>
 	);
 }

@@ -23,8 +23,6 @@ export class Local {
 	readonly camera: HangLocalSource;
 	readonly share: HangLocalSource;
 
-	static join = new Signal<boolean>(false);
-
 	#signals = new Effect();
 
 	constructor(props: LocalProps) {
@@ -34,7 +32,7 @@ export class Local {
 			origin: props.connection.origin,
 			bandwidth: props.connection.allocator,
 			identity: this.identity,
-			enabled: Local.join,
+			enabled: true,
 			camera: { enabled: Settings.camera.enabled },
 			microphone: { enabled: Settings.microphone.enabled },
 			user: {

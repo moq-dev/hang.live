@@ -1,7 +1,6 @@
 import { useNavigate } from "@solidjs/router";
 import { createMemo, createSignal, type JSX, Match, onCleanup, Switch } from "solid-js";
 import * as Protocol from "../protocol";
-import { Local } from "../room/local";
 import * as Random from "../util/random";
 import Dialog from "./dialog";
 import Gradient from "./gradient";
@@ -40,7 +39,6 @@ export default function Create(): JSX.Element {
 
 		const name = roomName();
 		if (name && Protocol.isValidRoom(name)) {
-			Local.join.set(true);
 			navigate(`/@${name}`);
 		}
 	};
