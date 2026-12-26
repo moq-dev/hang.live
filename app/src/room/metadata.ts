@@ -547,7 +547,7 @@ const WINDOW_GAPS: Moq.StreamCode[] = [
  *
  * Reads frames rather than `Chat.Consumer` events: a late joiner's first frame restates up to ten
  * seconds of history, as does a frame after a delivery gap, and only its newest record may show,
- * or superseded messages would flash and chime again.
+ * or superseded messages would flash again.
  */
 function subscribeMessages(
 	broadcast: Moq.Broadcast.Consumer,
