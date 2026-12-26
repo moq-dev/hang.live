@@ -4,6 +4,7 @@ import * as Process from "node:process";
 import * as Util from "node:util";
 import * as Playwright from "playwright";
 import * as Vite from "vite";
+import { chromiumEnvironment } from "./chromium.ts";
 import { isRenderError } from "./console.ts";
 import type { Progress } from "./media.tsx";
 
@@ -22,6 +23,16 @@ Test.test("relay readiness accepts terminal styling in CI logs", () => {
 		.replace("kind=", "\u001b[3mkind\u001b[0m\u001b[2m=\u001b[0m");
 	Test.expect(relayAddress(colored)).toBe("127.0.0.1:60669");
 	Test.expect(relayAddress('listening addr=127.0.0.1:444 kind="quic"')).toBeUndefined();
+});
+
+Test.test("Chromium's Linux socket path must fit in 107 bytes", () => {
+	// Chromium appends 45 bytes to TMPDIR.
+	const fits = "/".padEnd(62, "x");
+	Test.expect(chromiumEnvironment({ TMPDIR: fits }, "linux").TMPDIR).toBe(fits);
+	Test.expect(chromiumEnvironment({ TMPDIR: `${fits}/` }, "linux").TMPDIR).toBe(`${fits}/`);
+	Test.expect(chromiumEnvironment({ TMPDIR: `${fits}x` }, "linux").TMPDIR).toBe("/tmp");
+	Test.expect(chromiumEnvironment({ TMPDIR: `${fits.slice(0, -1)}é` }, "linux").TMPDIR).toBe("/tmp");
+	Test.expect(chromiumEnvironment({ TMPDIR: `${fits}x` }, "darwin").TMPDIR).toBe(`${fits}x`);
 });
 
 // One relay and one Vite server for every browser test.
@@ -101,7 +112,7 @@ const FAKE_MEDIA = [
 ];
 
 function launch(args: string[]): Promise<Playwright.Browser> {
-	return Playwright.chromium.launch({ channel: "chromium", headless: true, args });
+	return Playwright.chromium.launch({ channel: "chromium", headless: true, args, env: chromiumEnvironment() });
 }
 
 Test.test(
