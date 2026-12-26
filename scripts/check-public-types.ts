@@ -36,8 +36,6 @@ for (let dir = queue.pop(); dir; dir = queue.pop()) {
 
 // Emit into each package's own ignored dist/, as its release build does, so its declarations still resolve its own
 // dependencies. A package without a build config is a tool or already ships written declarations.
-// @moq/msf names the types of bun without declaring them, so look in the app too.
-const typeRoots = (dir: string) => [dir, join(root, "app")].map((base) => join(base, "node_modules/@types")).join();
 const paths: Record<string, string[]> = {};
 const emits: Promise<{ ok: boolean; output: string }>[] = [];
 for (const [source, { name, exports }] of packages) {
@@ -46,7 +44,7 @@ for (const [source, { name, exports }] of packages) {
 	const dist = join(source, "dist");
 	rmSync(dist, { recursive: true, force: true });
 	const options = ["--declaration", "--emitDeclarationOnly", "--declarationMap", "false", "--stripInternal"];
-	emits.push(tsc("-p", config, "--outDir", dist, "--typeRoots", typeRoots(source), ...options));
+	emits.push(tsc("-p", config, "--outDir", dist, "--typeRoots", join(source, "node_modules/@types"), ...options));
 	for (const [subpath, target] of Object.entries(exports)) {
 		if (typeof target !== "string" || !/\.tsx?$/.test(target)) continue;
 		paths[name + subpath.slice(1)] = [join(dist, target.replace(/^\.\/src\//, "").replace(/\.tsx?$/, ".d.ts"))];
