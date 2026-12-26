@@ -9,7 +9,6 @@ import type { HangLocalSource } from "./local";
 import type * as Metadata from "./metadata";
 import { Name } from "./name";
 import { Deform } from "./physics";
-import type { Sound } from "./sound";
 import { Video } from "./video";
 import { WatchBroadcast } from "./watch";
 
@@ -30,7 +29,6 @@ interface BroadcastProps<T extends BroadcastSource = BroadcastSource> {
 	path: string;
 	source: T;
 	canvas: Canvas;
-	sound: Sound;
 	scale: Signal<number>;
 }
 
@@ -97,7 +95,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		this.position = new Signal(position);
 
 		this.video = new Video(this);
-		this.audio = new Audio(this, props.sound);
+		this.audio = new Audio(this);
 		this.chat = new Chat(this);
 		this.name = new Name(this);
 
@@ -150,10 +148,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 	#runChat(effect: Effect) {
 		const msg = effect.get(this.source.chat.message.latest);
-		if (!msg) return;
-
-		effect.set(this.message, text(msg));
-		void this.audio.sound.notification("chat").catch((err) => console.warn("notification sound failed", err));
+		if (msg) effect.set(this.message, text(msg));
 	}
 
 	// Decides the simulcast size to use based on the number of pixels.

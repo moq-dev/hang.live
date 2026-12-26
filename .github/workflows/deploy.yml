@@ -50,8 +50,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
-          # app/public media is Git LFS; without it the site would ship pointer files.
-          lfs: true
           persist-credentials: false
 
       # No GitHub Actions Nix cache: the binary caches serve a cold shell faster.

@@ -6,10 +6,6 @@ set fallback
 build:
 	bun run build
 
-# Refuse to ship the Git LFS pointer files a checkout without LFS content holds in place of media.
-lfs:
-	@if grep -rlx 'version https://git-lfs.github.com/spec/v1' public; then echo "error: these are Git LFS pointers; run git lfs pull" >&2; exit 1; fi
-
 # Run the app in development mode
 dev:
 	bun vite dev

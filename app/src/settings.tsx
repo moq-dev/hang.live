@@ -59,9 +59,9 @@ const Settings = {
 	// The guest profile others see.
 	account: {
 		name: persisted<string | undefined>("settings.account.name", (stored) => stored ?? randomName()),
-		// An uploaded or provider avatar from a build with accounts is one peers no longer load, so it becomes a bundled one.
+		// An avatar this build doesn't bundle, from an account or an earlier build, is one peers won't load, so it becomes a bundled one.
 		avatar: persisted<string | undefined>("settings.account.avatar", (stored) =>
-			stored && Sanitize.avatar(stored, location.href) ? stored : randomAvatar(),
+			stored && Sanitize.avatar(stored) ? stored : randomAvatar(),
 		),
 	},
 

@@ -1,9 +1,11 @@
 import { adjectives, animals, uniqueNamesGenerator } from "unique-names-generator";
 
-// One of the app's bundled default avatars.
+// The avatars the app bundles, in `app/public/avatar/`.
+export const AVATARS: readonly string[] = Array.from({ length: 12 }, (_, i) => `/avatar/${i + 1}.svg`);
+
+// One of the app's bundled avatars.
 export function randomAvatar(): string {
-	const index = Math.floor(Math.random() * 50) + 1;
-	return `/avatar/${index}.svg`;
+	return AVATARS[Math.floor(Math.random() * AVATARS.length)];
 }
 
 // A random two-word display name, such as "Brave Otter".

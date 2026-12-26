@@ -3,7 +3,6 @@ import { Room } from "../src/room";
 import { Canvas } from "../src/room/canvas";
 import { BroadcastRenderer } from "../src/room/gl/broadcast";
 import { Local } from "../src/room/local";
-import { Sound } from "../src/room/sound";
 import { Textures } from "../src/room/video";
 import Settings from "../src/settings";
 
@@ -87,23 +86,17 @@ BroadcastRenderer.prototype.render = function (this: BroadcastRenderer, ...args:
 	if (error !== gl.NO_ERROR) errors.push(error);
 };
 
-// The room plays a notification once its camera publishes, but the sounds live in Git LFS,
-// which CI and a clone made without git-lfs hold only as undecodable pointers.
-Sound.prototype.load = async function (this: Sound) {
-	return new AudioBuffer({ length: 1, sampleRate: this.context.sampleRate });
-};
-
 Settings.camera.enabled.set(true);
+Settings.audio.enabled.set(false);
 const connection = new Moq.Connection({ url: new URL(params.get("relay") ?? ""), share: false });
 const canvas = new Canvas(element);
 const gl = canvas.context.peek()?.gl;
 // Kept from the start, since a lost context hands out no extensions.
 const lose = gl?.getExtension("WEBGL_lose_context");
 if (!lose) throw new Error("Missing WEBGL_lose_context");
-const sound = new Sound({ enabled: false });
 const local = new Local({ connection, identity: Moq.Path.from(params.get("name") ?? "") });
 Local.join.set(true);
-const room = new Room({ connection, canvas, sound, local, demo: params.get("demo") ?? undefined });
+const room = new Room({ connection, canvas, local, demo: params.get("demo") ?? undefined });
 
 const harness = {
 	lose() {
@@ -150,7 +143,6 @@ const harness = {
 	close() {
 		room.close();
 		local.close();
-		sound.close();
 		canvas.close();
 		connection.close();
 	},

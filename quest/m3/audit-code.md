@@ -22,7 +22,6 @@ Kept on purpose, so skip them:
 - `Settings.captions`, `supportsWebGPU()`, and the commented-out `ClosedCaptions` in `app/src/controls.tsx`: [live captions](/quest/m2/live-captions.md) replaces them with a default-off key and re-enables the toggle.
 - The `noStaticElementInteractions` suppression in `app/src/components/tooltip.tsx`: the wrapper only observes its child's focus and hover.
 - The `noControlCharactersInRegex` suppression in `app/src/stream.ts`: matching control characters is the point of `pasteable()`.
-- `Sound.load` kept public in `app/src/room/sound.ts`: `app/test/room.tsx` stubs `Sound.prototype.load` so the WebGL browser test runs without Git LFS audio files.
 - `app/worker/room.ts` signs tokens directly with `@moq/auth` instead of importing `@moq/room`'s `claims` helper, keeping browser media packages out of the Worker bundle.
 
 ### Test coverage

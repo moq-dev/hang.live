@@ -32,13 +32,11 @@ Without Nix, put the tools that dev shell lists on your `PATH` yourself.
 git clone --recurse-submodules https://github.com/moq-dev/hang.live.git
 cd hang.live
 direnv allow
-git lfs pull
 just install
 just dev
 ```
 
 In an existing checkout, run `git submodule update --init` first.
-`git lfs pull` fetches the media assets a clone leaves as pointers when Git LFS is only in the dev shell.
 
 `just dev` starts these processes concurrently:
 

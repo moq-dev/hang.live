@@ -71,7 +71,7 @@ as a best effort (the inline script in `app/index.html`).
   stopped. Land the fix or revert on `main`, then run
   `gh workflow enable deploy.yml` and `gh workflow run deploy.yml`.
 - `just deploy` deploys the checkout by hand. It needs `CLOUDFLARE_API_TOKEN` with
-  the deploy token, and Git LFS content (`git lfs pull`).
+  the deploy token.
 - `just ship` uploads only versions, so apply a change to the route or
   `preview_urls` in `app/wrangler.jsonc` with
   `bun wrangler triggers deploy --env live`. A new version takes `RELAY_SECRET`

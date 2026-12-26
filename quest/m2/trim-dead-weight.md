@@ -19,9 +19,8 @@ Implementation guidance:
 - Replace `Opacity()` (`app/src/controls.tsx`) on the `Volume` slider with a CSS `transition-opacity` class.
 - Inline `app/src/components/divider.tsx` into `app/src/layout/web.tsx` and delete the file; move duplicated `slideInFromLeft`/`slideInFromRight`/`fadeIn` keyframes out of inline `<style>` tags in `app/src/controls.tsx` and `app/src/layout/app.tsx` into `app/index.css` (or drop them if `simplify-controls-ui` lands first).
 - Replace `Uniform1f`/`Uniform2f`/`Uniform3f`/`Uniform4f`/`Uniform1i`/`UniformMatrix4fv` and `createUniform*` in `app/src/room/gl/shader.ts` with direct `WebGLUniformLocation` lookups (`shader.uniform(name)`) and `gl.uniform*` calls.
-- Do not touch `@iconify-json/material-symbols`, root `wrangler`, or `rsync` (tracked in [#232](https://github.com/moq-dev/hang.live/issues/232)), and leave `.gitattributes` to [drop sounds, Git LFS, and extra SVGs](/quest/m2/drop-sounds-lfs-extra-svgs.md).
+- Do not touch `@iconify-json/material-symbols`, root `wrangler`, or `rsync` (tracked in [#232](https://github.com/moq-dev/hang.live/issues/232)).
 
 ## Related
 
 - [Simplify controls and drop bespoke UI micro-components](/quest/m2/simplify-controls-ui.md)
-- [Drop notification sounds, Git LFS, and redundant SVGs](/quest/m2/drop-sounds-lfs-extra-svgs.md)

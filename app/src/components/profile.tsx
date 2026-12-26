@@ -5,16 +5,15 @@ import { Camera, Microphone } from "../controls";
 import { randomAvatar, randomName } from "../random";
 import { Canvas } from "../room/canvas";
 import type { HangLocalSource, Local } from "../room/local";
-import { Sound } from "../room/sound";
 import { Space } from "../room/space";
 import Settings from "../settings";
 
-/** The local user's profile editor with a live preview tile; pass the page's `sound` when it has one to share. */
-export default function Profile(props: { local: Local; sound?: Sound }): JSX.Element {
+/** The local user's profile editor with a live preview tile. */
+export default function Profile(props: { local: Local }): JSX.Element {
 	const canvas = document.createElement("canvas");
 	canvas.classList.add("w-full", "h-full");
 
-	const local = new LocalPreview(canvas, props.local.camera, props.sound);
+	const local = new LocalPreview(canvas, props.local.camera);
 	onCleanup(() => local.close());
 
 	const handleRandomAvatar = () => {
@@ -94,20 +93,13 @@ class LocalPreview {
 	canvas: Canvas;
 	#space?: Space;
 
-	// A muted sound of our own, only when the page has none to share.
-	#sound?: Sound;
-
 	#signals = new Effect();
 
-	constructor(element: HTMLCanvasElement, camera: HangLocalSource, shared?: Sound) {
+	constructor(element: HTMLCanvasElement, camera: HangLocalSource) {
 		this.canvas = new Canvas(element);
 		if (!this.canvas.supported) return;
 
-		// Share the page's sound rather than opening another AudioContext.
-		const sound = shared ?? new Sound();
-		if (!shared) this.#sound = sound;
-
-		const space = new Space(this.canvas, sound, {
+		const space = new Space(this.canvas, {
 			// Not elegant, but disable some of the functionality for this profile preview.
 			profile: true,
 		});
@@ -136,6 +128,5 @@ class LocalPreview {
 		this.#signals.close();
 		this.#space?.close();
 		this.canvas.close();
-		this.#sound?.close();
 	}
 }
