@@ -52,8 +52,10 @@ export class Textures {
 export class Video {
 	broadcast: Broadcast;
 
+	// The avatar URL last shown, kept while the user details are missing.
+	#avatar?: string;
 	// Keep the last good image ready to upload if the context is restored during a replacement.
-	#avatar = new Signal<HTMLImageElement | undefined>(undefined);
+	#avatarImage = new Signal<HTMLImageElement | undefined>(undefined);
 
 	// The size of the avatar in pixels.
 	avatarSize = new Signal<Vector | undefined>(undefined);
@@ -103,7 +105,7 @@ export class Video {
 	#runAvatar(effect: Effect) {
 		// The peer chose this URL, so load it only from our own origin; anywhere else would learn our IP.
 		const safe = Sanitize.peerAvatar(effect.get(this.broadcast.source.user.avatar));
-		const saved = this.#avatar.peek()?.src;
+		const saved = this.#avatar;
 		// Missing user details don't invalidate an image we already have.
 		if (!safe && saved) return;
 
@@ -120,7 +122,8 @@ export class Video {
 			}
 
 			effect.event(image, "load", () => {
-				this.#avatar.set(image);
+				this.#avatar = url.href;
+				this.#avatarImage.set(image);
 				this.avatarSize.set(
 					Vector.create(image.naturalWidth || image.width, image.naturalHeight || image.height),
 				);
@@ -136,7 +139,7 @@ export class Video {
 	}
 
 	#uploadAvatar(effect: Effect) {
-		const image = effect.get(this.#avatar);
+		const image = effect.get(this.#avatarImage);
 		const textures = effect.get(this.textures);
 		if (!image || !textures) return;
 
