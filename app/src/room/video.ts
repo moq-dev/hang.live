@@ -133,7 +133,7 @@ export class Video {
 		};
 
 		// Try the previous URL once, then one distinct bundled image, even if the random pick would repeat.
-		const previous = saved && saved !== first.href ? new URL(saved) : undefined;
+		const previous = saved ? new URL(saved) : undefined;
 		const bundled = () => load(new URL(randomAvatar(first.pathname, previous?.pathname), location.href));
 		load(first, previous ? () => load(previous, bundled) : bundled);
 	}
