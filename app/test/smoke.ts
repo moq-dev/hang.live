@@ -2,6 +2,7 @@
 // lists the other by name, reading only what the shipped page shows: A starts the room from the landing page and
 // B opens its link, as a second tab would. Run it as `just smoke <origin>`.
 import * as Playwright from "playwright";
+import { chromiumEnvironment } from "./chromium.ts";
 import { isRenderError } from "./console.ts";
 
 const target = process.argv[2];
@@ -121,6 +122,7 @@ async function launch(): Promise<Playwright.Browser> {
 	const browser = await Playwright.chromium.launch({
 		channel: "chromium",
 		headless: true,
+		env: chromiumEnvironment(),
 		args: [
 			"--use-fake-device-for-media-stream",
 			"--use-fake-ui-for-media-stream",
