@@ -37,4 +37,3 @@ Implementation guidance:
 - [moq-dev/moq#14343](https://github.com/moq-dev/moq/issues/14343) - upstream `@moq/room` `Local` support for `onDemand: "all"` and high-res/60fps screen-share renditions
 - [Per-peer tile volume and local mute controls](/quest/m2/per-peer-volume-and-mute.md)
 - [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md)
-- [Fix mobile Safari/touch regressions and enable QMux live datagrams](/quest/m2/mobile-safari-and-qmux-polish.md)
