@@ -1,5 +1,5 @@
 import { expect, mock, test } from "bun:test";
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import { Fullscreen } from "./controls";
 import { Canvas } from "./room/canvas";
 
