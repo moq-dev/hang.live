@@ -35,17 +35,17 @@
         "swole": "swole"
       },
       "locked": {
-        "lastModified": 1798327955,
-        "narHash": "sha256-uYA2WHctgEfl6qoD7v57sDiEKFtO8buxOX14sWg9JRg=",
+        "lastModified": 1798337956,
+        "narHash": "sha256-h14l3ZC2XZYpZwhwzJsDy2oSJGUDZtRMseInzHTq5dA=",
         "owner": "moq-dev",
         "repo": "moq",
-        "rev": "21f3a77273ee53bb5384976ce9b9ef05628e348b",
+        "rev": "4dc0e49b8c6ba0d06bc28d977413c3e0af39de53",
         "type": "github"
       },
       "original": {
         "owner": "moq-dev",
         "repo": "moq",
-        "rev": "21f3a77273ee53bb5384976ce9b9ef05628e348b",
+        "rev": "4dc0e49b8c6ba0d06bc28d977413c3e0af39de53",
         "type": "github"
       }
     },
