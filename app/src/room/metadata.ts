@@ -484,7 +484,7 @@ function subscribeJson<T>(
 		try {
 			for (;;) {
 				const value = await effect.race([consumer.latest()]);
-				if (value === undefined) break;
+				if (effect.abort.aborted || value === undefined) break;
 				update(value.value);
 			}
 		} finally {
@@ -541,7 +541,7 @@ function subscribeLive(
 				// QMux 01+ carries datagrams too. Older transports reject the read, leaving the
 				// independent location snapshot to move the tile on release.
 				const datagram = await effect.race([consumer.recv()]).catch(() => undefined);
-				if (!datagram) break;
+				if (effect.abort.aborted || !datagram) break;
 				if (latest && !latest.isBefore(datagram.timestamp)) continue;
 				const value = parseLive(decoder.decode(datagram.payload));
 				if (!value) {
