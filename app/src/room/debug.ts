@@ -6,6 +6,7 @@ import { formatBitrate, formatFps, formatMillis, graph } from "@moq/ui";
 import * as DOM from "@moq/ui/dom";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
+import { passDrags } from "./canvas";
 import { counters, datagrams, diagnostics, type Link, latency, type Tile } from "./diagnostics";
 import type { Game } from "./game";
 import { cause, evidence, grade, sent } from "./health";
@@ -60,20 +61,6 @@ function formatBytes(bytes: number): string {
 // Assigning equal text still replaces the node, which would move a screen reader's cursor off it.
 function setText(el: HTMLElement, text: string) {
 	if (el.textContent !== text) el.textContent = text;
-}
-
-// Leaving the canvas ends a drag, so let one pass beneath `el`, which otherwise takes the pointer.
-function passDrags(effect: Effect, el: HTMLElement) {
-	effect.event(window, "mousedown", (event) => {
-		if (event.target instanceof Node && el.contains(event.target)) return;
-		el.style.pointerEvents = "none";
-	});
-	// Opening a context menu can swallow the mouseup.
-	const restore = () => {
-		el.style.pointerEvents = "";
-	};
-	effect.event(window, "mouseup", restore);
-	effect.event(window, "contextmenu", restore);
 }
 
 // Copy text that is still being made. The write has to start within the click, before the text is ready, or

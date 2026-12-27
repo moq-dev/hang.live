@@ -347,6 +347,7 @@ type ConsumedExtras = {
 	/** Whether the broadcast publishes its location, which a tool outside Hang, such as OBS, does not; true until its catalog says. */
 	located: Getter<boolean>;
 	chat: ChatFields;
+	preserveMoves: () => void;
 	close: () => void;
 };
 
@@ -357,6 +358,7 @@ type ConsumedExtras = {
 export function consumeExtras(
 	broadcast: { out: Pick<Watch.Broadcast["out"], "catalog" | "active"> },
 	datagrams: Getter<boolean>,
+	status?: Getter<Watch.Status | undefined>,
 ): ConsumedExtras {
 	const location = locationFields();
 	const chat = chatFields();
@@ -365,29 +367,46 @@ export function consumeExtras(
 	// Each track name is its own computed, so a catalog update that leaves it alone (a camera toggle)
 	// keeps its subscription instead of reopening it and replaying the window.
 	const hang = signals.computed((effect) => (effect.get(broadcast.out.catalog) as ExtendedCatalog | undefined)?.hang);
-	const locationTrack = signals.computed((effect) => effect.get(hang)?.location?.track);
+	// Distinguish a pending catalog from one that explicitly omits location.
+	const locationTrack = signals.computed((effect) => {
+		const catalog = effect.get(broadcast.out.catalog) as ExtendedCatalog | undefined;
+		return catalog && (catalog.hang?.location?.track ?? null);
+	});
 	const liveTrack = signals.computed((effect) => effect.get(hang)?.live?.track);
 	const chatTrack = signals.computed((effect) => effect.get(hang)?.chat?.track);
 	const messagesTrack = signals.computed((effect) => effect.get(hang)?.messages?.track);
 	// Until the catalog arrives, assume a location is coming, so a participant's tile stays locked meanwhile.
 	const located = new Signal(true);
 	signals.run((effect) => {
-		const catalog = effect.get(broadcast.out.catalog);
-		located.set(catalog === undefined || effect.get(locationTrack) !== undefined);
+		located.set(effect.get(locationTrack) !== null);
 	});
 
+	// A player retry interrupts the location subscription. Only a snapshot can withdraw a move or its
+	// acknowledgment on the same stream. A new publisher or track starts with no inherited permissions.
+	let resume: { incarnation: Moq.Broadcast.Consumer["incarnation"]; track: string } | undefined;
+	const clear = () => {
+		resume = undefined;
+		location.window.position.set(undefined);
+		location.window.handle.set(undefined);
+		location.window.applied.set(undefined);
+		location.peers.positions.set(undefined);
+	};
+	signals.cleanup(clear);
 	signals.run((effect) => {
 		const active = effect.get(broadcast.out.active);
 		const track = effect.get(locationTrack);
-		effect.cleanup(() => {
-			location.window.position.set(undefined);
-			location.window.handle.set(undefined);
-			location.window.applied.set(undefined);
-			location.peers.positions.set(undefined);
-		});
-		if (!active || track === undefined) return;
+		if (resume && status && (!active || active.incarnation === resume.incarnation)) {
+			// Status can reach live before the catalog's track name propagates.
+			if (!active || track === undefined) {
+				const state = effect.get(status);
+				if (state === "connecting" || state === "loading" || state === "live") return;
+			}
+			if (!active || track !== resume.track) clear();
+		} else clear();
+		if (!active || typeof track !== "string") return;
 
 		subscribeJson(active, track, LocationSchema, effect, (value) => {
+			resume = undefined;
 			location.window.position.set(value.window?.position);
 			location.window.handle.set(value.window?.handle);
 			location.window.applied.set(value.window?.applied);
@@ -429,6 +448,11 @@ export function consumeExtras(
 		location,
 		located,
 		chat,
+		preserveMoves: () => {
+			const incarnation = broadcast.out.active.peek()?.incarnation;
+			const track = locationTrack.peek();
+			if (incarnation && typeof track === "string") resume = { incarnation, track };
+		},
 		close: () => signals.close(),
 	};
 }

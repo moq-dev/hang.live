@@ -192,10 +192,10 @@ export class Room {
 			effect.run((effect) => {
 				const member = effect.get(slot);
 				if (!member) return;
-				this.#addRemote(effect, member);
+				const watch = this.#addRemote(effect, member);
 				// A screen has its own tile label. Keep the last camera name across reconnects.
 				if (member.kind === "camera") {
-					effect.watch(member.user.name, (name) => {
+					effect.watch(watch.user.name, (name) => {
 						if (name) this.names.mutate((names) => names.set(identity, name));
 					});
 				}
@@ -211,7 +211,11 @@ export class Room {
 			...this.#volumes.use(effect, member.path),
 		});
 		this.space.add(member.path, watch);
-		effect.cleanup(() => void this.space.remove(member.path).then(() => watch.close()));
+		effect.cleanup(() => {
+			// The room closes the original member on departure. Stop a retry's replacement just as soon.
+			watch.member.close();
+			void this.space.remove(member.path).then(() => watch.close());
+		});
 
 		effect.run((effect) => {
 			// An idle or muted player must not ask the visitor to unlock its suspended graph.
@@ -243,6 +247,7 @@ export class Room {
 				inbox.receive(request);
 			});
 		}
+		return watch;
 	}
 
 	close() {

@@ -6,8 +6,9 @@ import type { Broadcast } from "./broadcast";
 import { fallbackName } from "./name";
 import type { WatchBroadcast } from "./watch";
 
-// CSS pixels: the button's side, the opened slider's width, and the gap both keep from the tile's edges.
-const BUTTON = 32;
+/** The square volume button's size in CSS pixels, also the space a status badge leaves for it. */
+export const VOLUME_SIZE = 32;
+// The opened slider's width and the gap both controls keep from the tile's edges.
 const SLIDER = 112;
 const INSET = 8;
 
@@ -92,7 +93,7 @@ export class Volume {
 			"div",
 			{
 				className: "fixed select-none transition-opacity duration-200",
-				style: { width: `${BUTTON}px`, height: `${BUTTON}px` },
+				style: { width: `${VOLUME_SIZE}px`, height: `${VOLUME_SIZE}px` },
 			},
 			button,
 			panel,
@@ -131,12 +132,12 @@ export class Volume {
 			DOM.setClass(effect, panel, effect.get(side) === "left" ? "right-full" : "left-full");
 		});
 		this.#broadcast.overlay(parent, root, (tile, canvas) => {
-			const left = Math.max(canvas.left, Math.min(tile.right, canvas.right) - INSET - BUTTON);
+			const left = Math.max(canvas.left, Math.min(tile.right, canvas.right) - INSET - VOLUME_SIZE);
 			// Match the game offer's bottom-40 sm:bottom-20 clearance when the toolbar wraps below sm.
 			const toolbar = canvas.width < 640 ? 160 : 80;
 			// Keep the button on the tile so the mouse can reach it without losing hover.
 			const bottom = Math.min(tile.bottom - INSET, canvas.bottom - toolbar);
-			const top = Math.max(canvas.top, tile.top, bottom - BUTTON);
+			const top = Math.max(canvas.top, tile.top, bottom - VOLUME_SIZE);
 			root.style.left = `${Math.round(left)}px`;
 			root.style.top = `${Math.round(top)}px`;
 			side.set(left - SLIDER < canvas.left ? "right" : "left");
