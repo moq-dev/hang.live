@@ -11,7 +11,7 @@ Hang is a web application built on the open-source [MoQ](https://github.com/moq-
 - **app/src** — Web frontend built with SolidJS, Vite, and Tailwind CSS v4
 - **app/worker** — Stateless Cloudflare Worker that serves the frontend and signs its MoQ relay tokens
 
-Real-time media is streamed over WebTransport using the MoQ protocol, through [moq.pro](https://moq.pro) relays in production and a local relay in development.
+Real-time media is streamed over WebTransport using the MoQ protocol, through [cdn.moq.dev](https://cdn.moq.dev) relays in production and a local relay in development.
 
 ## Project Structure
 

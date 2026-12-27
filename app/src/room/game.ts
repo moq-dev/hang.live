@@ -6,7 +6,7 @@ import * as Watch from "@moq/watch";
 import { chatFields, locationFields } from "./metadata";
 
 /** MoQ Boy's public demo, which anyone may watch and play without a token (https://moq.dev/boy). */
-export const DEMO = "https://cdn.moq.pro/demo";
+export const DEMO = "https://cdn.moq.dev/demo";
 
 // One fixed game: a colorful puzzle that answers every arrow press and has no game over to land on. Anonymous
 // visitors may publish only beneath `viewer/`, so nobody else can put a picture at this path.
