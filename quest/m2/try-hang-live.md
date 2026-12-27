@@ -13,7 +13,7 @@ whether and how to announce it.
   separate (rejected: consolidate all four and delete the two existing quests;
   keep separate quests; close).
 - ✅ 2026-12-27 (delegated by maintainer): narrow this quest to hang.live itself
-  and move `#242` to [Drop the embedded MoQ Boy game](/quest/m2/drop-embedded-moq-boy.md)
+  and drop the embedded MoQ Boy game, closing `#242`
   (rejected: keeping the phone-gamepad QA checklist after deciding to drop the
   embedded MoQ Boy game).
 - Everything else is already deployed live on `https://hang.live`: the rebuilt site
@@ -25,10 +25,6 @@ whether and how to announce it.
     desktop Safari, Android, and a mobile network.
   - Open a room on a real phone and verify landscape rotation, the on-screen
     chat keyboard, and switching to another app and back.
-
-## Required
-
-- [Drop the embedded MoQ Boy game](/quest/m2/drop-embedded-moq-boy.md) - deploy production without MoQ Boy before trying and announcing hang.live
 
 ## Waiting
 

@@ -7,56 +7,19 @@ import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
 import Settings from "../settings";
 import { Canvas } from "./canvas";
-import type { Input } from "./game";
 import { Bounds, Vector } from "./geometry";
+import { Room } from "./index";
 import { Local } from "./local";
-import { chatFields, LIVE_EXPIRY, locationFields } from "./metadata";
+import { LIVE_EXPIRY } from "./metadata";
 
-// The tile should attach only its volume meter to the player's output.
-class Node {
-	context = { currentTime: 0, destination: {} };
-	outputs = new Set<Node>();
-	connect(node: Node) {
-		this.outputs.add(node);
-	}
-	disconnect(node?: Node) {
-		if (node) this.outputs.delete(node);
-		else this.outputs.clear();
-	}
-}
-
-class Analyser extends Node {
-	getByteTimeDomainData(samples: Uint8Array) {
-		samples.fill(128);
-	}
-}
-
-Object.assign(globalThis, { AnalyserNode: Analyser });
 Object.assign(navigator, { mediaDevices: Object.assign(new EventTarget(), { enumerateDevices: async () => [] }) });
 // Tile avatars resolve relative to the room's page.
 location.href = "https://hang.test/@room";
 
-// Only the demo's connection is external. Give the real offer and cabinet a live game from the start.
-mock.module("./game", () => ({
-	Game: class {
-		role = "game";
-		location = locationFields();
-		chat = chatFields();
-		user = { name: new Signal(undefined) };
-		video = { frame: new Signal({}), display: new Signal({ width: 480, height: 432 }) };
-		audio = { root: new Signal(new Node()), pan: new Signal(0) };
-		live = new Signal(true);
-		input = new Signal<Input | undefined>(undefined);
-		sound = new Signal(false);
-		close() {}
-	},
-}));
-const { Room } = await import("./index");
-
 let clock: Manual;
 let installed: Clock.Installed;
 let origin: Moq.Origin.Producer;
-let room: InstanceType<typeof Room>;
+let room: Room;
 let canvas: Canvas;
 const settle = () => clock.advance(Clock.Duration.ZERO);
 const fade = Clock.Duration.secs(1);
@@ -71,7 +34,7 @@ beforeEach(async () => {
 	canvas = new Canvas(element);
 	canvas.viewport.set(Vector.create(1000, 1000));
 	const local = new Local({ connection, identity: Moq.Path.from("me") });
-	room = new Room({ connection, local, canvas, demo: "https://demo.invalid" });
+	room = new Room({ connection, local, canvas });
 	await settle();
 });
 
@@ -479,9 +442,10 @@ test("a departing tile ignores both a pending return and new peer positions", as
 	expect(tile.position.peek()).toMatchObject({ x: 2, y: 0 });
 });
 
-test("an alias change detaches the old inbox immediately and keeps the watch open until the fade ends", async () => {
+test("an alias change detaches the old inbox and volume meter immediately and keeps the watch open until the fade ends", async () => {
 	const { tile, source, publisher } = await peer();
 	const close = spyOn(source, "close");
+	const meter = spyOn(tile.audio, "close");
 	const target = room.local.camera.location.window;
 	target.handle.set("camera");
 	target.movable.set(true);
@@ -495,6 +459,7 @@ test("an alias change detaches the old inbox immediately and keeps the watch ope
 	publisher.close();
 	await settle();
 	expect(tile.visible.peek()).toBe(false);
+	expect(meter).toHaveBeenCalled();
 	expect(room.space.lookup.has("alice/camera.hang")).toBe(true);
 	expect(target.applied.peek()).toEqual([]);
 	source.location.peers.positions.set({ camera: { x: -0.25, id: "late" } });
@@ -506,17 +471,7 @@ test("an alias change detaches the old inbox immediately and keeps the watch ope
 	expect(close).toHaveBeenCalledTimes(1);
 });
 
-async function play() {
-	const offer = [...document.querySelectorAll("button")].find((button) => button.textContent.includes("Play a game"));
-	expect(offer).toBeDefined();
-	offer?.click();
-	await settle();
-	const tile = room.space.lookup.get("game");
-	if (tile?.source.role !== "game") throw new Error("missing game tile");
-	return { tile, game: tile.source, close: spyOn(tile.source, "close") };
-}
-
-test("a visible game or peer keeps the room awake until it hides, goes idle or closes", async () => {
+test("a visible peer keeps the room awake until it hides, goes idle or closes", async () => {
 	const release = mock(async () => {});
 	const request = mock(async () => ({ release }));
 	Object.defineProperty(navigator, "wakeLock", { configurable: true, value: { request } });
@@ -524,9 +479,8 @@ test("a visible game or peer keeps the room awake until it hides, goes idle or c
 		canvas.visible.set(true);
 		await settle();
 		expect(request).not.toHaveBeenCalled();
-		await play();
-		expect(request).toHaveBeenCalledWith("screen");
 		const { publisher } = await peer();
+		expect(request).toHaveBeenCalledWith("screen");
 		expect(request).toHaveBeenCalledTimes(1);
 		expect(release).not.toHaveBeenCalled();
 
@@ -549,53 +503,34 @@ test("a visible game or peer keeps the room awake until it hides, goes idle or c
 	}
 });
 
-test("removing a held game drops its hover and tap, freeing the next tile before mouseup", async () => {
-	const { tile, game } = await play();
-	game.input.set(undefined);
-	tile.bounds.set(new Bounds(Vector.create(0, 0), Vector.create(200, 200)));
-	await settle();
+test("removing a held tile drops its hover, freeing the next tile before mouseup", async () => {
+	const { tile, publisher } = await peer();
+	const { tile: next } = await peer("bob/camera");
+	next.bounds.set(new Bounds(Vector.create(500, 0), Vector.create(200, 200)));
 	const hover = spyOn(tile.name, "setHovering");
 	mouse("mousemove");
 	mouse("mousedown");
 	expect(document.body.style.cursor).toBe("grabbing");
 	expect(hover).toHaveBeenCalledWith(true);
-	const { tile: next } = await peer();
+	publisher.close();
+	await settle();
 	expect(document.body.style.cursor).toBe("default");
 	expect(hover).toHaveBeenLastCalledWith(false);
 	const over = spyOn(next.name, "setHovering");
-	mouse("mousemove");
+	mouse("mousemove", 600);
 	expect(over).toHaveBeenCalledWith(true);
-	mouse("mouseup");
-	expect(game.input.peek()).toBeUndefined();
-});
-
-test("the game stays open through its tile's fade when another participant joins", async () => {
-	const { tile, game, close } = await play();
-	const root = game.audio.root.peek() as unknown as Node;
-	const other = new Node();
-	root.connect(other);
-	expect([...root.outputs]).toEqual([expect.any(Analyser), other]);
-	game.sound.set(true);
-	tile.bounds.set(new Bounds(Vector.create(0, 0), Vector.create(200, 200)));
-	tile.step();
-	expect(game.audio.pan.peek()).toBeLessThan(0);
-	await peer();
-	expect(tile.visible.peek()).toBe(false);
-	expect(game.sound.peek()).toBe(false);
-	expect([...root.outputs]).toEqual([other]);
-	expect(close).not.toHaveBeenCalled();
-	await clock.advance(fade);
-	expect(close).toHaveBeenCalledTimes(1);
 });
 
 test("closing the room ends both pending and newly started fades without advancing time", async () => {
-	const { close } = await play();
-	const { source } = await peer();
-	const stop = spyOn(source, "close");
+	const alice = await peer();
+	const bob = await peer("bob/camera");
+	const closes = [alice, bob].map(({ source }) => spyOn(source, "close"));
+	alice.publisher.close();
+	await settle();
+	for (const close of closes) expect(close).not.toHaveBeenCalled();
 	room.close();
 	await settle();
-	expect(close).toHaveBeenCalledTimes(1);
-	expect(stop).toHaveBeenCalledTimes(1);
+	for (const close of closes) expect(close).toHaveBeenCalledTimes(1);
 });
 
 test("closing a space resolves a removal even when the fade clock never advances", async () => {

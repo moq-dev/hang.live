@@ -2,7 +2,6 @@ import * as Clock from "@moq/clock";
 import { type Effect, type Getter, Signal } from "@moq/signals";
 import * as DOM from "@moq/ui/dom";
 import type { Broadcast } from "./broadcast";
-import { toolbarWrap } from "./cabinet";
 import { passDrags } from "./canvas";
 import { fallbackName } from "./name";
 import { VOLUME_SIZE } from "./volume";
@@ -39,6 +38,11 @@ const KINDS = ["video", "audio"] as const;
 
 // Keeps a badge clear of the toolbar along the bottom of the window, whose chat box would take the retry's click.
 const TOOLBAR = 72;
+
+// Extra height for up to two more rows of controls below Tailwind's `sm` breakpoint.
+function toolbarWrap(width: number): number {
+	return width < 640 ? 80 : 0;
+}
 
 /** What keeps `source` from playing, or undefined while it plays or has nothing to play. */
 export function trouble(effect: Effect, source: Source): Getter<Trouble | undefined> {

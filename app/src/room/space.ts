@@ -4,8 +4,6 @@ import { Broadcast, type BroadcastSource } from "./broadcast";
 import type { Canvas } from "./canvas";
 import { Cursor } from "./cursor";
 import { Debug } from "./debug";
-import type { Game, Input } from "./game";
-import type { Vector } from "./geometry";
 import * as Gesture from "./gesture";
 import { AudioRenderer } from "./gl/audio";
 import { BorderRenderer } from "./gl/border";
@@ -31,8 +29,6 @@ export class Space {
 	#hovering: Broadcast | undefined = undefined;
 	#stack = new Gesture.Stack();
 	#gesture: Gesture.Gesture<Broadcast>;
-	// Where the current press landed on a game's tile, until it moves far enough to be a drag.
-	#tap?: { game: Game; point: Vector };
 	// Where the mouse is over the canvas, in room coordinates, streamed to peers each frame.
 	#pointer?: Point;
 
@@ -107,44 +103,17 @@ export class Space {
 	}
 
 	#onMouseDown(e: MouseEvent) {
-		const point = this.canvas.relative(e.clientX, e.clientY);
-		const broadcast = this.#gesture.down(point);
-		this.#press(broadcast, point);
-		// Dragging the game being played must not take the keyboard from it.
-		if (broadcast?.source.role === "game") e.preventDefault();
+		const broadcast = this.#gesture.down(this.canvas.relative(e.clientX, e.clientY));
 		if (broadcast) document.body.style.cursor = Gesture.locked(broadcast) ? "not-allowed" : "grabbing";
-	}
-
-	// Start a tap if `tile` is a game, and stop playing any other.
-	#press(tile: Broadcast | undefined, point: Vector) {
-		const game = tile?.source.role === "game" ? tile.source : undefined;
-		this.#tap = game && { game, point };
-		for (const { source } of this.lookup.values()) {
-			if (source.role === "game" && source !== game) source.input.set(undefined);
-		}
-	}
-
-	// A press that wandered this far, in canvas pixels, is a drag.
-	#wander(point: Vector) {
-		if (this.#tap && point.sub(this.#tap.point).length() > Gesture.TAP) this.#tap = undefined;
-	}
-
-	// Play the game a press landed on and lifted from without dragging it.
-	#play(input: Input) {
-		const game = this.#tap?.game;
-		this.#tap = undefined;
-		if (game && !game.input.peek()) game.input.set(input);
 	}
 
 	#onMouseUp(e: MouseEvent) {
 		this.#release(this.#gesture.up());
 		this.#hover(this.#gesture.at(this.canvas.relative(e.clientX, e.clientY)));
-		this.#play("keys");
 	}
 
 	#onMouseLeave() {
 		this.#pointer = undefined;
-		this.#tap = undefined;
 		this.#release(this.#gesture.up());
 	}
 
@@ -156,7 +125,6 @@ export class Space {
 
 	#onMouseMove(e: MouseEvent) {
 		const mouse = this.canvas.relative(e.clientX, e.clientY);
-		this.#wander(mouse);
 		const viewport = this.canvas.viewport.peek();
 		// Before the first resize the viewport is empty, and dividing by it would publish NaN.
 		this.#pointer =
@@ -168,9 +136,7 @@ export class Space {
 		const broadcast = this.#gesture.at(mouse);
 		if (broadcast) {
 			this.#hover(broadcast);
-			if (broadcast.source.role === "game" && !broadcast.source.input.peek()) {
-				document.body.style.cursor = "pointer";
-			} else if (!Gesture.locked(broadcast)) document.body.style.cursor = "grab";
+			if (!Gesture.locked(broadcast)) document.body.style.cursor = "grab";
 		} else {
 			this.#hover(undefined);
 			document.body.style.cursor = "default";
@@ -195,20 +161,13 @@ export class Space {
 		}
 	}
 
-	// Only fingers that began on the canvas count, not one holding a game's buttons.
+	// Only fingers that began on the canvas count, not one holding a control over it.
 	#onTouchStart(e: TouchEvent) {
-		const fingers = this.#fingers(e.targetTouches);
-		if (this.#gesture.touchStart(fingers)) e.preventDefault();
-		// A second finger pinches, and one on no tile is a thumb that missed the game's buttons, which must not end it.
-		const tile = this.#gesture.dragging;
-		if (fingers.length === 1 && tile) this.#press(tile, fingers[0].point);
-		else this.#tap = undefined;
+		if (this.#gesture.touchStart(this.#fingers(e.targetTouches))) e.preventDefault();
 	}
 
 	#onTouchMove(e: TouchEvent) {
-		const fingers = this.#fingers(e.targetTouches);
-		if (this.#gesture.touchMove(fingers)) e.preventDefault();
-		if (fingers.length === 1) this.#wander(fingers[0].point);
+		if (this.#gesture.touchMove(this.#fingers(e.targetTouches))) e.preventDefault();
 	}
 
 	#onTouchEnd(e: TouchEvent) {
@@ -218,11 +177,9 @@ export class Space {
 		// Cancel the last finger's lift even when no tile was held, so a tap on the canvas sends no emulated mouse
 		// events: they would leave a ghost cursor for peers. Scrolling has started by then, which cancels nothing.
 		if (e.targetTouches.length === 0 && e.cancelable) e.preventDefault();
-		if (e.targetTouches.length === 0) this.#play("touch");
 	}
 
 	#onTouchCancel() {
-		this.#tap = undefined;
 		this.#release(this.#gesture.touchCancel());
 	}
 
@@ -391,7 +348,6 @@ export class Space {
 	#leave(broadcast: Broadcast) {
 		if (this.#gesture.drop(broadcast) || this.#hovering === broadcast) document.body.style.cursor = "default";
 		if (this.#hovering === broadcast) this.#hover(undefined);
-		if (this.#tap?.game === broadcast.source) this.#tap = undefined;
 		broadcast.heldFrom.set(undefined);
 
 		// A reused publisher (such as a new screen share) would replay the old moves.
@@ -507,9 +463,8 @@ export class Space {
 					force = force.mult(10);
 				}
 
-				// A game being played stays clear of its touch buttons, so only the other tile gives way.
-				if (!playing(a)) a.velocity = a.velocity.add(force);
-				if (!playing(b)) b.velocity = b.velocity.sub(force);
+				a.velocity = a.velocity.add(force);
+				b.velocity = b.velocity.sub(force);
 			}
 		}
 	}
@@ -599,11 +554,6 @@ export class Space {
 		this.ordered.set([]);
 		this.lookup.clear();
 	}
-}
-
-// Whether `tile` is a game the visitor is playing.
-function playing(tile: Broadcast): boolean {
-	return tile.source.role === "game" && !!tile.source.input.peek();
 }
 
 // The handle a window publishes for peers to address its moves, if it takes any.

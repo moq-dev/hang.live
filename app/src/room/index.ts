@@ -1,32 +1,22 @@
 import * as Clock from "@moq/clock";
-import * as Moq from "@moq/net";
+import type * as Moq from "@moq/net";
 import { type Member, Room as MoqRoom, type Remote } from "@moq/room";
 import { type Dispose, Effect, Signal } from "@moq/signals";
-import Settings from "../settings";
-import { whileAlone } from "./alone";
-import { Cabinet } from "./cabinet";
 import type { Canvas } from "./canvas";
-import { Game, type Input } from "./game";
 import type { Local } from "./local";
 import { Locator } from "./locator";
 import { fallbackName } from "./name";
-import { offer } from "./offer";
 import * as Peers from "./peers";
 import { Space } from "./space";
 import { PeerVolumes } from "./volume";
 import { WakeLock } from "./wakelock";
 import { WatchBroadcast } from "./watch";
 
-// The path of the game's tile, which no participant can hold since theirs name an identity and a kind.
-const GAME_TILE = "game";
-
 // What a room needs: the relay connection, canvas, and our own broadcasts.
 interface RoomProps {
 	connection: Moq.Connection;
 	canvas: Canvas;
 	local: Local;
-	/** The MoQ Boy relay whose game a lone visitor is offered, or undefined for none. */
-	demo?: string;
 }
 
 // A joined room, which watches every peer and lays them out beside our own tiles.
@@ -39,17 +29,12 @@ export class Room {
 	/** Watched audio contexts waiting for a visitor gesture. Each player owns its own context. */
 	readonly suspended = new Signal(new Set<AudioContext>());
 
-	// Whether the visitor turned the game down, for as long as they stay in this room.
-	#declined = new Signal(false);
-	// Whether the visitor has played it.
-	#played = new Signal(false);
 	// Whom the visitor muted or turned down, for as long as they stay in this room.
 	#volumes = new PeerVolumes();
 
 	#signals = new Effect();
 
 	constructor(props: RoomProps) {
-		const { demo } = props;
 		this.connection = props.connection;
 		this.local = props.local;
 		this.space = new Space(props.canvas);
@@ -70,10 +55,6 @@ export class Room {
 				const locator = new Locator(broadcast);
 				effect.cleanup(() => locator.close());
 				effect.timer(() => locator.close(), Clock.Duration.millis(8000));
-				// Someone who started a game found their way around, and the arrow would cover it.
-				effect.run((effect) => {
-					if (effect.get(this.#played)) locator.close();
-				});
 			});
 		}
 
@@ -110,78 +91,11 @@ export class Room {
 				!!effect.get(this.local.webcam.out.source) ||
 				!!effect.get(this.local.microphone.out.source) ||
 				!!effect.get(this.local.screen.out.source) ||
-				effect.get(this.names).size > 0 ||
-				effect.get(this.space.ordered).some(({ source }) => source.role === "game" && effect.get(source.live))
+				effect.get(this.names).size > 0
 			);
 		});
 		const wakeLock = new WakeLock(active);
 		this.#signals.cleanup(() => wakeLock.close());
-
-		if (demo) this.#signals.run(this.#runGame.bind(this, demo));
-	}
-
-	// Offer a lone visitor a game, connecting to it only once they ask.
-	#runGame(relay: string, effect: Effect) {
-		if (effect.get(this.#declined)) return;
-
-		whileAlone(effect, { origin: this.connection.origin, names: this.names }, (effect) => {
-			const asked = new Signal<Input | undefined>(undefined);
-			const restart = new Signal(0);
-			effect.run((effect) => {
-				effect.get(restart);
-				const input = effect.get(asked);
-				if (input) {
-					const stop = () => asked.set(undefined);
-					this.#playGame(relay, input, stop, () => restart.update((n) => n + 1), effect);
-				} else offer(effect, { play: (input) => asked.set(input), dismiss: () => this.#declined.set(true) });
-			});
-		});
-	}
-
-	// Connect to the game and hand it to a visitor who asked with `input`, until they `stop`.
-	#playGame(relay: string, input: Input, stop: () => void, restart: () => void, effect: Effect) {
-		const game = new Game({ relay, video: this.space.canvas.visible, audio: Settings.audio.enabled });
-		let left: Promise<unknown> = Promise.resolve();
-		let started = false;
-
-		// Register before the child effect so its LIFO cleanup runs after the tile starts leaving.
-		effect.cleanup(() => {
-			// Silence the player immediately while its last picture fades.
-			game.sound.set(false);
-			void left.then(() => game.close());
-		});
-
-		// The tile waits for the first frame, and gives way to the same line again if the demo goes down.
-		effect.run((effect) => {
-			if (!effect.get(game.live)) {
-				const error = effect.get(game.error);
-				const retry = error
-					? error instanceof Moq.Errors.RefusedRedirect
-						? restart
-						: () => game.retry()
-					: undefined;
-				offer(effect, { retry, dismiss: stop });
-				return;
-			}
-			const tile = this.space.add(GAME_TILE, game);
-			// Beside the visitor's own tile, or below it in a tall window, clear of the arrow that points it out.
-			const viewport = this.space.canvas.viewport.peek();
-			const beside = viewport.x > viewport.y ? { x: -0.2, y: 0 } : { x: 0, y: 0.2 };
-			tile.position.update((prev) => ({ ...prev, ...beside }));
-			const cabinet = new Cabinet(tile, stop);
-			// They asked to play, so hand it over, unless they moved on to something else while it connected.
-			const idle = !document.activeElement || document.activeElement === document.body;
-			if (!started && idle) game.input.set(input);
-			started = true;
-			effect.cleanup(() => {
-				cabinet.close();
-				left = this.space.remove(GAME_TILE);
-			});
-		});
-
-		effect.run((effect) => {
-			if (effect.get(game.input)) this.#played.set(true);
-		});
 	}
 
 	#remote(effect: Effect, remote: Remote) {

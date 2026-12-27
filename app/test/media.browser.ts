@@ -741,66 +741,6 @@ function refusingRelay(onDial: () => void) {
 	});
 }
 
-Test.test(
-	"a lone visitor is offered a game, which connects only once they accept",
-	async () => {
-		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
-		try {
-			const page = await browser.newPage({ viewport: { width: 640, height: 480 } });
-			page.setDefaultTimeout(10_000);
-			const demo = `${relayUrl}/demo`;
-			let dials = 0;
-			page.on("websocket", (socket) => {
-				if (new URL(socket.url()).pathname === "/demo") dials++;
-			});
-			const url = new URL("test/room.html", base);
-			url.searchParams.set("relay", `${relayUrl}/lone`);
-			url.searchParams.set("name", "lone");
-			url.searchParams.set("demo", demo);
-			await page.goto(url.href);
-
-			const play = page.getByRole("button", { name: "Play a game over MoQ while you wait?" });
-			await play.waitFor();
-			Test.expect(dials).toBe(0);
-
-			// This relay runs no game, so it stays connecting until the visitor gives up.
-			// By keyboard, since this page has no styles to lift the offer above the canvas.
-			const dialed = page.waitForEvent("websocket", (socket) => new URL(socket.url()).pathname === "/demo");
-			await play.press("Enter");
-			await Promise.all([page.getByText("Connecting to the game…").waitFor(), dialed]);
-			Test.expect(dials).toBe(1);
-			await page.getByRole("button", { name: "Cancel" }).press("Enter");
-			await play.waitFor();
-
-			await page.getByRole("button", { name: "No thanks" }).press("Enter");
-			await play.waitFor({ state: "detached" });
-			await page.evaluate(() => window.roomTest.close());
-
-			// A demo relay that refuses the dial says so, and is dialed again only when asked.
-			let refused = Promise.withResolvers<void>();
-			await using refusing = refusingRelay(() => refused.resolve());
-			url.searchParams.set("demo", `ws://127.0.0.1:${refusing.port}/demo`);
-			await page.goto(url.href);
-			await play.press("Enter");
-			const failed = page.getByRole("alert").filter({ hasText: "Couldn't reach the game" });
-			await Promise.all([failed.waitFor(), refused.promise]);
-			refused = Promise.withResolvers<void>();
-			await page.getByRole("button", { name: "Retry" }).press("Enter");
-			await refused.promise;
-			await failed.waitFor();
-			await page.getByRole("button", { name: "Dismiss" }).press("Enter");
-			await play.waitFor();
-			await page.evaluate(() => window.roomTest.close());
-		} catch (error) {
-			console.error(relayLog);
-			throw error;
-		} finally {
-			await browser.close();
-		}
-	},
-	45_000,
-);
-
 // These budgets include launching Chromium, which a loaded host can stretch past bun's 5 s default.
 Test.test(
 	"Inspect MoQ stays below a wrapped room header and Retry redials with the same grant",

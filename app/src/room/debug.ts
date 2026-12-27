@@ -92,9 +92,7 @@ export class Debug {
 	#render(effect: Effect) {
 		if (!effect.get(Settings.debug.tracks)) return;
 
-		// The demo game isn't a participant, so it has no health to grade.
 		const source = this.broadcast.source;
-		if (source.role === "game") return;
 
 		// A container, so a small tile's boxes drop the details that would spill over it.
 		const root = DOM.create("div", {

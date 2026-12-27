@@ -214,17 +214,6 @@ test("a remote tile claims no live latency until a round trip is measured", asyn
 	}
 });
 
-test("the demo game's tile gets no overlay", async () => {
-	Settings.debug.tracks.set(true);
-	const debug = new Debug({ path: "game", source: { role: "game" } } as unknown as Broadcast);
-	try {
-		await flush();
-		expect(document.querySelector("button")).toBeNull();
-	} finally {
-		debug.close();
-	}
-});
-
 test("the room's panel counts credit stalls over WebSocket and loss over WebTransport", async () => {
 	const connection = network({ creditStalls: 3, creditStalled: ms(120) });
 	const debug = new NetworkDebug(connection as unknown as Moq.Connection, document.body);

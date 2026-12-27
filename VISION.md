@@ -15,7 +15,7 @@ Hang started with product ambitions and burned them down on purpose. There is **
 
 - **Break out of the boring grid.** Keep the WebGL2 scene, wobbling tiles, spatial audio, datagram cursors, and moving each other's tiles. Owning the render loop instead of hiding behind `<video>` is the point.
 - **Open interop, no gateways.** A room is a signed prefix on `cdn.moq.dev`. Browsers, OBS, FFmpeg, GStreamer, and `moq` CLI publish as tiles or record any participant to MP4—no custom SFU.
-- **Pull-based and on-demand.** Nothing streams until subscribed: zooming pulls HD simulcast, [MoQ Boy](https://moq.dev/boy) connects only on click while alone, and captions (then translation) come from `moq.pro` only while CC is on.
+- **Pull-based and on-demand.** Nothing streams until subscribed: zooming pulls HD simulcast, and captions (then translation) come from `moq.pro` only while CC is on.
 - **Legible transport.** **Inspect MoQ** shows `QUIC`/`WS`, simulcast shifts (`sd → hd`), tracks, and health grades—with generic grading and stats moving upstream into `@moq/watch`.
 - **Radical simplicity.** One stateless Worker signs short-lived tokens, each tab gets its own guest identity, `/@room` joins directly with camera/mic off, and every merge ships to production through smoke-checked versions.
 

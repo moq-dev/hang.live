@@ -133,7 +133,7 @@ export class Volume {
 		});
 		this.#broadcast.overlay(parent, root, (tile, canvas) => {
 			const left = Math.max(canvas.left, Math.min(tile.right, canvas.right) - INSET - VOLUME_SIZE);
-			// Match the game offer's .above-chat clearance when the toolbar wraps below sm.
+			// Stay clear of the toolbar, which wraps onto more rows below sm.
 			const toolbar = canvas.width < 640 ? 160 : 80;
 			// Keep the button on the tile so the mouse can reach it without losing hover.
 			const bottom = Math.min(tile.bottom - INSET, canvas.bottom - toolbar);

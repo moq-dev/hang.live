@@ -112,7 +112,7 @@ const gl = canvas.context.peek()?.gl;
 const lose = gl?.getExtension("WEBGL_lose_context");
 if (!lose) throw new Error("Missing WEBGL_lose_context");
 const local = new Local({ connection, identity: Moq.Path.from(params.get("name") ?? "") });
-const room = new Room({ connection, canvas, local, demo: params.get("demo") ?? undefined });
+const room = new Room({ connection, canvas, local });
 // What a stream of frames has delivered, timing its first in milliseconds from when we began reading.
 type Delivery = { frames: number; first?: number; ended?: string };
 // Count and close every frame of a stream until `effect` ends.

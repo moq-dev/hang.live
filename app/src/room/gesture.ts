@@ -4,8 +4,8 @@ import { clampScale, type LocationFields, type Position } from "./metadata";
 import * as Peers from "./peers";
 import type { Deform } from "./physics";
 
-/** How far a press may wander, in canvas pixels, and still not be a drag. */
-export const TAP = 8;
+// How far a press may wander, in canvas pixels, and still not be a drag.
+const TAP = 8;
 
 /** A tile gestures can move: our own broadcast or a remote peer's. */
 export type Tile = {
@@ -29,9 +29,9 @@ export type Local = {
 	location: { window: Pick<LocationFields["window"], "position">; peers: LocationFields["peers"] };
 };
 
-/** A remote peer's broadcast, which we move by asking its peer, or a game, which no peer owns. */
+/** A remote peer's broadcast, which we move by asking its peer. */
 export type Remote = {
-	role: "watch" | "game";
+	role: "watch";
 	location: { window: Pick<LocationFields["window"], "position" | "handle" | "applied"> };
 	/** Whether the peer publishes its location; a tile from a tool outside Hang, such as OBS, moves only locally. */
 	located: Getter<boolean>;

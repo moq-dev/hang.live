@@ -11,7 +11,6 @@ import WebLayout from "./layout/web";
 import { Room } from "./room";
 import type { Canvas } from "./room/canvas";
 import { NetworkDebug } from "./room/debug";
-import { DEMO } from "./room/game";
 import { Local } from "./room/local";
 import { solid } from "./util/solid";
 import { wakes } from "./util/wake";
@@ -127,7 +126,6 @@ function App(props: {
 		canvas: props.canvas,
 		local: props.local,
 		connection: props.connection,
-		demo: DEMO,
 	});
 	onCleanup(() => room.close());
 

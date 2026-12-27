@@ -6,7 +6,7 @@ export default function Privacy() {
 		<Layout>
 			<div class="max-w-4xl mx-auto px-6 py-12">
 				<h1 class="text-3xl font-bold mb-8">Privacy Policy</h1>
-				<p class="text-sm text-gray-400 mb-8">Last Updated: December 23, 2026</p>
+				<p class="text-sm text-gray-400 mb-8">Last Updated: December 27, 2026</p>
 
 				<section class="mb-8">
 					<h2 class="text-2xl font-semibold mb-4 underline decoration-link-hue underline-offset-2">
@@ -98,12 +98,6 @@ export default function Privacy() {
 							video, audio, screen shares, chat messages, cursors, tile positions, your name, and your
 							avatar. The relays forward it to other participants live and keep only the relay cache
 							described above. The relays also log your IP address when you connect.
-						</li>
-						<li>
-							<strong>The public MoQ demo relay</strong> (<code>cdn.moq.dev</code>) streams the MoQ Boy
-							game offered while you are alone in a hang. Your browser connects to it only if you accept,
-							which shares your IP address. The buttons you press are sent there publicly under a random
-							ID, without your name or anything else from the hang.
 						</li>
 					</ul>
 				</section>
