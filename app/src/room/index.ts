@@ -1,6 +1,7 @@
 import * as Clock from "@moq/clock";
 import * as Moq from "@moq/net";
-import { Effect, Signal } from "@moq/signals";
+import { type Member, Room as MoqRoom, type Remote } from "@moq/room";
+import { type Dispose, Effect, Signal } from "@moq/signals";
 import Settings from "../settings";
 import { whileAlone } from "./alone";
 import { Cabinet } from "./cabinet";
@@ -8,9 +9,9 @@ import type { Canvas } from "./canvas";
 import { Game, type Input } from "./game";
 import type { Local } from "./local";
 import { Locator } from "./locator";
+import { fallbackName } from "./name";
 import { offer } from "./offer";
 import * as Peers from "./peers";
-import { Remotes } from "./remotes";
 import { Space } from "./space";
 import { PeerVolumes } from "./volume";
 import { WakeLock } from "./wakelock";
@@ -33,8 +34,8 @@ export class Room {
 	connection: Moq.Connection;
 	local: Local;
 	space: Space;
-	/** The remote participants, one per identity however many broadcasts each publishes. */
-	remotes: Remotes;
+	/** One name per participant, even while they share a screen. */
+	readonly names = new Signal(new Map<Moq.Path.Valid, string>());
 	/** Watched audio contexts waiting for a visitor gesture. Each player owns its own context. */
 	readonly suspended = new Signal(new Set<AudioContext>());
 
@@ -77,31 +78,29 @@ export class Room {
 		}
 
 		// The connection URL already carries the room, so the whole origin is the room.
-		this.remotes = new Remotes({
+		const room = new MoqRoom({
 			origin: this.connection.origin,
 			identity: this.local.identity,
-			enabled: true,
-			watch: (effect, path) => {
-				const watch = this.#addRemote(effect, path);
-				effect.cleanup(() => void this.space.remove(path).then((source) => source?.close()));
-				effect.run((effect) => {
-					// A locally muted player must not ask the visitor to unlock its suspended graph.
-					if (effect.get(watch.muted) || !effect.get(watch.audio.active)) return;
-					const context = effect.get(watch.audio.root)?.context;
-					if (!(context instanceof AudioContext)) return;
+			viewers: this.connection.viewers,
+		});
+		this.#signals.cleanup(() => room.close());
 
-					const remove = () => this.suspended.mutate((contexts) => contexts.delete(context));
-					const update = () => {
-						// Safari can also interrupt an active context, for example during a call.
-						if (context.state === "running" || context.state === "closed") remove();
-						else this.suspended.mutate((contexts) => contexts.add(context));
-					};
-					effect.event(context, "statechange", update);
-					effect.cleanup(remove);
-					update();
-				});
-				return watch.user.name;
-			},
+		// Keep existing tiles and their placement when someone else joins or leaves.
+		const mounted = new Map<Remote, Dispose>();
+		this.#signals.run((effect) => {
+			const remotes = effect.get(room.out.remotes);
+			for (const [remote, dispose] of mounted) {
+				if (remotes.get(remote.identity) === remote) continue;
+				dispose();
+				mounted.delete(remote);
+			}
+			for (const remote of remotes.values()) {
+				if (mounted.has(remote)) continue;
+				mounted.set(
+					remote,
+					this.#signals.run((effect) => this.#remote(effect, remote)),
+				);
+			}
 		});
 
 		// Keep one lock across changes of device, participant, or tile order while the call stays active.
@@ -111,7 +110,7 @@ export class Room {
 				!!effect.get(this.local.webcam.out.source) ||
 				!!effect.get(this.local.microphone.out.source) ||
 				!!effect.get(this.local.screen.out.source) ||
-				effect.get(this.remotes.names).size > 0 ||
+				effect.get(this.names).size > 0 ||
 				effect.get(this.space.ordered).some(({ source }) => source.role === "game" && effect.get(source.live))
 			);
 		});
@@ -125,7 +124,7 @@ export class Room {
 	#runGame(relay: string, effect: Effect) {
 		if (effect.get(this.#declined)) return;
 
-		whileAlone(effect, { origin: this.connection.origin, names: this.remotes.names }, (effect) => {
+		whileAlone(effect, { origin: this.connection.origin, names: this.names }, (effect) => {
 			const asked = new Signal<Input | undefined>(undefined);
 			const restart = new Signal(0);
 			effect.run((effect) => {
@@ -146,7 +145,11 @@ export class Room {
 		let started = false;
 
 		// Register before the child effect so its LIFO cleanup runs after the tile starts leaving.
-		effect.cleanup(() => void left.then(() => game.close()));
+		effect.cleanup(() => {
+			// Silence the player immediately while its last picture fades.
+			game.sound.set(false);
+			void left.then(() => game.close());
+		});
 
 		// The tile waits for the first frame, and gives way to the same line again if the demo goes down.
 		effect.run((effect) => {
@@ -181,13 +184,50 @@ export class Room {
 		});
 	}
 
-	#addRemote(effect: Effect, path: Moq.Path.Valid): WatchBroadcast {
+	#remote(effect: Effect, remote: Remote) {
+		const { identity, out } = remote;
+		this.names.mutate((names) => names.set(identity, fallbackName(identity)));
+		effect.cleanup(() => this.names.mutate((names) => names.delete(identity)));
+		for (const slot of [out.camera, out.screen]) {
+			effect.run((effect) => {
+				const member = effect.get(slot);
+				if (!member) return;
+				this.#addRemote(effect, member);
+				// A screen has its own tile label. Keep the last camera name across reconnects.
+				if (member.kind === "camera") {
+					effect.watch(member.user.name, (name) => {
+						if (name) this.names.mutate((names) => names.set(identity, name));
+					});
+				}
+			});
+		}
+	}
+
+	#addRemote(effect: Effect, member: Member) {
 		const watch = new WatchBroadcast({
+			member,
 			connection: this.connection,
-			name: path,
-			audio: Settings.audio.enabled,
-			video: this.space.canvas.visible,
-			...this.#volumes.use(effect, path),
+			visible: this.space.canvas.visible,
+			...this.#volumes.use(effect, member.path),
+		});
+		this.space.add(member.path, watch);
+		effect.cleanup(() => void this.space.remove(member.path).then(() => watch.close()));
+
+		effect.run((effect) => {
+			// An idle or muted player must not ask the visitor to unlock its suspended graph.
+			if (effect.get(member.muted) || !effect.get(watch.audio.active)) return;
+			const context = effect.get(watch.audio.root)?.context;
+			if (!(context instanceof AudioContext)) return;
+
+			const remove = () => this.suspended.mutate((contexts) => contexts.delete(context));
+			const update = () => {
+				// Safari can also interrupt an active context, for example during a call.
+				if (context.state === "running" || context.state === "closed") remove();
+				else this.suspended.mutate((contexts) => contexts.add(context));
+			};
+			effect.event(context, "statechange", update);
+			effect.cleanup(remove);
+			update();
 		});
 
 		// Follow the moves this peer asks of each local window, while Remote Control allows it.
@@ -203,14 +243,10 @@ export class Room {
 				inbox.receive(request);
 			});
 		}
-
-		this.space.add(path, watch);
-		return watch;
 	}
 
 	close() {
 		this.#signals.close();
-		this.remotes.close();
 		this.space.close();
 		this.suspended.set(new Set());
 	}

@@ -282,8 +282,10 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 		// Pan the audio left or right based on the position.
 		// If a broadcast is visible, then it will be between -0.5 and 0.5.
-		const pan = bounds.middle().x / viewport.x - 0.5;
-		this.audio.pan.set(Math.min(Math.max(pan, -1), 1));
+		if (this.source.role !== "publish" && viewport.x > 0) {
+			const pan = bounds.middle().x / viewport.x - 0.5;
+			this.source.audio.pan.set(Math.min(Math.max(pan, -1), 1));
+		}
 
 		// Slow down the velocity for the next frame.
 		this.velocity = this.velocity.mult(0.5);

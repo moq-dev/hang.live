@@ -3,13 +3,14 @@ import * as Clock from "@moq/clock";
 import { Manual } from "@moq/clock/test";
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
+import Settings from "../settings";
 import { Canvas } from "./canvas";
 import type { Input } from "./game";
 import { Bounds, Vector } from "./geometry";
 import { Local } from "./local";
 import { chatFields, LIVE_EXPIRY, locationFields } from "./metadata";
 
-// Track the actual edges each tile attaches to a source, including the output gain.
+// The tile should attach only its volume meter to the player's output.
 class Node {
 	context = { currentTime: 0, destination: {} };
 	outputs = new Set<Node>();
@@ -22,22 +23,16 @@ class Node {
 	}
 }
 
-class Gain extends Node {
-	gain = { value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} };
-}
-
-class Panner extends Node {
-	pan = { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} };
-}
-
 class Analyser extends Node {
 	getByteTimeDomainData(samples: Uint8Array) {
 		samples.fill(128);
 	}
 }
 
-Object.assign(globalThis, { AnalyserNode: Analyser, GainNode: Gain, StereoPannerNode: Panner });
+Object.assign(globalThis, { AnalyserNode: Analyser });
 Object.assign(navigator, { mediaDevices: Object.assign(new EventTarget(), { enumerateDevices: async () => [] }) });
+// Tile avatars resolve relative to the room's page.
+location.href = "https://hang.test/@room";
 
 // Only the demo's connection is external. Give the real offer and cabinet a live game from the start.
 mock.module("./game", () => ({
@@ -47,7 +42,7 @@ mock.module("./game", () => ({
 		chat = chatFields();
 		user = { name: new Signal(undefined) };
 		video = { frame: new Signal({}), display: new Signal({ width: 480, height: 432 }) };
-		audio = { root: new Signal(new Node()) };
+		audio = { root: new Signal(new Node()), pan: new Signal(0) };
 		live = new Signal(true);
 		input = new Signal<Input | undefined>(undefined);
 		sound = new Signal(false);
@@ -119,6 +114,93 @@ function touch(type: string, xs: number[]) {
 	const changedTouches = xs.length ? targetTouches : [{ identifier: 0 }, { identifier: 1 }];
 	canvas.element.dispatchEvent(Object.assign(new Event(type), { targetTouches, changedTouches }));
 }
+
+test("a participant keeps one camera name across alias changes, screen shares and other arrivals", async () => {
+	const identity = "guest/0123456789abcdef";
+	const screen = await peer(`${identity}/screen`);
+	(screen.source.user.name as Signal<string | undefined>).set("Ada's Screen (screen)");
+	await settle();
+	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "guest/01234567" });
+
+	const camera = await peer(`${identity}/camera`);
+	const name = camera.source.user.name as Signal<string | undefined>;
+	name.set("Ada");
+	const alias = announce(`${identity}/camera.hang`);
+	const bob = await peer("bob/camera");
+	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "Ada", bob: "bob" });
+	expect(room.space.lookup.get(`${identity}/camera`)).toBe(camera.tile);
+	expect(room.space.lookup.has(`${identity}/camera.hang`)).toBe(false);
+
+	bob.publisher.close();
+	name.set(undefined);
+	await settle();
+	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "Ada" });
+	camera.publisher.close();
+	await settle();
+	expect(room.space.lookup.has(`${identity}/camera.hang`)).toBe(true);
+	expect(room.space.lookup.get(`${identity}/screen`)).toBe(screen.tile);
+	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "Ada" });
+	alias.close();
+	screen.publisher.close();
+	await settle();
+	expect(room.names.peek().size).toBe(0);
+	await peer(`${identity}/camera`);
+	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "guest/01234567" });
+});
+
+test("the member's headless player follows the canvas, tile position and room speakers", async () => {
+	const { enabled, volume } = Settings.audio;
+	const initial = { enabled: enabled.peek(), volume: volume.peek() };
+	try {
+		enabled.set(false);
+		canvas.visible.set(false);
+		const { source, tile } = await peer();
+		const { player } = source.member;
+		expect(player.emitter.out.enabled.peek()).toBe(false);
+		expect(player.in.video.visible.peek()).toBe("never");
+		enabled.set(true);
+		volume.set(1.5);
+		canvas.visible.set(true);
+		tile.step();
+		await settle();
+		expect(player.in.video.visible.peek()).toBe("always");
+		expect(player.emitter.out.enabled.peek()).toBe(true);
+		expect(player.emitter.in.volume.peek()).toBe(1.5);
+		expect(player.emitter.in.pan?.peek()).toBeLessThan(0);
+		tile.bounds.set(new Bounds(Vector.create(800, 0), Vector.create(200, 200)));
+		tile.step();
+		volume.set(0.25);
+		await settle();
+		expect(player.emitter.in.pan?.peek()).toBeGreaterThan(0);
+		expect(player.emitter.in.volume.peek()).toBe(0.25);
+		enabled.set(false);
+		await settle();
+		expect(player.emitter.out.enabled.peek()).toBe(false);
+	} finally {
+		enabled.set(initial.enabled);
+		volume.set(initial.volume);
+	}
+});
+
+test("camera mute and screen gain are restored independently on rejoin, including under an alias", async () => {
+	const camera = await peer();
+	const screen = await peer("alice/screen.hang");
+	const bob = await peer("bob/camera");
+	camera.source.muted.set(true);
+	screen.source.volume.set(0.3);
+	camera.publisher.close();
+	screen.publisher.close();
+	await settle();
+	expect(room.space.lookup.has("alice/camera")).toBe(false);
+	expect(room.space.lookup.has("alice/screen.hang")).toBe(false);
+	const again = await peer("alice/camera.hang");
+	expect(again.source.member.player.emitter.out.enabled.peek()).toBe(false);
+	expect(again.source.muted.peek()).toBe(true);
+	expect(bob.source.muted.peek()).toBe(false);
+	const shared = await peer("alice/screen.hang");
+	expect(shared.source.muted.peek()).toBe(false);
+	expect(shared.source.member.volume.peek()).toBeCloseTo(0.3 * Settings.audio.volume.peek());
+});
 
 test("the volume button follows the mouse after a release and across the canvas edge", async () => {
 	await peer();
@@ -427,9 +509,14 @@ test("the game stays open through its tile's fade when another participant joins
 	const root = game.audio.root.peek() as unknown as Node;
 	const other = new Node();
 	root.connect(other);
-	expect([...root.outputs].some((edge) => edge instanceof Gain)).toBe(true);
+	expect([...root.outputs]).toEqual([expect.any(Analyser), other]);
+	game.sound.set(true);
+	tile.bounds.set(new Bounds(Vector.create(0, 0), Vector.create(200, 200)));
+	tile.step();
+	expect(game.audio.pan.peek()).toBeLessThan(0);
 	await peer();
 	expect(tile.visible.peek()).toBe(false);
+	expect(game.sound.peek()).toBe(false);
 	expect([...root.outputs]).toEqual([other]);
 	expect(close).not.toHaveBeenCalled();
 	await clock.advance(fade);

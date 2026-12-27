@@ -17,11 +17,15 @@ VideoEncoder.prototype.encode = function (this: VideoEncoder, frame: VideoFrame,
 	encoded = Math.max(encoded, frame.timestamp);
 	encode.call(this, frame, options);
 };
-// Every VideoFrame this page's code owns and has not closed, whichever way it got it. Held strongly, so a
-// leaked frame stays counted instead of being released by garbage collection.
-const open = new Set<VideoFrame>();
+// Every VideoFrame this page's code owns and has not closed, whichever way it got it, with the stack that created
+// it and then each that read it from a stream, so a leak names its owner. Held strongly, so a leaked frame stays
+// counted instead of being released by garbage collection.
+const open = new Map<VideoFrame, string>();
 const own = <T,>(value: T): T => {
-	if (value instanceof VideoFrame) open.add(value);
+	if (value instanceof VideoFrame) {
+		const { stack } = new Error(open.has(value) ? "then read" : "created");
+		open.set(value, [open.get(value), stack].filter(Boolean).join("\n"));
+	}
 	return value;
 };
 const closeFrame = VideoFrame.prototype.close;
@@ -132,7 +136,7 @@ const harness = {
 	},
 	state() {
 		return {
-			open: open.size,
+			open: [...open.values()],
 			stale,
 			// What our own camera tile shows, and the device behind it.
 			local: {

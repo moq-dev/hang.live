@@ -142,7 +142,7 @@ function App(props: {
 	element.classList.add("touch-none");
 	onCleanup(() => element.classList.remove("touch-none"));
 
-	const names = solid(room.remotes.names);
+	const names = solid(room.names);
 
 	const audioEnabled = solid(Settings.audio.enabled);
 	const suspended = solid(room.suspended);
