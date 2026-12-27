@@ -55,10 +55,9 @@ starts and stops the work.
   - the CC toggle in
     [`controls.tsx`](https://github.com/moq-dev/hang.live/blob/7d1f56fab788b52ab6d2b7ca41aa029d659eec1a/app/src/controls.tsx),
     backed by a new storage key that defaults to off and is written only
-    when the viewer turns captions on. Delete `Settings.captions.render`:
-    it defaults to on and is already stored as `true` for past visitors, so
-    reusing it would subscribe them, and start transcription, without a
-    click;
+    when the viewer turns captions on (never reuse the old
+    `settings.captions.render` key, which defaulted to on and is removed by
+    [Drop dead captions settings and commented-out control](/quest/m2/drop-dead-captions-settings.md));
   - `pick()` and the per-tile overlay in
     [`captions/overlay.ts`](https://github.com/moq-dev/hang.live/blob/7d1f56fab788b52ab6d2b7ca41aa029d659eec1a/app/src/room/captions/overlay.ts)
     with its
@@ -74,7 +73,8 @@ starts and stops the work.
     captions play on its clock, with the tile's gain keeping it silent when
     room audio is off.
 - Drop #65's publish half (worklet, segmenter, Whisper worker, model download,
-  WebGPU-only gate) and delete the unused `Settings.captions.capture` key.
+  WebGPU-only gate); `Settings.captions.capture` is removed by
+  [Drop dead captions settings and commented-out control](/quest/m2/drop-dead-captions-settings.md).
 - Name moq.pro, and the speech-to-text backend it uses at launch (Deepgram
   Nova-3, per [moq-dev/moq#9566](https://github.com/moq-dev/moq/pull/9566)), as transcription
   processors on the privacy page (`app/src/privacy.tsx`): a participant's
@@ -94,3 +94,7 @@ starts and stops the work.
 - moq.pro: run hosted transcription with a rule matching Hang's broadcasts.
   The maintainer advances it. Check: subscribing to a Hang broadcast's
   derivative catalog on the production relay lists a transcript rendition.
+
+## Related
+
+- [Drop dead captions settings and commented-out control](/quest/m2/drop-dead-captions-settings.md) - clears the stale `settings.captions.*` keys ahead of this quest

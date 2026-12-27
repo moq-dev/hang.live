@@ -15,7 +15,7 @@ Superseded 2026-12-25 (maintainer, `/quest-import` of [moq-dev/moq#13844](https:
 Implementation guidance:
 - Bump the `moq/` submodule and `flake.nix` `inputs.moq.url` to a published revision containing [moq-dev/moq#13844](https://github.com/moq-dev/moq/issues/13844) (following `CONTRIBUTING.md`'s MoQ update steps).
 - Wire `connection` into `Watch.Player` (`app/src/room/watch.ts`), replace Hang's viewer health poller (`app/src/room/health.ts` viewer branch) and manual bitrate/FPS/stall rate polling in `app/src/room/debug.ts` with `player.out.quality`, and drive remote-tile buffering/error/autoplay-blocked UI from `player.out.state`.
-- Keep Hang's Tailwind tile overlay positioning (`Broadcast.overlay()`), local publisher grading (`Health.publisher` in `app/src/room/health.ts`), and `NetworkDebug`.
+- Keep Hang's Tailwind tile overlay positioning (`Broadcast.overlay()`), local publisher grading (`Health.publisher` in `app/src/room/health.ts`), and `NetworkDebug`, aiming to keep `debug.ts` + `health.ts` lean and focused on high-signal MoQ telemetry (transport, active rendition + simulcast switches, clock-free playout latency, and upstream `player.out.quality` / `player.out.state`).
 
 ## Waiting
 
@@ -23,4 +23,5 @@ Implementation guidance:
 
 ## Related
 
+- [Trim pruned diagnostics export, wall-clock latency, and MoQ Boy telemetry](/quest/m2/trim-pruned-diagnostics-hud.md) - removes pruned `#261` diagnostics bloat from `debug.ts` beforehand
 - [Try and promote the Network X-Ray HUD](/quest/m2/network-xray-promote.md)
