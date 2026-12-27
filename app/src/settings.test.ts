@@ -13,6 +13,8 @@ localStorage.setItem("settings.debug.tracks", "true");
 localStorage.setItem("settings.oauth.token", "jwt");
 localStorage.setItem("settings.oauth.verifier", "verifier");
 localStorage.setItem("settings.account.guest", "a.b.c");
+localStorage.setItem("settings.captions.render", "true");
+localStorage.setItem("settings.captions.capture", "true");
 localStorage.setItem("settings.account.name", "Alice");
 localStorage.setItem("settings.account.avatar", "https://public.hang.live/avatar/uploaded.png");
 const originalDpr = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
@@ -79,6 +81,12 @@ test("credentials from builds with accounts are dropped while the profile and pr
 	expect(Settings.account.name.peek()).toBe("Alice");
 	expect(localStorage.getItem("settings.camera.device")).toBe("cam");
 	expect(localStorage.getItem("settings.debug.tracks")).toBe("true");
+});
+
+test("caption settings from an older build are dropped", () => {
+	for (const key of ["settings.captions.render", "settings.captions.capture"]) {
+		expect(localStorage.getItem(key)).toBeNull();
+	}
 });
 
 test("capture switches start off and never persist, while device choices and gain do", async () => {

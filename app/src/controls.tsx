@@ -682,30 +682,6 @@ function Volume(): JSX.Element {
 	);
 }
 
-// Temporarily disabled - Caption generation disabled
-// function ClosedCaptions(): JSX.Element {
-// 	const toggle = () => {
-// 		Settings.renderCaptions.update((prev) => !prev);
-// 	};
-
-// 	const enabled = solid(Settings.renderCaptions);
-
-// 	return (
-// 		<Tooltip content={enabled() ? "Disable closed captions" : "Enable closed captions"} position="top">
-// 			<button
-// 				type="button"
-// 				onClick={toggle}
-// 				role="switch"
-// 				aria-checked={enabled()}
-// 				aria-label="Toggle closed captions"
-// 				class="hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded"
-// 			>
-// 				{enabled() ? <IconClosedCaption /> : <IconClosedCaptionDisabled />}
-// 			</button>
-// 		</Tooltip>
-// 	);
-// }
-
 // Toggles the MoQ telemetry overlay: live tracks, renditions, simulcast switches, and the connection's PROBE.
 function Inspect(props: { canvas: Canvas }): JSX.Element {
 	const enabled = solid(Settings.debug.tracks);

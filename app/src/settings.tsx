@@ -59,8 +59,10 @@ for (const key of ["settings.camera.enabled", "settings.microphone.enabled"]) {
 	storage.removeItem(key);
 }
 
-// Without WebGPU, captions can't be transcribed here, so capture stays off and the stored choice is dropped.
-if (!supportsWebGPU()) storage.removeItem("settings.captions.capture");
+// Captions are not available in this build, so drop choices written by an older one.
+for (const key of ["settings.captions.render", "settings.captions.capture"]) {
+	storage.removeItem(key);
+}
 
 // This key was written automatically, so it can contain a raw device pixel ratio that is not one of the choices.
 storage.removeItem("settings.render.scale");
@@ -69,13 +71,6 @@ const Settings = {
 	draggable: persisted("settings.draggable", (stored) => stored !== "false"),
 
 	audio: Speaker.load(storage, effect),
-
-	captions: {
-		render: persisted("settings.captions.render", (stored) => stored !== "false"),
-		capture: supportsWebGPU()
-			? persisted("settings.captions.capture", (stored) => stored !== "false")
-			: new Signal(false),
-	},
 
 	// Capture switches are session-local. Device choices persist across sessions.
 	microphone: {
@@ -231,8 +226,4 @@ function ShowAvatar(props: { src: string | undefined }): JSX.Element {
 			</Show>
 		</div>
 	);
-}
-
-function supportsWebGPU() {
-	return !!navigator.gpu;
 }
