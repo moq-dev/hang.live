@@ -97,7 +97,7 @@ test("capture switches start off and never persist, while device choices and gai
 });
 
 test("an avatar peers would not load becomes a bundled one", () => {
-	expect(Settings.account.avatar.peek()).toMatch(/^\/avatar\/\d+\.svg$/);
+	expect(Settings.account.avatar.peek()).toMatch(/^\/avatar\/(?:[1-9]|1[0-2])\.svg$/);
 	expect(localStorage.getItem("settings.account.avatar")).toBe(Settings.account.avatar.peek() ?? "");
 });
 

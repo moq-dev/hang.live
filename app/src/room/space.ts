@@ -14,7 +14,6 @@ import type { GLContext } from "./gl/context";
 import type { HangLocalSource } from "./local";
 import { LIVE_EXPIRY, type Point, type Position } from "./metadata";
 import * as Physics from "./physics";
-import type { Sound } from "./sound";
 
 // The tiles laid out in the room: their order, physics, and drag and touch input.
 export class Space {
@@ -31,7 +30,6 @@ export class Space {
 	#rip: Broadcast[] = [];
 
 	canvas: Canvas;
-	sound: Sound;
 
 	#hovering: Broadcast | undefined = undefined;
 	#stack = new Gesture.Stack();
@@ -50,9 +48,8 @@ export class Space {
 
 	#signals = new Effect();
 
-	constructor(canvas: Canvas, sound: Sound) {
+	constructor(canvas: Canvas) {
 		this.canvas = canvas;
-		this.sound = sound;
 		this.#gesture = new Gesture.Gesture({
 			ordered: this.ordered,
 			joined: this.lookup,
@@ -251,7 +248,6 @@ export class Space {
 			path: id,
 			source,
 			canvas: this.canvas,
-			sound: this.sound,
 			scale: this.#scale,
 		});
 

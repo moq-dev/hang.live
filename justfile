@@ -47,7 +47,6 @@ deploy: package ship
 
 # Build the app, without credentials or deploying anything.
 package:
-	just app lfs
 	just app build
 	@# The next deploy reads these from the live site: the assets to keep beside its own, and the commit whose smoke the page passes.
 	ls -1 app/dist/assets > app/dist/release.txt

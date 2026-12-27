@@ -1,26 +1,40 @@
 import { expect, test } from "bun:test";
-import { avatar, peerColor } from "./sanitize";
+import { readdirSync } from "node:fs";
+import { AVATARS } from "../random";
+import { avatar, peerAvatar, peerColor } from "./sanitize";
 
-test("avatars load only from the app", () => {
-	const app = "https://hang.test/room/abc";
-	for (const ok of ["/avatar/12.svg", "avatar/12.svg", "https://hang.test/avatar/kixel.svg"]) {
-		expect(avatar(ok, app)).toBe(true);
+test("every allowed avatar is bundled, and nothing else is", () => {
+	const files = readdirSync(`${import.meta.dir}/../../public/avatar`).map((file) => `/avatar/${file}`);
+	expect(files.sort()).toEqual([...AVATARS].sort());
+});
+
+test("only bundled avatars load", () => {
+	for (const ok of ["/avatar/1.svg", "/avatar/9.svg", "/avatar/12.svg"]) {
+		expect(avatar(ok)).toBe(true);
+		expect(peerAvatar(ok)).toBe(ok);
 	}
 	for (const bad of [
+		// Bundled by earlier builds, whose tabs may still be open.
+		"/avatar/13.svg",
+		"/avatar/50.svg",
+		"/avatar/0.svg",
+		"/avatar/01.svg",
+		"/avatar/1.svg?size=1",
+		"/avatar/../avatar/1.svg",
+		"avatar/1.svg",
+		"/@room",
 		"https://evil.example/pixel.png",
 		"//evil.example/avatar/1.svg",
-		"https://cdn.discordapp.com/avatars/1/abc.png",
 		"https://lh3.googleusercontent.com/a/abc=s96-c",
-		"https://public.hang.test/avatar/0b6e7c1e-3c55-4c4e-9f1c-0c3f6a2b9d10.png",
-		"https://hang.test.evil.example/avatar/1.png",
-		"https://hang.test@evil.example/avatar/1.png",
-		"http://hang.test/avatar/1.svg",
+		"https://hang.test@evil.example/avatar/1.svg",
 		"data:image/svg+xml,<svg/>",
 		"javascript:alert(1)",
-		"http://[",
+		"",
 	]) {
-		expect(avatar(bad, app)).toBe(false);
+		expect(avatar(bad)).toBe(false);
+		expect(peerAvatar(bad)).toBeUndefined();
 	}
+	expect(peerAvatar(undefined)).toBeUndefined();
 });
 
 test("a peer's color can't load a resource", () => {

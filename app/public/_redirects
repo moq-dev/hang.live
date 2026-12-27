@@ -3,3 +3,18 @@
 # Pages from builds with accounts, which old bookmarks and open tabs still link to.
 /home / 301
 /account / 301
+# Avatars and logos only earlier builds bundled, which their open tabs still load. In `/avatar/2:n.svg`, `:n` is at least one character, so 2.svg serves itself.
+/avatar/13.svg /avatar/3.svg 200
+/avatar/14.svg /avatar/4.svg 200
+/avatar/15.svg /avatar/5.svg 200
+/avatar/16.svg /avatar/6.svg 200
+/avatar/17.svg /avatar/7.svg 200
+/avatar/18.svg /avatar/8.svg 200
+/avatar/19.svg /avatar/9.svg 200
+/avatar/2:n.svg /avatar/2.svg 200
+/avatar/3:n.svg /avatar/3.svg 200
+/avatar/4:n.svg /avatar/4.svg 200
+/avatar/50.svg /avatar/5.svg 200
+/image/hang/:n /image/hang/0.svg 200
+/image/live/:n /image/live/0.svg 200
+/image/offline/:n /image/offline/0.svg 200

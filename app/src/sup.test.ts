@@ -1,18 +1,10 @@
-import { afterAll, beforeAll, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { render } from "@solidjs/web";
 import { createComponent } from "solid-js";
 import * as Api from "./api";
 import type { Canvas } from "./room/canvas";
 import Settings from "./settings";
 
-// The tests have no Web Audio, and the connecting page never plays a sound.
-const sound = await import("./room/sound");
-mock.module("./room/sound", () => ({
-	...sound,
-	Sound: class {
-		close() {}
-	},
-}));
 const { Sup } = await import("./sup");
 
 // The Worker never answers, so the page stays connecting and dials nothing.
