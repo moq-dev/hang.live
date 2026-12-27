@@ -412,10 +412,12 @@ Test.test(
 			const before = await alice.evaluate(() => window.roomTest.state().remotes[0].textures);
 			await alice.evaluate(() => window.roomTest.lose());
 			await alice.waitForFunction(() => !window.roomTest.state().context, undefined, { timeout: 5_000 });
+			Test.expect(await alice.evaluate(() => window.roomTest.state().outage)).toBe("lost");
 			await alice.evaluate(() => window.roomTest.restore());
 			// Restoration finishes in an async event, so sample bob's encoder only once it has, or a frame
 			// encoded in between could seed the new textures and pass.
 			await alice.waitForFunction(() => window.roomTest.state().context, undefined, { timeout: 5_000 });
+			Test.expect(await alice.evaluate(() => window.roomTest.state().outage)).toBeUndefined();
 			await drawn(alice, bob, before);
 
 			for (const page of pages) {
@@ -649,6 +651,17 @@ Test.test(
 	60_000,
 );
 
+function refusingRelay(onDial: () => void) {
+	return Bun.serve({
+		hostname: "127.0.0.1",
+		port: 0,
+		fetch: () => {
+			onDial();
+			return new Response("refused", { status: 403 });
+		},
+	});
+}
+
 Test.test(
 	"a lone visitor is offered a game, which connects only once they accept",
 	async () => {
@@ -683,6 +696,22 @@ Test.test(
 			await page.getByRole("button", { name: "No thanks" }).press("Enter");
 			await play.waitFor({ state: "detached" });
 			await page.evaluate(() => window.roomTest.close());
+
+			// A demo relay that refuses the dial says so, and is dialed again only when asked.
+			let refused = Promise.withResolvers<void>();
+			await using refusing = refusingRelay(() => refused.resolve());
+			url.searchParams.set("demo", `ws://127.0.0.1:${refusing.port}/demo`);
+			await page.goto(url.href);
+			await play.press("Enter");
+			const failed = page.getByRole("alert").filter({ hasText: "Couldn't reach the game" });
+			await Promise.all([failed.waitFor(), refused.promise]);
+			refused = Promise.withResolvers<void>();
+			await page.getByRole("button", { name: "Retry" }).press("Enter");
+			await refused.promise;
+			await failed.waitFor();
+			await page.getByRole("button", { name: "Dismiss" }).press("Enter");
+			await play.waitFor();
+			await page.evaluate(() => window.roomTest.close());
 		} catch (error) {
 			console.error(relayLog);
 			throw error;
@@ -693,7 +722,42 @@ Test.test(
 	45_000,
 );
 
-// The budget includes launching Chromium, which a loaded host can stretch past bun's 5 s default.
+// These budgets include launching Chromium, which a loaded host can stretch past bun's 5 s default.
+Test.test(
+	"Inspect MoQ stays below a wrapped room header and Retry redials with the same grant",
+	async () => {
+		const browser = await launch([...FAKE_MEDIA, "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]);
+		try {
+			let refused = Promise.withResolvers<void>();
+			await using refusing = refusingRelay(() => refused.resolve());
+			const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+			let joins = 0;
+			await page.route("**/room/offline/join", (route) => {
+				joins++;
+				return route.fulfill({
+					json: { relay: `ws://127.0.0.1:${refusing.port}/offline`, path: "guest", token: "test" },
+				});
+			});
+			await page.goto(new URL("@offline", base).href);
+			const banner = page.getByRole("alert").filter({ hasText: "Couldn't connect to this hang" });
+			await Promise.all([banner.waitFor(), refused.promise]);
+			await page.getByRole("button", { name: /Offline.*Inspect MoQ/ }).click();
+			const panel = page.getByRole("region", { name: "Network diagnostics" });
+			const top = await panel.evaluate((el) => el.getBoundingClientRect().top);
+			Test.expect(top).toBeGreaterThanOrEqual(await banner.evaluate((el) => el.getBoundingClientRect().bottom));
+
+			refused = Promise.withResolvers<void>();
+			await banner.getByRole("button", { name: "Retry" }).click();
+			await refused.promise;
+			await banner.waitFor();
+			Test.expect(joins).toBe(1);
+		} finally {
+			await browser.close();
+		}
+	},
+	30_000,
+);
+
 Test.test(
 	"a browser without WebGL2 gets the room page's fallback",
 	async () => {

@@ -285,7 +285,7 @@ test("remote and game tiles show their latency and what they receive", async () 
 
 test("the room's panel counts credit stalls over WebSocket and loss over WebTransport", async () => {
 	const connection = network({ creditStalls: 3, creditStalled: ms(120) });
-	const debug = new NetworkDebug(connection as unknown as Moq.Connection, []);
+	const debug = new NetworkDebug(connection as unknown as Moq.Connection, [], document.body);
 	try {
 		await clock.advance(Clock.Duration.secs(1));
 		expect(connection.reads).toBe(0);

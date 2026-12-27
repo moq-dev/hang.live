@@ -3,12 +3,14 @@ import { useLocation } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { createSignal, onCleanup } from "solid-js";
 import { Logo } from "./logo";
+import { StatusBanner, StatusPill } from "./status";
 
 // The layout inside a room, under its header.
-export default function App(props: { children: JSX.Element; connection: Moq.Connection }) {
+export default function App(props: { children: JSX.Element; connection: Moq.Connection; retry: () => void }) {
 	return (
 		<div class="p-4 mx-auto w-full flex flex-col min-h-dvh">
 			<Header connection={props.connection} />
+			<StatusBanner connection={props.connection} retry={props.retry} />
 			{props.children}
 		</div>
 	);
@@ -18,6 +20,7 @@ function Header(props: { connection: Moq.Connection }) {
 	return (
 		<header class="flex flex-wrap items-center justify-between leading-none text-xl">
 			<Logo connection={props.connection} />
+			<StatusPill connection={props.connection} />
 			<RoomNav />
 		</header>
 	);
