@@ -120,6 +120,32 @@ function touch(type: string, xs: number[]) {
 	canvas.element.dispatchEvent(Object.assign(new Event(type), { targetTouches, changedTouches }));
 }
 
+test("the volume button follows the mouse after a release and across the canvas edge", async () => {
+	await peer();
+	const control = document.querySelector('input[type="range"]')?.parentElement?.parentElement;
+	if (!control) throw new Error("missing peer volume control");
+	mouse("mousemove");
+	mouse("mousedown");
+	mouse("mouseup");
+	await settle();
+	expect(control.style.pointerEvents).toBe("auto");
+
+	control.dispatchEvent(new PointerEvent("pointerenter", { pointerType: "mouse" }));
+	mouse("mouseleave");
+	await settle();
+	expect(control.style.pointerEvents).toBe("auto");
+	control.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" }));
+	await settle();
+	expect(control.style.pointerEvents).toBe("none");
+
+	mouse("mousemove");
+	await settle();
+	expect(control.style.pointerEvents).toBe("auto");
+	mouse("mouseleave");
+	await settle();
+	expect(control.style.pointerEvents).toBe("none");
+});
+
 test("a local drag overrides a pending return and mid-drag updates, then follows the next peer drag", async () => {
 	const { tile, source } = await peer();
 	const live = source.location.live.window;

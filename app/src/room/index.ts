@@ -13,6 +13,7 @@ import { offer } from "./offer";
 import * as Peers from "./peers";
 import { Remotes } from "./remotes";
 import { Space } from "./space";
+import { PeerVolumes } from "./volume";
 import { WakeLock } from "./wakelock";
 import { WatchBroadcast } from "./watch";
 
@@ -42,6 +43,8 @@ export class Room {
 	#declined = new Signal(false);
 	// Whether the visitor has played it.
 	#played = new Signal(false);
+	// Whom the visitor muted or turned down, for as long as they stay in this room.
+	#volumes = new PeerVolumes();
 
 	#signals = new Effect();
 
@@ -86,8 +89,8 @@ export class Room {
 				const watch = this.#addRemote(effect, path);
 				effect.cleanup(() => void this.space.remove(path).then((source) => source?.close()));
 				effect.run((effect) => {
-					// The player deliberately suspends its idle graph when the audio track disappears.
-					if (!effect.get(watch.audio.active)) return;
+					// A locally muted player must not ask the visitor to unlock its suspended graph.
+					if (effect.get(watch.muted) || !effect.get(watch.audio.active)) return;
 					const context = effect.get(watch.audio.root)?.context;
 					if (!(context instanceof AudioContext)) return;
 
@@ -178,6 +181,7 @@ export class Room {
 			name: path,
 			audio: Settings.audio.enabled,
 			video: this.space.canvas.visible,
+			...this.#volumes.use(effect, path),
 		});
 
 		// Follow the moves this peer asks of each local window, while Remote Control allows it.

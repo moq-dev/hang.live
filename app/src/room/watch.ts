@@ -14,6 +14,10 @@ interface WatchBroadcastProps {
 	audio: Getter<boolean>;
 	/** Download and decode video while true. */
 	video: Getter<boolean>;
+	/** Whether the visitor muted this broadcast, which stops its audio alone. */
+	muted?: Signal<boolean>;
+	/** How loud the visitor hears it, from 0 to 1 of the room's volume. */
+	volume?: Signal<number>;
 }
 
 /**
@@ -28,6 +32,10 @@ export class WatchBroadcast {
 	readonly connection: Moq.Connection;
 	/** This tile's slice of the connection's receive estimate in bits per second, once there is one. */
 	readonly grant: Getter<number | undefined>;
+	/** Whether this visitor muted the broadcast. */
+	readonly muted: Signal<boolean>;
+	/** This visitor's level for the broadcast, from 0 to 1 of the room's volume. */
+	readonly volume: Signal<number>;
 	/** How far playback trails the live edge. */
 	readonly delay: Getter<Clock.Duration>;
 	/** The broadcast's catalog, whose `sync.clock` maps media timestamps to the publisher's wall clock. */
@@ -71,11 +79,13 @@ export class WatchBroadcast {
 	constructor(props: WatchBroadcastProps) {
 		this.name = props.name;
 		this.connection = props.connection;
+		this.muted = props.muted ?? new Signal(false);
+		this.volume = props.volume ?? new Signal(1);
 
 		const visible = new Signal<Watch.Video.Visible>("never");
 		const muted = new Signal(true);
 		this.signals.run((effect) => visible.set(effect.get(props.video) ? "always" : "never"));
-		this.signals.run((effect) => muted.set(!effect.get(props.audio)));
+		this.signals.run((effect) => muted.set(!effect.get(props.audio) || effect.get(this.muted)));
 
 		this.#player = new Watch.Player({
 			origin: props.connection.origin,
