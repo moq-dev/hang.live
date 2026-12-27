@@ -29,5 +29,4 @@ Implementation guidance:
 
 ## Related
 
-- [Drop notification sounds, Git LFS, and redundant SVGs](/quest/m2/drop-sounds-lfs-extra-svgs.md)
 - [moq-dev/moq#14079](https://github.com/moq-dev/moq/issues/14079) - upstream follow-up for `navigator.connection` handoff redial and exposing `Connection.version`

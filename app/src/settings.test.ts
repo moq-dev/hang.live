@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { render } from "@solidjs/web";
 import { createComponent } from "solid-js";
+import { createSafeStorage } from "./storage";
 
 // Stored values from an older build or a hand-edited profile, loaded before the module reads them.
 localStorage.setItem("settings.microphone.gain", "NaN");
@@ -96,6 +97,42 @@ test("capture switches start off and never persist, while device choices and gai
 });
 
 test("an avatar peers would not load becomes a bundled one", () => {
-	expect(Settings.account.avatar.peek()).toMatch(/^\/avatar\/\d+\.svg$/);
+	expect(Settings.account.avatar.peek()).toMatch(/^\/avatar\/(?:[1-9]|1[0-2])\.svg$/);
 	expect(localStorage.getItem("settings.account.avatar")).toBe(Settings.account.avatar.peek() ?? "");
+});
+
+test("storage getter failures use an in-memory setting store", () => {
+	const storage = createSafeStorage(() => {
+		throw new DOMException("Storage is disabled", "SecurityError");
+	});
+
+	expect(storage.getItem("setting")).toBeNull();
+	storage.setItem("setting", "value");
+	expect(storage.getItem("setting")).toBe("value");
+	storage.removeItem("setting");
+	expect(storage.getItem("setting")).toBeNull();
+});
+
+test.each(["getItem", "setItem", "removeItem"] as const)("settings survive a failed %s", (method) => {
+	const browser = {
+		getItem: localStorage.getItem.bind(localStorage),
+		setItem: localStorage.setItem.bind(localStorage),
+		removeItem: localStorage.removeItem.bind(localStorage),
+	};
+	browser[method] = () => {
+		throw new DOMException("Storage unavailable", method === "setItem" ? "QuotaExceededError" : "SecurityError");
+	};
+	const storage = createSafeStorage(() => browser);
+	const key = "settings.test";
+	try {
+		localStorage.setItem(key, "old");
+		storage.setItem(key, "new");
+		expect(storage.getItem(key)).toBe("new");
+		storage.removeItem(key);
+		expect(storage.getItem(key)).toBeNull();
+		storage.setItem(key, "updated");
+		expect(storage.getItem(key)).toBe("updated");
+	} finally {
+		localStorage.removeItem(key);
+	}
 });

@@ -4,9 +4,11 @@ import { Show } from "solid-js";
 import { randomAvatar, randomName } from "./random";
 import * as Sanitize from "./room/sanitize";
 import * as Speaker from "./speaker";
+import { createSafeStorage } from "./storage";
 import { solid } from "./util/solid";
 
 const effect = new Effect();
+const storage = createSafeStorage();
 
 /** The pixel ratios offered by Settings for a display with device pixel ratio `dpr`. */
 export function pixelRatioOptions(dpr: number): number[] {
@@ -25,11 +27,11 @@ export function defaultScale(dpr: number, coarse: boolean): number {
 function renderScale() {
 	const key = "settings.render.pixelRatio";
 	const dpr = window.devicePixelRatio;
-	const stored = Number(localStorage.getItem(key));
+	const stored = Number(storage.getItem(key));
 	const coarse = window.matchMedia?.("(pointer: coarse)")?.matches ?? false;
 	const scale = new Signal(pixelRatioOptions(dpr).includes(stored) ? stored : defaultScale(dpr, coarse));
 	// Unlike watch, subscribe skips the initial value so an automatic default never becomes a preference.
-	effect.cleanup(scale.subscribe((ratio) => localStorage.setItem(key, String(ratio))));
+	effect.cleanup(scale.subscribe((ratio) => storage.setItem(key, String(ratio))));
 	return scale;
 }
 
@@ -38,35 +40,35 @@ function persisted<T extends string | number | boolean | undefined>(
 	key: string,
 	parse: (stored: string | null) => T,
 ): Signal<T> {
-	const signal = new Signal(parse(localStorage.getItem(key)));
+	const signal = new Signal(parse(storage.getItem(key)));
 	effect.watch(signal, (value) => {
-		if (value === undefined || value === "") localStorage.removeItem(key);
-		else localStorage.setItem(key, value.toString());
+		if (value === undefined || value === "") storage.removeItem(key);
+		else storage.setItem(key, value.toString());
 	});
 	return signal;
 }
 
 // Sign-in and guest credentials from builds with accounts, which nothing reads any more.
 for (const key of ["settings.oauth.token", "settings.oauth.verifier", "settings.account.guest"]) {
-	localStorage.removeItem(key);
+	storage.removeItem(key);
 }
 
 // Camera and microphone capture must be explicitly enabled in every room session, so old persisted choices no
 // longer take effect.
 for (const key of ["settings.camera.enabled", "settings.microphone.enabled"]) {
-	localStorage.removeItem(key);
+	storage.removeItem(key);
 }
 
 // Without WebGPU, captions can't be transcribed here, so capture stays off and the stored choice is dropped.
-if (!supportsWebGPU()) localStorage.removeItem("settings.captions.capture");
+if (!supportsWebGPU()) storage.removeItem("settings.captions.capture");
 
 // This key was written automatically, so it can contain a raw device pixel ratio that is not one of the choices.
-localStorage.removeItem("settings.render.scale");
+storage.removeItem("settings.render.scale");
 
 const Settings = {
 	draggable: persisted("settings.draggable", (stored) => stored !== "false"),
 
-	audio: Speaker.load(localStorage, effect),
+	audio: Speaker.load(storage, effect),
 
 	captions: {
 		render: persisted("settings.captions.render", (stored) => stored !== "false"),
@@ -93,9 +95,9 @@ const Settings = {
 	// The guest profile others see.
 	account: {
 		name: persisted<string | undefined>("settings.account.name", (stored) => stored ?? randomName()),
-		// An uploaded or provider avatar from a build with accounts is one peers no longer load, so it becomes a bundled one.
+		// An avatar this build doesn't bundle, from an account or an earlier build, is one peers won't load, so it becomes a bundled one.
 		avatar: persisted<string | undefined>("settings.account.avatar", (stored) =>
-			stored && Sanitize.avatar(stored, location.href) ? stored : randomAvatar(),
+			stored && Sanitize.avatar(stored) ? stored : randomAvatar(),
 		),
 	},
 
@@ -207,7 +209,7 @@ export function Modal(): JSX.Element {
 				</div>
 				<div class="flex flex-col gap-0.5 flex-grow">
 					<span class="text-white/90 font-medium">Remote Control</span>
-					<span class="text-xs text-white/50">Allow others to drag/resize your camera</span>
+					<span class="text-xs text-white/50">Allow others to move your camera</span>
 				</div>
 				<input
 					type="checkbox"

@@ -36,9 +36,9 @@ export function settle(moves: Signal<Moves>, peer: Peer) {
 	if (done) drop(moves, peer.handle);
 }
 
-// Whether both place a window at the same spot and scale.
+// Moves ask only for a spot, since the zoom is each viewer's own.
 function placed(a: Position, b: Position): boolean {
-	return a.x === b.x && a.y === b.y && a.s === b.s;
+	return a.x === b.x && a.y === b.y;
 }
 
 /** Stop asking the peer with `handle` to move, such as when it leaves, returning whether a move was pending. */

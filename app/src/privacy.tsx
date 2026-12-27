@@ -100,7 +100,7 @@ export default function Privacy() {
 							described above. The relays also log your IP address when you connect.
 						</li>
 						<li>
-							<strong>The public MoQ demo relay</strong> (<code>cdn.moq.pro</code>) streams the MoQ Boy
+							<strong>The public MoQ demo relay</strong> (<code>cdn.moq.dev</code>) streams the MoQ Boy
 							game offered while you are alone in a hang. Your browser connects to it only if you accept,
 							which shares your IP address. The buttons you press are sent there publicly under a random
 							ID, without your name or anything else from the hang.

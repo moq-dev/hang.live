@@ -21,7 +21,6 @@ Kept on purpose, so skip them:
 - Hang's own live-state repeat and expiry and chat reader in `app/src/room/metadata.ts`: upstream left the first in Hang, and the maintainer chose on 2026-12-23 to keep the second rather than wait for `@moq/json`.
 - `Settings.captions`, `supportsWebGPU()`, and the commented-out `ClosedCaptions` in `app/src/controls.tsx`: [live captions](/quest/m2/live-captions.md) replaces them with a default-off key and re-enables the toggle.
 - The `noControlCharactersInRegex` suppression in `app/src/stream.ts`: matching control characters is the point of `pasteable()`.
-- `Sound.load` kept public in `app/src/room/sound.ts`: `app/test/room.tsx` stubs `Sound.prototype.load` so the WebGL browser test runs without Git LFS audio files.
 - `app/worker/room.ts` signs tokens directly with `@moq/auth` instead of importing `@moq/room`'s `claims` helper, keeping browser media packages out of the Worker bundle.
 
 ### Test coverage

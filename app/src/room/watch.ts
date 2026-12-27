@@ -1,3 +1,4 @@
+import type * as Clock from "@moq/clock";
 import type * as Catalog from "@moq/hang/catalog";
 import type * as Moq from "@moq/net";
 import { Metadata } from "@moq/room";
@@ -27,6 +28,10 @@ export class WatchBroadcast {
 	readonly connection: Moq.Connection;
 	/** This tile's slice of the connection's receive estimate in bits per second, once there is one. */
 	readonly grant: Getter<number | undefined>;
+	/** How far playback trails the live edge. */
+	readonly delay: Getter<Clock.Duration>;
+	/** The broadcast's catalog, whose `sync.clock` maps media timestamps to the publisher's wall clock. */
+	readonly catalog: Getter<Catalog.Root | undefined>;
 
 	readonly #player: Watch.Player;
 	readonly #target = new Signal<Watch.Video.Target | undefined>(undefined);
@@ -84,6 +89,8 @@ export class WatchBroadcast {
 		});
 		this.signals.cleanup(() => this.#player.close());
 		this.grant = this.#player.out.grant;
+		this.delay = this.#player.sync.out.delay;
+		this.catalog = this.#player.broadcast.out.catalog;
 
 		const metadata = Metadata.consume(this.#player.broadcast);
 		const extras = consumeExtras(this.#player.broadcast);

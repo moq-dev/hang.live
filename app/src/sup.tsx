@@ -16,7 +16,6 @@ import { wakes } from "./util/wake";
 
 import "@moq/watch/support/element";
 import "@moq/publish/support/element";
-import { Sound } from "./room/sound";
 import Settings from "./settings";
 
 // Mount a fresh page per room and enter as soon as its grant arrives.
@@ -27,9 +26,6 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 	const tokens = new Signal<readonly string[]>([]);
 	const connection = new Moq.Connection({ enabled: true, tokens });
 	onCleanup(() => connection.close());
-
-	const sound = new Sound({ enabled: Settings.audio.enabled });
-	onCleanup(() => sound.close());
 
 	const local = new Local({ connection });
 	onCleanup(() => local.close());
@@ -97,7 +93,7 @@ export function Sup(props: { canvas: Canvas; room: string }): JSX.Element {
 				</div>
 			}
 		>
-			<App connection={connection} canvas={props.canvas} room={props.room} sound={sound} local={local} />
+			<App connection={connection} canvas={props.canvas} room={props.room} local={local} />
 		</Show>
 	);
 }
@@ -112,17 +108,10 @@ function WebGLUnsupported(): JSX.Element {
 	);
 }
 
-function App(props: {
-	connection: Moq.Connection;
-	canvas: Canvas;
-	sound: Sound;
-	room: string;
-	local: Local;
-}): JSX.Element {
+function App(props: { connection: Moq.Connection; canvas: Canvas; room: string; local: Local }): JSX.Element {
 	const room = new Room({
 		canvas: props.canvas,
 		local: props.local,
-		sound: props.sound,
 		connection: props.connection,
 		demo: DEMO,
 	});

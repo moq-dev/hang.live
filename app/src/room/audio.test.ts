@@ -1,8 +1,7 @@
 import { expect, test } from "bun:test";
-import { Signal } from "@moq/signals";
-import { Audio, detach } from "./audio";
+import { Effect, Signal } from "@moq/signals";
+import { Audio, detach, steer } from "./audio";
 import type { Broadcast } from "./broadcast";
-import type { Sound } from "./sound";
 
 // A source node whose `disconnect` records the target and optionally throws.
 function source(error?: unknown) {
@@ -50,7 +49,7 @@ class FakeNode {
 	constructor(context: FakeContext) {
 		this.context = context;
 	}
-	pan = { cancelScheduledValues() {}, linearRampToValueAtTime() {} };
+	pan = { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} };
 	connect() {}
 	disconnect() {}
 	getByteTimeDomainData(data: Uint8Array) {
@@ -58,31 +57,81 @@ class FakeNode {
 	}
 }
 
-test("our level follows the microphone but not notifications, and falls silent with it", async () => {
+test("our level and ring follow the microphone, and fall silent with it", async () => {
 	Object.assign(globalThis, { AnalyserNode: FakeNode, StereoPannerNode: FakeNode });
 	const microphone = new FakeContext();
-	const speaker = new FakeContext();
 	const root = new Signal<AudioNode | undefined>(new FakeNode(microphone) as unknown as AudioNode);
 	const level = new Signal(0);
-	const audio = new Audio(
-		{ source: { role: "publish", audio: { root, level } } } as unknown as Broadcast,
-		{ context: speaker, gain: new FakeNode(speaker) } as unknown as Sound,
-	);
+	const audio = new Audio({ source: { role: "publish", audio: { root, level } } } as unknown as Broadcast);
 	await settle();
 
-	speaker.sample = 255;
 	audio.tick();
-	expect(audio.volume).toBeGreaterThan(0);
+	expect(audio.volume).toBe(0);
 	expect(level.peek()).toBe(0);
 
 	microphone.sample = 255;
 	audio.tick();
-	expect(level.peek()).toBeGreaterThan(0);
+	const spoken = audio.volume;
+	expect(spoken).toBeGreaterThan(0);
+	expect(level.peek()).toBe(spoken);
 
 	root.set(undefined);
 	await settle();
 	expect(level.peek()).toBe(0);
 	audio.tick();
 	expect(level.peek()).toBe(0);
+	expect(audio.volume).toBeLessThan(spoken);
 	audio.close();
+});
+
+test("steer anchors every frame's ramp and holds the current pan on disposal", async () => {
+	const calls: [string, ...number[]][] = [];
+	const context = { currentTime: 1 };
+	const pan = {
+		value: 0.25,
+		cancelScheduledValues(time: number) {
+			calls.push(["cancel", time]);
+		},
+		setValueAtTime(value: number, time: number) {
+			calls.push(["set", value, time]);
+		},
+		linearRampToValueAtTime(value: number, time: number) {
+			calls.push(["ramp", value, time]);
+		},
+	};
+	const panner = { context, pan } as unknown as StereoPannerNode;
+	const target = new Signal(2);
+	const effect = new Effect((run) => steer(run, panner, run.get(target)));
+	await Promise.resolve();
+	expect(calls.splice(0)).toEqual([
+		["cancel", 1],
+		["set", 0.25, 1],
+		["ramp", 1, 1.2],
+	]);
+
+	for (const [current, next, clamped] of [
+		[0.31, -2, -1],
+		[0.2, 0.75, 0.75],
+	]) {
+		context.currentTime += 1 / 60;
+		const now = context.currentTime;
+		pan.value = current;
+		target.set(next);
+		await new Promise<void>((resolve) => queueMicrotask(resolve));
+		expect(calls.splice(0)).toEqual([
+			["cancel", now],
+			["set", current, now],
+			["cancel", now],
+			["set", current, now],
+			["ramp", clamped, now + 0.2],
+		]);
+	}
+
+	context.currentTime += 1 / 60;
+	pan.value = 0.24;
+	effect.close();
+	expect(calls).toEqual([
+		["cancel", context.currentTime],
+		["set", 0.24, context.currentTime],
+	]);
 });

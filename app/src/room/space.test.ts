@@ -8,7 +8,6 @@ import type { Input } from "./game";
 import { Bounds, Vector } from "./geometry";
 import { Local } from "./local";
 import { chatFields, LIVE_EXPIRY, locationFields } from "./metadata";
-import type { Sound } from "./sound";
 
 // Track the actual edges each tile attaches to a source, including the output gain.
 class Node {
@@ -31,7 +30,13 @@ class Panner extends Node {
 	pan = { value: 0, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} };
 }
 
-Object.assign(globalThis, { AnalyserNode: Node, GainNode: Gain, StereoPannerNode: Panner });
+class Analyser extends Node {
+	getByteTimeDomainData(samples: Uint8Array) {
+		samples.fill(128);
+	}
+}
+
+Object.assign(globalThis, { AnalyserNode: Analyser, GainNode: Gain, StereoPannerNode: Panner });
 Object.assign(navigator, { mediaDevices: Object.assign(new EventTarget(), { enumerateDevices: async () => [] }) });
 
 // Only the demo's connection is external. Give the real offer and cabinet a live game from the start.
@@ -68,9 +73,8 @@ beforeEach(async () => {
 	element.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 1000);
 	canvas = new Canvas(element);
 	canvas.viewport.set(Vector.create(1000, 1000));
-	const sound = { enabled: new Signal(false), context: {}, gain: new Gain() } as unknown as Sound;
 	const local = new Local({ connection, identity: Moq.Path.from("me") });
-	room = new Room({ connection, local, canvas, sound, demo: "https://demo.invalid" });
+	room = new Room({ connection, local, canvas, demo: "https://demo.invalid" });
 	await settle();
 });
 
@@ -104,6 +108,18 @@ function mouse(type: string, x = 100) {
 	canvas.element.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: 100 }));
 }
 
+// happy-dom's WheelEvent omits the mouse coordinates.
+function wheel(deltaY: number) {
+	canvas.element.dispatchEvent(Object.assign(new WheelEvent("wheel", { deltaY }), { clientX: 100, clientY: 100 }));
+}
+
+// Fingers down at each of `xs`, or lifting both when there are none.
+function touch(type: string, xs: number[]) {
+	const targetTouches = xs.map((clientX, identifier) => ({ identifier, clientX, clientY: 100 }));
+	const changedTouches = xs.length ? targetTouches : [{ identifier: 0 }, { identifier: 1 }];
+	canvas.element.dispatchEvent(Object.assign(new Event(type), { targetTouches, changedTouches }));
+}
+
 test("a local drag overrides a pending return and mid-drag updates, then follows the next peer drag", async () => {
 	const { tile, source } = await peer();
 	const live = source.location.live.window;
@@ -132,19 +148,102 @@ test("a local drag overrides a pending return and mid-drag updates, then follows
 	expect(tile.position.peek().x).toBe(0.25);
 });
 
-test("wheel zoom cancels an earlier peer drag's pending return", async () => {
+test("a wheel zooms a peer's tile only for us, without cancelling a pending return", async () => {
 	const { tile, source } = await peer();
-	source.location.live.window.set({ s: 2 });
+	const home = tile.position.peek().x;
+	source.location.live.window.set({ x: 0.2, s: 2 });
 	await settle();
+	expect(tile.position.peek()).toMatchObject({ x: 0.2, s: 1 });
 	source.location.live.window.set(undefined);
 	await settle();
-	// happy-dom's WheelEvent omits the mouse coordinates.
-	canvas.element.dispatchEvent(
-		Object.assign(new WheelEvent("wheel", { deltaY: -100 }), { clientX: 100, clientY: 100 }),
-	);
-	expect(tile.position.peek().s).toBeCloseTo(2.1);
+	wheel(-100);
+	expect(tile.position.peek().s).toBeCloseTo(1.1);
 	await clock.advance(LIVE_EXPIRY);
-	expect(tile.position.peek().s).toBeCloseTo(2.1);
+	expect(tile.position.peek().x).toBe(home);
+	expect(tile.position.peek().s).toBeCloseTo(1.1);
+});
+
+test("a peer's snapshots move its tile but never resize it for us", async () => {
+	const { tile, source } = await peer();
+	wheel(-500);
+	source.location.window.position.set({ x: 0.1, y: 0.2, s: 3 });
+	await settle();
+	expect(tile.position.peek()).toMatchObject({ x: 0.1, y: 0.2, s: 1.5 });
+
+	// Nor does the snapshot a peer's drag returns to.
+	source.location.live.window.set({ x: -0.3, s: 4 });
+	await settle();
+	expect(tile.position.peek()).toMatchObject({ x: -0.3, s: 1.5 });
+	source.location.live.window.set(undefined);
+	await settle();
+	await clock.advance(LIVE_EXPIRY);
+	expect(tile.position.peek()).toMatchObject({ x: 0.1, y: 0.2, s: 1.5 });
+});
+
+test("a wheel over a locked tile zooms it and shows the zoom cursor", async () => {
+	const { tile, source } = await peer();
+	source.location.window.handle.set(undefined);
+	await settle();
+	wheel(-100);
+	expect(document.body.style.cursor).toBe("zoom-in");
+	expect(tile.position.peek().s).toBeCloseTo(1.1);
+	wheel(100);
+	expect(document.body.style.cursor).toBe("zoom-out");
+	expect(tile.position.peek().s).toBeCloseTo(1);
+});
+
+test("dragging a peer's tile streams where it is but not our zoom, and pinching it streams nothing", async () => {
+	const { tile } = await peer();
+	const live = room.local.camera.location.live.peer;
+	const frame = () => canvas.scene.peek()?.(0);
+
+	touch("touchstart", [50, 150]);
+	touch("touchmove", [0, 200]);
+	frame();
+	expect(tile.position.peek().s).toBeCloseTo(2);
+	expect(live.peek()).toBeUndefined();
+	touch("touchend", []);
+
+	mouse("mousedown");
+	mouse("mousemove", 750);
+	frame();
+	expect(live.peek()).toEqual({ handle: "alice", position: { x: 0.25, y: -0.4 } });
+	mouse("mouseup");
+	frame();
+	expect(live.peek()).toBeUndefined();
+	expect(room.local.camera.location.peers.positions.peek()?.alice).toEqual({
+		x: 0.25,
+		y: -0.4,
+		id: expect.any(String),
+	});
+});
+
+test("the simulcast target follows the zoom a tile is headed for, not each step of the animation", async () => {
+	const { tile, source } = await peer();
+	// The player's own output, which only a decoded catalog sets.
+	(source.video.display as Signal<{ width: number; height: number } | undefined>).set({ width: 100, height: 100 });
+	await settle();
+	const targets: (number | undefined)[] = [];
+	const dispose = source.video.target.subscribe((target) => targets.push(target?.pixels));
+	const before = source.video.target.peek()?.pixels ?? 0;
+	expect(before).toBeGreaterThan(0);
+
+	wheel(-1000);
+	await settle();
+	expect(targets).toHaveLength(1);
+	expect(targets[0]).toBeCloseTo(before * 4);
+
+	for (let i = 0; i < 100; i++) {
+		tile.step();
+		await settle();
+	}
+	expect(tile.zoom.peek()).toBeCloseTo(2, 1);
+	mouse("mousedown");
+	mouse("mousemove", 750);
+	mouse("mouseup");
+	await settle();
+	expect(targets).toHaveLength(1);
+	dispose();
 });
 
 test("moving or zooming a tile never re-sorts the room, but raising one does", async () => {

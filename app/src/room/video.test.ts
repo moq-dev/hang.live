@@ -84,15 +84,15 @@ function tile(url: string) {
 }
 
 test("cached avatars upload immediately and a bad replacement keeps the last good avatar", async () => {
-	using room = tile("/saved.svg");
+	using room = tile("/avatar/1.svg");
 	await settle();
 	expect(room.video.avatarSize.peek()?.x).toBe(64);
-	expect(uploads).toEqual(["/saved.svg"]);
-	broken.add("/missing.svg");
-	room.avatar.set("/missing.svg");
+	expect(uploads).toEqual(["/avatar/1.svg"]);
+	broken.add("/avatar/2.svg");
+	room.avatar.set("/avatar/2.svg");
 	await settle();
-	expect(requests).toEqual(["/saved.svg", "/missing.svg", "/saved.svg"]);
-	expect(uploads.at(-1)).toBe("/saved.svg");
+	expect(requests).toEqual(["/avatar/1.svg", "/avatar/2.svg", "/avatar/1.svg"]);
+	expect(uploads.at(-1)).toBe("/avatar/1.svg");
 });
 
 test("when both URLs fail while WebGL is lost, a distinct bundled image reaches the restored texture", async () => {
@@ -103,7 +103,7 @@ test("when both URLs fail while WebGL is lost, a distinct bundled image reaches 
 	await settle();
 	broken.add("/avatar/1.svg");
 	broken.add("/avatar/2.svg");
-	room.avatar.set("https://hang.test/avatar/2.svg");
+	room.avatar.set("/avatar/2.svg");
 	await settle();
 	expect(requests).toEqual(["/avatar/1.svg", "/avatar/2.svg", "/avatar/1.svg", "/avatar/3.svg"]);
 	expect(uploads).toEqual(["/avatar/1.svg"]);

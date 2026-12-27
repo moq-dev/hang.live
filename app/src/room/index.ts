@@ -1,6 +1,7 @@
 import * as Clock from "@moq/clock";
 import type * as Moq from "@moq/net";
 import { Effect, Signal } from "@moq/signals";
+import Settings from "../settings";
 import { whileAlone } from "./alone";
 import { Cabinet } from "./cabinet";
 import type { Canvas } from "./canvas";
@@ -11,7 +12,6 @@ import { Locator } from "./locator";
 import { offer } from "./offer";
 import * as Peers from "./peers";
 import { Remotes } from "./remotes";
-import type { Sound } from "./sound";
 import { Space } from "./space";
 import { WakeLock } from "./wakelock";
 import { WatchBroadcast } from "./watch";
@@ -19,11 +19,10 @@ import { WatchBroadcast } from "./watch";
 // The path of the game's tile, which no participant can hold since theirs name an identity and a kind.
 const GAME_TILE = "game";
 
-// What a room needs: the relay connection, canvas, sound, and our own broadcasts.
+// What a room needs: the relay connection, canvas, and our own broadcasts.
 interface RoomProps {
 	connection: Moq.Connection;
 	canvas: Canvas;
-	sound: Sound;
 	local: Local;
 	/** The MoQ Boy relay whose game a lone visitor is offered, or undefined for none. */
 	demo?: string;
@@ -50,9 +49,9 @@ export class Room {
 		const { demo } = props;
 		this.connection = props.connection;
 		this.local = props.local;
-		this.space = new Space(props.canvas, props.sound);
+		this.space = new Space(props.canvas);
 
-		const network = new NetworkDebug(this.connection);
+		const network = new NetworkDebug(this.connection, this.space.debugs);
 		this.#signals.cleanup(() => network.close());
 
 		// Our camera's tile is up for as long as we're in the room, and our screen's while we share it.
@@ -121,22 +120,6 @@ export class Room {
 		this.#signals.cleanup(() => wakeLock.close());
 
 		if (demo) this.#signals.run(this.#runGame.bind(this, demo));
-
-		this.#signals.run((effect) => {
-			if (effect.get(this.local.webcam.out.source) || effect.get(this.local.microphone.out.source)) {
-				void this.space.sound
-					.notification("select")
-					.catch((err) => console.warn("notification sound failed", err));
-			}
-		});
-
-		this.#signals.run((effect) => {
-			if (effect.get(this.local.screen.out.source)) {
-				void this.space.sound
-					.notification("select")
-					.catch((err) => console.warn("notification sound failed", err));
-			}
-		});
 	}
 
 	// Offer a lone visitor a game, connecting to it only once they ask.
@@ -155,7 +138,7 @@ export class Room {
 
 	// Connect to the game and hand it to a visitor who asked with `input`, until they `stop`.
 	#playGame(relay: string, input: Input, stop: () => void, effect: Effect) {
-		const game = new Game({ relay, video: this.space.canvas.visible, audio: this.space.sound.enabled });
+		const game = new Game({ relay, video: this.space.canvas.visible, audio: Settings.audio.enabled });
 		let left: Promise<unknown> = Promise.resolve();
 		let started = false;
 
@@ -193,7 +176,7 @@ export class Room {
 		const watch = new WatchBroadcast({
 			connection: this.connection,
 			name: path,
-			audio: this.space.sound.enabled,
+			audio: Settings.audio.enabled,
 			video: this.space.canvas.visible,
 		});
 

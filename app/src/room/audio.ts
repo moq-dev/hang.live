@@ -1,7 +1,31 @@
 import { Effect, Signal } from "@moq/signals";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
-import { fade, PannedSound, type Sound, steer } from "./sound";
+
+const FADE_TIME = 0.2;
+
+/**
+ * Fade `param` linearly from its current value to `value`, cancelling any fade in progress.
+ *
+ * An exponential ramp cannot start or end at silence, so muting and unmuting use a linear one.
+ */
+function fade(param: AudioParam, value: number, context: BaseAudioContext) {
+	const now = context.currentTime;
+	param.cancelScheduledValues(now);
+	param.setValueAtTime(param.value, now);
+	param.linearRampToValueAtTime(value, now + FADE_TIME);
+}
+
+/** Ramp `panner` to `pan` for as long as `effect` runs. */
+export function steer(effect: Effect, panner: StereoPannerNode, pan: number) {
+	effect.cleanup(() => {
+		const now = panner.context.currentTime;
+		const current = panner.pan.value;
+		panner.pan.cancelScheduledValues(now);
+		panner.pan.setValueAtTime(current, now);
+	});
+	fade(panner.pan, Math.max(-1, Math.min(1, pan)), panner.context);
+}
 
 /** Smooth `previous` toward the RMS of `magnitudes`, each a sample's distance from silence in an analyser's bytes. */
 function smooth(previous: number, magnitudes: ArrayLike<number>): number {
@@ -22,7 +46,7 @@ export function detach(source: AudioNode, node: AudioNode) {
 	}
 }
 
-/** A tile's audio and notification sounds, panned toward the tile, with the volume its ring draws. */
+/** A tile's audio, panned toward the tile, with the volume its ring draws. */
 export class Audio {
 	broadcast: Broadcast;
 	pan = new Signal(0);
@@ -33,19 +57,13 @@ export class Audio {
 	#gain = new Signal<GainNode | undefined>(undefined);
 	#panner = new Signal<StereoPannerNode | undefined>(undefined);
 
-	// We use a different AudioContext for notifications, so we need a separate analyser.
-	// TODO reuse if the sample rate is the same?
-	sound: PannedSound;
-
 	// Public volume for visualization (0 to 1)
 	volume = 0;
 
 	#signals = new Effect();
 
-	constructor(broadcast: Broadcast, sound: Sound) {
+	constructor(broadcast: Broadcast) {
 		this.broadcast = broadcast;
-
-		this.sound = new PannedSound(sound, this.pan);
 
 		this.#signals.run((effect) => {
 			const root = effect.get(this.broadcast.source.audio.root);
@@ -110,38 +128,23 @@ export class Audio {
 	}
 
 	tick() {
-		// Get audio from the notification context
-		const soundBuffer = this.sound.analyze();
-
-		// Take the absolute value of the distance from 128 (silence)
-		for (let i = 0; i < soundBuffer.length; i++) {
-			soundBuffer[i] = Math.abs(soundBuffer[i] - 128);
-		}
-
-		// If the broadcast audio is playing, combine the buffers
+		const buffer = this.#analyserBuffer;
 		if (this.#analyser) {
-			if (this.#analyserBuffer.length !== soundBuffer.length) {
-				throw new Error("analyser buffer length mismatch");
-			}
-
-			this.#analyser.getByteTimeDomainData(this.#analyserBuffer);
-			for (let i = 0; i < this.#analyserBuffer.length; i++) {
-				this.#analyserBuffer[i] = Math.abs(this.#analyserBuffer[i] - 128);
-				soundBuffer[i] += this.#analyserBuffer[i];
-			}
-
-			// Our own level leaves out the notification sounds, which play from this tile but which nobody else hears.
-			if (this.broadcast.source.role === "publish") {
-				const { level } = this.broadcast.source.audio;
-				level.set(smooth(level.peek(), this.#analyserBuffer));
-			}
+			// Take the absolute value of the distance from 128 (silence)
+			this.#analyser.getByteTimeDomainData(buffer);
+			for (let i = 0; i < buffer.length; i++) buffer[i] = Math.abs(buffer[i] - 128);
+		} else {
+			// Without audio, the ring settles back to silence.
+			buffer.fill(0);
 		}
 
-		this.volume = smooth(this.volume, soundBuffer);
+		this.volume = smooth(this.volume, buffer);
+		if (this.#analyser && this.broadcast.source.role === "publish") {
+			this.broadcast.source.audio.level.set(this.volume);
+		}
 	}
 
 	close() {
 		this.#signals.close();
-		this.sound.close();
 	}
 }

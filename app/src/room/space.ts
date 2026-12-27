@@ -14,10 +14,6 @@ import type { GLContext } from "./gl/context";
 import type { HangLocalSource } from "./local";
 import { LIVE_EXPIRY, type Point, type Position } from "./metadata";
 import * as Physics from "./physics";
-import type { Sound } from "./sound";
-
-// How far a press may wander, in canvas pixels, and still be a tap.
-const TAP = 8;
 
 // The tiles laid out in the room: their order, physics, and drag and touch input.
 export class Space {
@@ -27,11 +23,13 @@ export class Space {
 	// A lookup of broadcasts by path.
 	lookup = new Map<string, Broadcast>();
 
+	/** The Inspect MoQ overlay of every tile. */
+	readonly debugs = new Set<Debug>();
+
 	// The broadcasts that have been closed and are fading away.
 	#rip: Broadcast[] = [];
 
 	canvas: Canvas;
-	sound: Sound;
 
 	#hovering: Broadcast | undefined = undefined;
 	#stack = new Gesture.Stack();
@@ -50,9 +48,8 @@ export class Space {
 
 	#signals = new Effect();
 
-	constructor(canvas: Canvas, sound: Sound) {
+	constructor(canvas: Canvas) {
 		this.canvas = canvas;
-		this.sound = sound;
 		this.#gesture = new Gesture.Gesture({
 			ordered: this.ordered,
 			joined: this.lookup,
@@ -126,7 +123,7 @@ export class Space {
 
 	// A press that wandered this far, in canvas pixels, is a drag.
 	#wander(point: Vector) {
-		if (this.#tap && point.sub(this.#tap.point).length() > TAP) this.#tap = undefined;
+		if (this.#tap && point.sub(this.#tap.point).length() > Gesture.TAP) this.#tap = undefined;
 	}
 
 	// Play the game a press landed on and lifted from without dragging it.
@@ -192,9 +189,7 @@ export class Space {
 		if (!dragging) this.#hover(broadcast);
 		e.preventDefault();
 
-		if (Gesture.locked(broadcast)) {
-			document.body.style.cursor = "not-allowed";
-		} else if (e.deltaY > 0) {
+		if (e.deltaY > 0) {
 			document.body.style.cursor = "zoom-out";
 		} else if (e.deltaY < 0) {
 			document.body.style.cursor = "zoom-in";
@@ -253,7 +248,6 @@ export class Space {
 			path: id,
 			source,
 			canvas: this.canvas,
-			sound: this.sound,
 			scale: this.#scale,
 		});
 
@@ -262,7 +256,11 @@ export class Space {
 		this.#stack.push(broadcast.z);
 
 		const debug = new Debug(broadcast);
-		broadcast.signals.cleanup(() => debug.close());
+		this.debugs.add(debug);
+		broadcast.signals.cleanup(() => {
+			this.debugs.delete(debug);
+			debug.close();
+		});
 
 		if (this.lookup.has(id)) {
 			throw new Error(`broadcast already exists: ${id}`);
@@ -413,13 +411,13 @@ export class Space {
 		broadcast.signals.run((effect) => {
 			if (!effect.get(broadcast.visible)) return;
 
-			// Keep listening during a local drag, so the next peer update after release still takes effect.
+			// Keep listening while we move it ourselves, so the next peer update after release still takes effect.
 			const live = [...effect.get(broadcast.holds).values()].at(-1);
-			if (this.#gesture.dragging === broadcast) return;
+			if (this.#gesture.moving === broadcast) return;
 			if (live) {
 				// Clearing the return position must not replay a still-live hold over a local zoom.
 				if (!broadcast.heldFrom.peek()) broadcast.heldFrom.set(broadcast.position.peek());
-				broadcast.position.update((prev) => ({ ...prev, ...live }));
+				broadcast.place(live);
 				return;
 			}
 			const from = effect.get(broadcast.heldFrom);
@@ -433,12 +431,11 @@ export class Space {
 				if (!broadcast.visible.peek() || !broadcast.heldFrom.peek()) return;
 				broadcast.heldFrom.set(undefined);
 				const placed = broadcast.source.location.window.position.peek();
-				broadcast.position.update((prev) => ({
-					...prev,
-					x: placed?.x ?? from.x ?? prev.x,
-					y: placed?.y ?? from.y ?? prev.y,
-					s: placed?.s ?? from.s ?? prev.s,
-				}));
+				broadcast.place({
+					x: placed?.x ?? from.x,
+					y: placed?.y ?? from.y,
+					s: placed?.s ?? from.s,
+				});
 			}, LIVE_EXPIRY);
 		});
 	}
@@ -453,8 +450,8 @@ export class Space {
 
 	// Stream the pointer and the dragged window to peers over datagrams, once per frame at most.
 	#stream() {
-		const dragging = this.#gesture.dragging;
-		const position = dragging?.position.peek();
+		const moving = this.#gesture.moving;
+		const position = moving?.position.peek();
 
 		// The pointer and peer drags ride the camera, like the moves in #carrier.
 		let carrier: HangLocalSource | undefined;
@@ -462,13 +459,16 @@ export class Space {
 			const source = broadcast.source;
 			if (source.role !== "publish") continue;
 			carrier ??= source;
-			source.location.live.window.set(dragging === broadcast ? position : undefined);
+			source.location.live.window.set(moving === broadcast ? position : undefined);
 		}
 		if (!carrier) return;
 
 		carrier.location.live.cursor.set(this.#pointer);
-		const handle = dragging?.source.role === "watch" ? dragging.source.location.window.handle.peek() : undefined;
-		carrier.location.live.peer.set(handle && position ? { handle, position } : undefined);
+		const handle = moving?.source.role === "watch" ? moving.source.location.window.handle.peek() : undefined;
+		// Without our zoom, which would resize the tile for everyone.
+		carrier.location.live.peer.set(
+			handle && position ? { handle, position: { x: position.x, y: position.y } } : undefined,
+		);
 	}
 
 	// Step the physics for the time since the last frame, then draw it.
