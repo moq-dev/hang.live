@@ -133,26 +133,22 @@ export class Space {
 		if (game && !game.input.peek()) game.input.set(input);
 	}
 
-	#onMouseUp() {
-		this.#onMouseRelease();
-		this.#play("keys");
-	}
-
-	#onMouseRelease() {
+	#onMouseUp(e: MouseEvent) {
 		this.#release(this.#gesture.up());
+		this.#hover(this.#gesture.at(this.canvas.relative(e.clientX, e.clientY)));
+		this.#play("keys");
 	}
 
 	#onMouseLeave() {
 		this.#pointer = undefined;
 		this.#tap = undefined;
-		this.#onMouseRelease();
+		this.#release(this.#gesture.up());
 	}
 
-	// Clear the hover and grab cursor once a gesture lets go of `tile`, if it held one.
+	// Leaving the canvas ends hover even when no tile was held.
 	#release(tile: Broadcast | undefined) {
-		if (!tile) return;
 		this.#hover(undefined);
-		document.body.style.cursor = "default";
+		if (tile) document.body.style.cursor = "default";
 	}
 
 	#onMouseMove(e: MouseEvent) {
@@ -234,12 +230,14 @@ export class Space {
 		}));
 	}
 
-	// Show the name of the broadcast under the pointer, if any.
+	// Show the name and volume control of the broadcast under the pointer, if any.
 	#hover(broadcast: Broadcast | undefined) {
 		if (this.#hovering === broadcast) return;
 		this.#hovering?.name.setHovering(false);
+		this.#hovering?.volume?.setHovering(false);
 		this.#hovering = broadcast;
 		broadcast?.name.setHovering(true);
+		broadcast?.volume?.setHovering(true);
 	}
 
 	/** Add a tile for `source` under `id`, which must be new. */

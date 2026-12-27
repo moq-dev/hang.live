@@ -10,6 +10,7 @@ import type * as Metadata from "./metadata";
 import { Name } from "./name";
 import { Deform } from "./physics";
 import { Video } from "./video";
+import { Volume } from "./volume";
 import { WatchBroadcast } from "./watch";
 
 // Anything a tile can show: a remote broadcast, one of ours, or the game that keeps a lone visitor company.
@@ -41,6 +42,8 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 	video: Video;
 	chat: Chat;
 	name: Name;
+	/** The volume control, on remote tiles only. */
+	volume?: Volume;
 
 	// The current chat message, if any.
 	message = new Signal<HTMLElement | undefined>(undefined);
@@ -121,6 +124,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 			// The zoom we're headed for, since following the animated one would switch targets every step.
 			const zoom = this.signals.computed((effect) => effect.get(this.position).s);
 			this.signals.run(this.#runTarget.bind(this, this.source, zoom));
+			this.volume = new Volume(this, this.source);
 		}
 	}
 
@@ -297,5 +301,6 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 		this.audio.close();
 		this.chat.close();
 		this.name.close();
+		this.volume?.close();
 	}
 }
