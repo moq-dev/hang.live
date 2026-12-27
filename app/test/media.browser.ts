@@ -364,6 +364,24 @@ Test.test(
 	90_000,
 );
 
+// What a room page last saw, and what its camera delivers now. A page whose main thread is stuck never answers, so
+// give up after 3 s; the unanswered evaluate settles once its browser closes.
+async function report(page: Playwright.Page): Promise<unknown> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const silent = new Promise<string>((resolve) => {
+		timer = setTimeout(() => resolve("no answer within 3 s"), 3_000);
+	});
+	const answer = page.evaluate(async () => {
+		const room = window.roomTest;
+		return room && { ...room.state(), direct: await room.direct() };
+	});
+	try {
+		return await Promise.race([answer.catch(String), silent]);
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
 Test.test(
 	"room tiles draw each peer through WebGL and again after a lost context",
 	async () => {
@@ -427,27 +445,11 @@ Test.test(
 			Test.expect(errors).toEqual([]);
 		} catch (error) {
 			// A timed out wait names no failing condition, so report what each page last saw. The error
-			// and logs go first, and each probe gets 2 s, since a page whose main thread is stuck never
-			// answers it (the unanswered evaluate settles when finally closes the browser).
+			// and logs go first.
 			console.error(error);
 			console.error("page errors:", JSON.stringify(errors));
 			console.error(relayLog);
-			const states = await Promise.all(
-				pages.map(async (page) => {
-					let timer: ReturnType<typeof setTimeout> | undefined;
-					const silent = new Promise<string>((resolve) => {
-						timer = setTimeout(() => resolve("no answer within 2 s"), 2_000);
-					});
-					try {
-						return await Promise.race([
-							page.evaluate(() => window.roomTest?.state()).catch(String),
-							silent,
-						]);
-					} finally {
-						clearTimeout(timer);
-					}
-				}),
-			);
+			const states = await Promise.all(pages.map(report));
 			for (const [index, state] of states.entries()) {
 				console.error(`room page ${index} state:`, JSON.stringify(state));
 			}
@@ -456,8 +458,8 @@ Test.test(
 			await browser.close();
 		}
 	},
-	// Above the waitForFunction timeouts (10 + 5 + 5 + 10 s) plus launch, page loads, and the 2 s
-	// probes, so a timed out wait still prints its diagnostics before bun's limit.
+	// Above the waitForFunction timeouts (10 + 5 + 5 + 10 s) plus launch, page loads, and the 3 s
+	// reports, so a timed out wait still prints its diagnostics before bun's limit.
 	60_000,
 );
 
@@ -501,9 +503,18 @@ Test.test(
 						{ timeout: 15_000 },
 					)
 					.catch(async (error) => {
-						// A tile stuck on its last picture times out here, so name what holds each frame.
+						// A tile stuck on its last picture times out here, so name what holds each frame. A peer's
+						// missing picture can be its own camera's fault, so report every page.
+						const pages = browser.contexts().flatMap((context) => context.pages());
+						const states = await Promise.all(
+							pages.map(async (page) => [
+								new URL(page.url()).searchParams.get("name"),
+								await report(page),
+							]),
+						);
+						const name = new URL(page.url()).searchParams.get("name");
 						throw new Error(
-							`Never showed ${JSON.stringify({ local, remotes })}: ${Util.inspect(await state(page).catch(String), { depth: 4 })}`,
+							`${name} never showed ${JSON.stringify({ local, remotes })}: ${Util.inspect(Object.fromEntries(states), { depth: 6 })}`,
 							{ cause: error },
 						);
 					});

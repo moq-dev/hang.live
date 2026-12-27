@@ -1,4 +1,5 @@
 import * as Moq from "@moq/net";
+import { Effect } from "@moq/signals";
 import { render as mount } from "@solidjs/web";
 import { Controls } from "../src/controls";
 import { Room } from "../src/room";
@@ -112,6 +113,73 @@ const lose = gl?.getExtension("WEBGL_lose_context");
 if (!lose) throw new Error("Missing WEBGL_lose_context");
 const local = new Local({ connection, identity: Moq.Path.from(params.get("name") ?? "") });
 const room = new Room({ connection, canvas, local, demo: params.get("demo") ?? undefined });
+// What a stream of frames has delivered, timing its first in milliseconds from when we began reading.
+type Delivery = { frames: number; first?: number; ended?: string };
+// Count and close every frame of a stream until `effect` ends.
+function deliveries(effect: Effect, stream: ReadableStream<VideoFrame>): Delivery {
+	const delivery: Delivery = { frames: 0 };
+	const start = performance.now();
+	const reader = stream.getReader();
+	effect.cleanup(() => void reader.cancel().catch(() => {}));
+	effect.spawn(async () => {
+		try {
+			for (;;) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				value.close();
+				delivery.frames++;
+				delivery.first ??= performance.now() - start;
+			}
+			delivery.ended = "done";
+		} catch (error) {
+			delivery.ended = String(error);
+		}
+	});
+	return delivery;
+}
+// What the publisher's capture hands out, which repeats the last frame while the camera is quiet.
+const probes = new Effect();
+let published: Delivery | undefined;
+probes.run((effect) => {
+	const frames = effect.get(local.core.camera.capture.out.frames);
+	if (!frames) return;
+	published = deliveries(effect, frames.subscribe(effect));
+	effect.cleanup(() => {
+		published = undefined;
+	});
+});
+// TypeScript's DOM types leave this Chromium API out.
+const { MediaStreamTrackProcessor: TrackProcessor } = window as unknown as {
+	MediaStreamTrackProcessor: new (init: { track: MediaStreamTrack }) => { readable: ReadableStream<VideoFrame> };
+};
+// The live camera's own track, not a clone, which would hold the device open once the camera stops.
+function cameraTrack(): MediaStreamTrack | undefined {
+	const track = local.webcam.out.source.peek()?.video;
+	return track instanceof MediaStreamTrack ? track : undefined;
+}
+// Everything between our camera's switch and the peers, in order, so a missing picture names the step that lost it.
+function camera() {
+	const { capture, broadcast, error } = local.core.camera;
+	const state = local.webcam.out.state.peek();
+	const track = cameraTrack();
+	const renditions = [...(broadcast.out.renditions?.peek().values() ?? [])];
+	return {
+		state: state.kind,
+		stateError: state.kind === "ended" ? String(state.reason === "error" ? state.error : state.reason) : undefined,
+		track: track && { readyState: track.readyState, muted: track.muted, settings: track.getSettings() },
+		published: published && { ...published },
+		display: capture.out.display.peek(),
+		error: error?.peek()?.message,
+		// Whether the catalog offers each rendition, or undefined while it leaves one out.
+		enabled: Object.fromEntries(
+			renditions.flatMap((rendition) => {
+				if (rendition.kind !== "video") return [];
+				const config = rendition.config.peek();
+				return [[rendition.name, config && config.enabled !== false]];
+			}),
+		),
+	};
+}
 let disposeControls: (() => void) | undefined;
 if (params.has("controls")) {
 	await import("../index.css");
@@ -151,6 +219,19 @@ const harness = {
 			snapshot: peer?.source.location.window.position.peek(),
 		};
 	},
+	// Read the camera's track beside the publisher for a second, telling a camera that delivers nothing from a publisher
+	// that drops what it delivers. Only for a picture already missing: turning a camera off mid-read can itself starve
+	// the next one in Chromium before 160 (https://github.com/moq-dev/moq/issues/14628).
+	async direct() {
+		const track = cameraTrack();
+		if (!track) return;
+		const effect = new Effect();
+		const delivery = deliveries(effect, new TrackProcessor({ track }).readable);
+		await new Promise((resolve) => setTimeout(resolve, 1_000));
+		const result = { ...delivery };
+		effect.close();
+		return result;
+	},
 	state() {
 		return {
 			open: [...open.values()],
@@ -159,6 +240,7 @@ const harness = {
 			local: {
 				showing: !!local.camera.video.frame.peek(),
 				device: local.webcam.device.out.active.peek(),
+				camera: camera(),
 			},
 			devices: local.webcam.device.out.available.peek()?.map((device) => device.deviceId) ?? [],
 			context: !!canvas.context.peek(),
@@ -180,6 +262,7 @@ const harness = {
 	},
 	close() {
 		disposeControls?.();
+		probes.close();
 		room.close();
 		local.close();
 		canvas.close();
