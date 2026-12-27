@@ -1,4 +1,5 @@
 import * as Clock from "@moq/clock";
+import type * as Catalog from "@moq/hang/catalog";
 import * as Json from "@moq/json";
 import * as Moq from "@moq/net";
 import { Effect, type Getter, Signal } from "@moq/signals";
@@ -48,6 +49,7 @@ interface GameProps {
  */
 export class Game {
 	readonly role = "game" as const;
+	readonly name = Moq.Path.from("boy", GAME);
 
 	readonly #connection: Moq.Connection;
 	readonly #player: Watch.Player;
@@ -76,8 +78,23 @@ export class Game {
 		frame: Getter<VideoFrame | undefined>;
 		display: Getter<{ width: number; height: number } | undefined>;
 		flip: Getter<boolean>;
+		catalog: Getter<Catalog.Video | undefined>;
+		active: Getter<string | undefined>;
+		error: Getter<Error | undefined>;
+		stats: Getter<Watch.Video.Stats | undefined>;
 	};
-	readonly audio: { root: Getter<AudioNode | undefined> };
+	readonly audio: {
+		root: Getter<AudioNode | undefined>;
+		catalog: Getter<Catalog.Audio | undefined>;
+		active: Getter<string | undefined>;
+		error: Getter<Error | undefined>;
+		stats: Getter<Watch.Audio.Stats | undefined>;
+		jitter: Watch.Audio.Decoder["out"]["jitter"];
+	};
+	/** How far playback trails the live edge. */
+	readonly delay: Getter<Clock.Duration>;
+	/** The broadcast's catalog, whose `sync.clock` maps media timestamps to the publisher's wall clock. */
+	readonly catalog: Getter<Catalog.Root | undefined>;
 
 	constructor(props: GameProps) {
 		this.#connection = new Moq.Connection({ url: new URL(props.relay), share: false, versions: VERSIONS });
@@ -89,7 +106,7 @@ export class Game {
 		this.#signals.run((effect) => muted.set(!effect.get(this.sound) || !effect.get(props.audio)));
 		this.#player = new Watch.Player({
 			origin: this.#connection.origin,
-			name: Moq.Path.from("boy", GAME),
+			name: this.name,
 			follow: true,
 			delay: DELAY,
 			video: { visible },
@@ -102,8 +119,21 @@ export class Game {
 			frame: Watch.latestFrame(this.#signals, this.#player.video.frames),
 			display: new Signal(DISPLAY),
 			flip: new Signal(false),
+			catalog: this.#player.video.source.out.catalog,
+			active: this.#player.video.source.out.track,
+			error: this.#player.video.out.error,
+			stats: this.#player.video.out.stats,
 		};
-		this.audio = { root: this.#player.audio.out.root };
+		this.audio = {
+			root: this.#player.audio.out.root,
+			catalog: this.#player.audio.source.out.catalog,
+			active: this.#player.audio.source.out.track,
+			error: this.#player.audio.out.error,
+			stats: this.#player.audio.out.stats,
+			jitter: this.#player.audio.out.jitter,
+		};
+		this.delay = this.#player.sync.out.delay;
+		this.catalog = this.#player.broadcast.out.catalog;
 
 		this.#signals.run((effect) => {
 			// A hidden page downloads no frames, which says nothing about the game.
@@ -117,6 +147,16 @@ export class Game {
 		});
 
 		this.#signals.run(this.#runButtons.bind(this));
+	}
+
+	/** The game's own connection, for Inspect MoQ to read. */
+	get connection(): Moq.Connection {
+		return this.#connection;
+	}
+
+	/** What was received and played of each rendition so far, by catalog ID. */
+	feedback() {
+		return this.#player.feedback();
 	}
 
 	/** Hold `button` down until it is released or the visitor stops playing. */
