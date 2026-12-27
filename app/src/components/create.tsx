@@ -48,7 +48,7 @@ export default function Create(): JSX.Element {
 				<div class="flex flex-wrap gap-3">
 					<div
 						class={[
-							"flex-1 basis-48 flex items-center bg-gray-900/50 border rounded-xl transition-colors text-lg overflow-hidden",
+							"flex-1 basis-48 flex items-center bg-gray-900/50 border rounded-xl transition-colors text-lg overflow-hidden outline-offset-2 focus-within:outline-2 focus-within:outline-white",
 							{
 								"border-red-500": !!roomNameError(),
 								"border-gray-600": !roomNameError() && !roomInput(),

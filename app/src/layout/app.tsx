@@ -26,7 +26,8 @@ function Header(props: { connection: Moq.Connection }) {
 	);
 }
 
-function RoomNav() {
+/** Links and sharing controls for the current room. */
+export function RoomNav() {
 	const location = useLocation();
 	const [copied, setCopied] = createSignal<"copied" | "failed" | undefined>(undefined);
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -60,6 +61,7 @@ function RoomNav() {
 			</a>
 			<a
 				href="/"
+				aria-label="Leave room"
 				title="Leave"
 				class="p-2 text-white hover:text-red-500 hover:bg-gray-700 backdrop-blur-sm rounded-lg transition-all cursor-pointer"
 			>

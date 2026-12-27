@@ -5,8 +5,11 @@ import type { Source } from "@moq/publish";
 import { Signal } from "@moq/signals";
 import { type JSX, render } from "@solidjs/web";
 import { flush } from "solid-js";
-import { Camera, Microphone } from "./controls";
+import { Camera, Controls, Microphone } from "./controls";
+import type { Room } from "./room";
+import { Canvas } from "./room/canvas";
 import type { Local } from "./room/local";
+import { chatFields } from "./room/metadata";
 
 let clock: Manual;
 let installed: Clock.Installed;
@@ -68,6 +71,49 @@ function show(control: (props: { local: Local }) => JSX.Element, local: ReturnTy
 
 const text = () => document.body.textContent ?? "";
 const button = (label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+
+test("settings keep keys out of chat and Escape returns focus to the trigger", async () => {
+	const devices = fake();
+	devices.webcam.device.out.available.set([{ deviceId: "one" }, { deviceId: "two" }] as MediaDeviceInfo[]);
+	const local = {
+		...devices,
+		screen: capture(),
+		camera: { ...devices.camera, chat: chatFields() },
+		core: { ...devices.core, typing: new Signal(false) },
+	} as unknown as Local;
+	const room = { local } as Room;
+	const canvas = new Canvas(document.createElement("canvas"));
+	const unmount = render(() => <Controls name="test" local={local} room={room} canvas={canvas} />, document.body);
+	dispose = () => {
+		unmount();
+		canvas.close();
+	};
+	await settle();
+	const press = (key: string) =>
+		document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+	for (const label of ["Microphone settings", "Camera settings", "Settings"]) {
+		const trigger = button(label);
+		if (!trigger) throw new Error(`Missing ${label}`);
+		for (const inside of [false, true]) {
+			trigger.focus();
+			trigger.click();
+			await settle();
+			const control = document.querySelector<HTMLButtonElement>('[role="dialog"] button');
+			if (!control) throw new Error(`Missing control in ${label}`);
+			const target = inside ? control : trigger;
+			target.focus();
+			press("x");
+			expect(document.activeElement).toBe(target);
+			press("Escape");
+			await settle();
+			expect(trigger.getAttribute("aria-expanded")).toBe("false");
+			expect(document.activeElement).toBe(trigger);
+		}
+	}
+	// With the popover closed, typing still focuses chat.
+	press("x");
+	expect(document.activeElement?.getAttribute("aria-label")).toBe("Chat message");
+});
 
 const KINDS = [
 	{ name: "microphone", Control: Microphone, source: "microphone", notice: "Mic muted by device or OS" },
