@@ -53,5 +53,4 @@ Implementation guidance:
 
 ## Related
 
-- [Trim pruned diagnostics export, wall-clock latency, and MoQ Boy telemetry](/quest/m2/trim-pruned-diagnostics-hud.md) - independently removes MoQ Boy HUD plumbing
 - [Try and promote hang.live](/quest/m2/try-hang-live.md) - maintainer live-device validation of hang.live without MoQ Boy

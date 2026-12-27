@@ -23,5 +23,4 @@ Implementation guidance:
 
 ## Related
 
-- [Trim pruned diagnostics export, wall-clock latency, and MoQ Boy telemetry](/quest/m2/trim-pruned-diagnostics-hud.md) - removes pruned `#261` diagnostics bloat from `debug.ts` beforehand
 - [Try and promote the Network X-Ray HUD](/quest/m2/network-xray-promote.md)

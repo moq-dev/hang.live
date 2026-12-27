@@ -22,7 +22,6 @@ export class WatchBroadcast {
 	readonly volume;
 	readonly grant;
 	readonly delay;
-	readonly catalog;
 	readonly status;
 	readonly location;
 	readonly located;
@@ -43,7 +42,6 @@ export class WatchBroadcast {
 		this.grant = this.#follow(({ player }) => player.out.grant);
 		const delay = this.#follow(({ player }) => player.sync.out.delay);
 		this.delay = new Derived([delay], (value) => value ?? Duration.ZERO);
-		this.catalog = this.#follow(({ player }) => player.broadcast.out.catalog);
 		this.status = this.#follow(({ player }) => player.broadcast.out.status);
 		this.user = {
 			name: this.#follow(({ user }) => user.name),
@@ -57,7 +55,10 @@ export class WatchBroadcast {
 		this.#signals.run((effect) => member.volume.set(effect.get(Settings.audio.volume) * effect.get(volume)));
 		member.pan.set(0);
 
-		const out = { catalog: this.catalog, active: this.#follow(({ player }) => player.broadcast.out.active) };
+		const out = {
+			catalog: this.#follow(({ player }) => player.broadcast.out.catalog),
+			active: this.#follow(({ player }) => player.broadcast.out.active),
+		};
 		const extras = consumeExtras({ in: member.in, out }, this.status);
 		this.#preserveMoves = extras.preserveMoves;
 		this.#signals.cleanup(() => extras.close());

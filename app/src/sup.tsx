@@ -133,7 +133,7 @@ function App(props: {
 
 	// Let the header and alerts wrap on narrow screens without covering Retry with the diagnostics panel.
 	const diagnostics = (<div class="relative" />) as HTMLDivElement;
-	const network = new NetworkDebug(room.connection, room.space.debugs, diagnostics);
+	const network = new NetworkDebug(room.connection, diagnostics);
 	onCleanup(() => network.close());
 
 	// A swipe or pinch on the room background must not reach the browser, where pull-to-refresh or page zoom

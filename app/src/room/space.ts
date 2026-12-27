@@ -23,9 +23,6 @@ export class Space {
 	// A lookup of broadcasts by path.
 	lookup = new Map<string, Broadcast>();
 
-	/** The Inspect MoQ overlay of every tile. */
-	readonly debugs = new Set<Debug>();
-
 	// The broadcasts that have been closed and are fading away.
 	#rip: Broadcast[] = [];
 
@@ -260,11 +257,7 @@ export class Space {
 		this.#stack.push(broadcast.z);
 
 		const debug = new Debug(broadcast);
-		this.debugs.add(debug);
-		broadcast.signals.cleanup(() => {
-			this.debugs.delete(debug);
-			debug.close();
-		});
+		broadcast.signals.cleanup(() => debug.close());
 
 		if (this.lookup.has(id)) {
 			throw new Error(`broadcast already exists: ${id}`);

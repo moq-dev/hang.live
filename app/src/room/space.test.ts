@@ -376,7 +376,7 @@ test("the simulcast target follows the zoom a tile is headed for, not each step 
 	await settle();
 	catalog.update(display(200), Moq.Time.Timestamp.fromMillis(1));
 	await settle();
-	expect(source.catalog.peek()?.video?.display?.width).toBe(Catalog.u53(200));
+	expect(source.video.catalog.peek()?.display?.width).toBe(Catalog.u53(200));
 	expect(source.video.target.peek()?.pixels).toBeCloseTo(before * 8);
 	expect(source.member.player.in.video.target.peek()?.pixels).toBeCloseTo(before * 8);
 	catalog.finish();
