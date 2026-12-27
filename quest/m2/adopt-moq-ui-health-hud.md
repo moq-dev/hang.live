@@ -24,4 +24,3 @@ Implementation guidance:
 ## Related
 
 - [Try and promote the Network X-Ray HUD](/quest/m2/network-xray-promote.md)
-- [Adopt upstream @moq/room and @moq/watch hooks to drop shadow wrappers](/quest/m2/adopt-moq-room-audio-hooks.md)

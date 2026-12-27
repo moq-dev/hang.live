@@ -35,17 +35,17 @@
         "swole": "swole"
       },
       "locked": {
-        "lastModified": 1798310878,
-        "narHash": "sha256-le1PqJsYeajX8oC5CBChGt4U8edW8bNMsRMu+94mTls=",
+        "lastModified": 1798327955,
+        "narHash": "sha256-uYA2WHctgEfl6qoD7v57sDiEKFtO8buxOX14sWg9JRg=",
         "owner": "moq-dev",
         "repo": "moq",
-        "rev": "0a97e9936f2ee0e0d5aca19b086f5fcb66c9a412",
+        "rev": "21f3a77273ee53bb5384976ce9b9ef05628e348b",
         "type": "github"
       },
       "original": {
         "owner": "moq-dev",
         "repo": "moq",
-        "rev": "0a97e9936f2ee0e0d5aca19b086f5fcb66c9a412",
+        "rev": "21f3a77273ee53bb5384976ce9b9ef05628e348b",
         "type": "github"
       }
     },
@@ -109,11 +109,11 @@
         "treefmt-nix": "treefmt-nix"
       },
       "locked": {
-        "lastModified": 1798265281,
-        "narHash": "sha256-pbKBVq7ze2EYpLEuP8PXMMEWH3jwpTYyAjHbJk4xYEs=",
+        "lastModified": 1798299887,
+        "narHash": "sha256-HNsqVSIO8/Wod7Ei7M76ZN4uYbY4ZJXnGEXXhOV3/5I=",
         "owner": "kixel-ai",
         "repo": "quest",
-        "rev": "e23109528a6149c357fb540a6ae709befda4f883",
+        "rev": "36a8fafb5df1ce804fee304c16dad1803f0a3a89",
         "type": "github"
       },
       "original": {

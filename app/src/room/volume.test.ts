@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import * as Moq from "@moq/net";
 import { Effect, Signal } from "@moq/signals";
 import type { Broadcast } from "./broadcast";
-import { Remotes } from "./remotes";
 import { type PeerAudio, PeerVolumes, setPeerVolume, Volume } from "./volume";
 import type { WatchBroadcast } from "./watch";
 
@@ -25,53 +24,6 @@ test("the slider's zero mutes, and unmuting restores the last audible level", ()
 
 	for (const invalid of [Number.NaN, Number.POSITIVE_INFINITY, -0.1, 1.01]) setPeerVolume(audio, invalid);
 	expect([audio.muted.peek(), audio.volume.peek()]).toEqual([false, 0.7]);
-});
-
-test("a peer's mute and level outlast its tiles, separately for its camera and screen", async () => {
-	const origin = new Moq.Origin.Producer();
-	const volumes = new PeerVolumes();
-	const tiles = new Map<string, PeerAudio>();
-	const remotes = new Remotes({
-		origin: new Signal<Moq.Origin.Reader | undefined>(origin.consume()),
-		identity: Moq.Path.from("me"),
-		enabled: true,
-		watch: (effect, path) => {
-			tiles.set(path, volumes.use(effect, path));
-			effect.cleanup(() => tiles.delete(path));
-			return new Signal<string | undefined>(undefined);
-		},
-	});
-	const announce = (path: string) => origin.route(Moq.Path.from(path)).broadcast;
-	const tile = async (path: string) => {
-		await settle();
-		const audio = tiles.get(path);
-		if (!audio) throw new Error(`no tile for ${path}, only ${[...tiles.keys()].join(", ")}`);
-		return audio;
-	};
-	try {
-		let camera = announce("alice/camera");
-		let screen = announce("alice/screen.hang");
-		announce("bob/camera");
-		(await tile("alice/camera")).muted.set(true);
-		setPeerVolume(await tile("alice/screen.hang"), 0.3);
-
-		// Left and rejoined, publishing its camera under the other alias.
-		camera.close();
-		screen.close();
-		await settle();
-		expect([...tiles.keys()]).toEqual(["bob/camera"]);
-		camera = announce("alice/camera.hang");
-		expect((await tile("alice/camera.hang")).muted.peek()).toBe(true);
-		expect((await tile("bob/camera")).muted.peek()).toBe(false);
-
-		// Shared its screen again.
-		screen = announce("alice/screen.hang");
-		const shared = await tile("alice/screen.hang");
-		expect([shared.muted.peek(), shared.volume.peek()]).toEqual([false, 0.3]);
-	} finally {
-		remotes.close();
-		origin.close();
-	}
 });
 
 test("only the peers a visitor changed are remembered once they leave", () => {

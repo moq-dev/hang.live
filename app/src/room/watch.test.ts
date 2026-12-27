@@ -1,62 +1,57 @@
-import { afterAll, expect, mock, test } from "bun:test";
+import { expect, test } from "bun:test";
 import * as Moq from "@moq/net";
+import { Member } from "@moq/room";
 import { Signal } from "@moq/signals";
-import * as Watch from "@moq/watch";
-
-// Every player a broadcast opens, whose inputs decide what is downloaded.
-const players: Watch.Player[] = [];
-const Player = Watch.Player;
-mock.module("@moq/watch", () => ({
-	...Watch,
-	Player: class extends Player {
-		constructor(props: Watch.PlayerProps) {
-			super(props);
-			players.push(this);
-		}
-	},
-}));
-const { WatchBroadcast } = await import("./watch");
-afterAll(() => mock.restore());
+import Settings from "../settings";
+import { WatchBroadcast } from "./watch";
 
 // Signals settle on microtasks, all of which run before the next task.
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-test("muting a peer stops its audio alone, and the room's mute still silences everyone", async () => {
-	const origin = new Moq.Origin.Producer();
-	const connection = {
-		origin: new Signal(origin.consume()),
-		transport: new Signal(undefined),
-		viewers: undefined,
-	} as unknown as Moq.Connection;
-	const audio = new Signal(true);
-	const watch = (name: string, muted?: Signal<boolean>) =>
-		new WatchBroadcast({ connection, name: Moq.Path.from(name), audio, video: new Signal(false), muted });
-
-	// Muted before it ever connected, as one that rejoins is.
-	const remembered = new Signal(true);
-	const broadcasts = [watch("alice/camera", remembered), watch("bob/camera")];
-	const downloading = async () => {
+test("each member's player combines room and peer controls without affecting other members", async () => {
+	const connection = new Moq.Connection();
+	const { enabled, volume } = Settings.audio;
+	const initial = { enabled: enabled.peek(), volume: volume.peek() };
+	const watch = (path: string, muted: boolean) =>
+		new WatchBroadcast({
+			member: new Member({ kind: "camera", path: Moq.Path.from(path) }),
+			connection,
+			visible: new Signal(false),
+			muted: new Signal(muted),
+			volume: new Signal(1),
+		});
+	const alice = watch("alice/camera", true);
+	const bob = watch("bob/camera", false);
+	const levels = async () => {
 		await settle();
-		return players.map((player) => player.emitter.out.enabled.peek());
+		return [alice, bob].map(({ member }) => {
+			const { emitter } = member.player;
+			return emitter.out.enabled.peek() ? emitter.in.volume.peek() : 0;
+		});
 	};
 	try {
-		expect(await downloading()).toEqual([false, true]);
-
-		remembered.set(false);
-		expect(await downloading()).toEqual([true, true]);
-
-		broadcasts[1].muted.set(true);
-		expect(await downloading()).toEqual([true, false]);
-
-		audio.set(false);
-		expect(await downloading()).toEqual([false, false]);
-		broadcasts[1].muted.set(false);
-		expect(await downloading()).toEqual([false, false]);
-
-		audio.set(true);
-		expect(await downloading()).toEqual([true, true]);
+		enabled.set(true);
+		volume.set(2);
+		expect(await levels()).toEqual([0, 2]);
+		alice.volume.set(0.75);
+		alice.muted.set(false);
+		expect(await levels()).toEqual([1.5, 2]);
+		bob.muted.set(true);
+		expect(await levels()).toEqual([1.5, 0]);
+		enabled.set(false);
+		expect(await levels()).toEqual([0, 0]);
+		bob.muted.set(false);
+		volume.set(0.5);
+		expect(await levels()).toEqual([0, 0]);
+		enabled.set(true);
+		expect(await levels()).toEqual([0.375, 0.5]);
 	} finally {
-		for (const broadcast of broadcasts) broadcast.close();
-		origin.close();
+		for (const watch of [alice, bob]) {
+			watch.close();
+			watch.member.close();
+		}
+		connection.close();
+		enabled.set(initial.enabled);
+		volume.set(initial.volume);
 	}
 });

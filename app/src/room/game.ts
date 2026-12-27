@@ -4,6 +4,7 @@ import * as Json from "@moq/json";
 import * as Moq from "@moq/net";
 import { Effect, type Getter, Signal } from "@moq/signals";
 import * as Watch from "@moq/watch";
+import Settings from "../settings";
 import { chatFields, locationFields } from "./metadata";
 
 /** MoQ Boy's public demo, which anyone may watch and play without a token (https://moq.dev/boy). */
@@ -86,6 +87,7 @@ export class Game {
 		stats: Getter<Watch.Video.Stats | undefined>;
 	};
 	readonly audio: {
+		pan: Signal<number>;
 		root: Getter<AudioNode | undefined>;
 		catalog: Getter<Catalog.Audio | undefined>;
 		active: Getter<string | undefined>;
@@ -105,16 +107,19 @@ export class Game {
 
 		const visible = new Signal<Watch.Video.Visible>("never");
 		const muted = new Signal(true);
+		const pan = new Signal(0);
 		this.#signals.run((effect) => visible.set(effect.get(props.video) ? "always" : "never"));
-		this.#signals.run((effect) => muted.set(!effect.get(this.sound) || !effect.get(props.audio)));
+		// A stalled game loses its tile until video returns. Keep the visitor's sound preference.
+		this.#signals.run((effect) =>
+			muted.set(!effect.get(this.live) || !effect.get(this.sound) || !effect.get(props.audio)),
+		);
 		this.#player = new Watch.Player({
 			origin: this.#connection.origin,
 			name: this.name,
 			follow: true,
 			delay: DELAY,
 			video: { visible },
-			// The room plays the audio through its own spatial graph.
-			audio: { muted, volume: 0 },
+			audio: { muted, volume: Settings.audio.volume, pan },
 		});
 		this.#signals.cleanup(() => this.#player.close());
 
@@ -128,6 +133,7 @@ export class Game {
 			stats: this.#player.video.out.stats,
 		};
 		this.audio = {
+			pan,
 			root: this.#player.audio.out.root,
 			catalog: this.#player.audio.source.out.catalog,
 			active: this.#player.audio.source.out.track,

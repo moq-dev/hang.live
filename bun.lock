@@ -48,7 +48,7 @@
     },
     "moq/js/auth": {
       "name": "@moq/auth",
-      "version": "0.22.1",
+      "version": "0.22.2",
       "dependencies": {
         "@moq/clock": "workspace:^",
         "@moq/net": "workspace:^",
@@ -72,13 +72,14 @@
         "@moq/signals": "workspace:^",
       },
       "devDependencies": {
+        "@moq/common": "workspace:*",
         "@types/bun": "^1.5.0",
         "typescript": "7.1.2",
       },
     },
     "moq/js/clock": {
       "name": "@moq/clock",
-      "version": "0.22.1",
+      "version": "0.22.2",
       "devDependencies": {
         "@types/bun": "^1.5.0",
         "typescript": "7.1.2",
@@ -94,7 +95,7 @@
     },
     "moq/js/hang": {
       "name": "@moq/hang",
-      "version": "0.22.1",
+      "version": "0.22.3",
       "dependencies": {
         "@moq/clock": "workspace:^",
         "@moq/json": "workspace:^",
@@ -110,7 +111,7 @@
     },
     "moq/js/json": {
       "name": "@moq/json",
-      "version": "0.22.2",
+      "version": "0.22.3",
       "dependencies": {
         "@moq/clock": "workspace:^",
         "@moq/net": "workspace:^",
@@ -135,7 +136,7 @@
     },
     "moq/js/msf": {
       "name": "@moq/msf",
-      "version": "0.22.1",
+      "version": "0.22.3",
       "dependencies": {
         "@moq/json": "workspace:^",
         "@moq/net": "workspace:^",
@@ -148,7 +149,7 @@
     },
     "moq/js/net": {
       "name": "@moq/net",
-      "version": "0.22.2",
+      "version": "0.22.4",
       "dependencies": {
         "@moq/clock": "workspace:^",
         "@moq/qmux": "workspace:^",
@@ -163,7 +164,7 @@
     },
     "moq/js/publish": {
       "name": "@moq/publish",
-      "version": "0.22.1",
+      "version": "0.22.2",
       "dependencies": {
         "@kixelated/libavjs-webcodecs-polyfill": "^0.5.6",
         "@moq/clock": "workspace:^",
@@ -187,7 +188,7 @@
     },
     "moq/js/qmux": {
       "name": "@moq/qmux",
-      "version": "0.4.1",
+      "version": "0.4.2",
       "dependencies": {
         "@moq/clock": "workspace:^",
       },
@@ -198,7 +199,7 @@
     },
     "moq/js/room": {
       "name": "@moq/room",
-      "version": "0.22.1",
+      "version": "0.22.2",
       "dependencies": {
         "@moq/clock": "workspace:^",
         "@moq/hang": "workspace:^",
@@ -255,7 +256,7 @@
     },
     "moq/js/watch": {
       "name": "@moq/watch",
-      "version": "0.22.1",
+      "version": "0.22.2",
       "dependencies": {
         "@kixelated/libavjs-webcodecs-polyfill": "^0.5.6",
         "@moq/clock": "workspace:^",
