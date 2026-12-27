@@ -15,13 +15,14 @@ export default function Web(props: { children: JSX.Element }) {
 				{props.children}
 			</main>
 
-			<footer class="flex justify-center items-center gap-4 mt-4 sm:mt-8 leading-none text-xl text-center text-gray-500">
+			<footer class="flex justify-center items-center gap-4 mt-4 sm:mt-8 leading-none text-xl text-center text-gray-400">
 				<a
 					href="https://discord.gg/SRG9gu6BdE"
 					target="_blank"
 					rel="noopener noreferrer"
 					class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
 					title="Join Discord"
+					aria-label="Join Discord"
 				>
 					<span class="icon-[mdi--discord]" />
 				</a>
@@ -31,15 +32,20 @@ export default function Web(props: { children: JSX.Element }) {
 					rel="noopener noreferrer"
 					class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
 					title="Source on GitHub"
+					aria-label="Source on GitHub"
 				>
 					<span class="icon-[mdi--github]" />
 				</a>
 				<a
 					href="mailto:hello@hang.live"
 					class="p-2 text-gray-400 hover:text-white hover:bg-gray-700 rounded-lg transition-all cursor-pointer"
-					title="Who uses Email?"
+					title="Email us"
+					aria-label="Email us"
 				>
 					<span class="icon-[mdi--email]" />
+				</a>
+				<a href="/privacy" class="p-2 text-sm hover:text-white hover:bg-gray-700 rounded-lg transition-all">
+					Privacy
 				</a>
 			</footer>
 		</div>

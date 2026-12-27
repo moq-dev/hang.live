@@ -12,7 +12,7 @@
 	line-height: 1.5;
 	font-weight: 400;
 
-	color-scheme: dark light;
+	color-scheme: dark;
 	color: rgba(255, 255, 255, 0.87);
 	background-color: #000;
 
@@ -127,6 +127,8 @@ input[type="range"] {
 	}
 }
 
-.animate-throb {
-	animation: throb 2s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+	.animate-throb {
+		animation: throb 2s ease-in-out infinite;
+	}
 }

@@ -49,6 +49,22 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 
 type Kind = "Microphone" | "Camera";
 
+// While the popover is open, keep keys on its trigger and controls out of the room's chat shortcut.
+function popoverKeys(
+	open: Accessor<boolean>,
+	setOpen: (open: boolean) => void,
+	trigger: Accessor<HTMLButtonElement | undefined>,
+) {
+	return (event: KeyboardEvent) => {
+		if (!open()) return;
+		event.stopPropagation();
+		if (event.key === "Escape") {
+			setOpen(false);
+			trigger()?.focus();
+		}
+	};
+}
+
 // Briefly announces a device being plugged in or removed, returning the message or an empty string.
 function deviceToast(available: () => MediaDeviceInfo[] | undefined, kind: Kind): Accessor<string> {
 	const [message, setMessage] = createSignal("");
@@ -188,6 +204,7 @@ function Device(props: {
 
 	let menuRef: HTMLDivElement | undefined;
 	let buttonRef: HTMLButtonElement | undefined;
+	const keydown = popoverKeys(showMenu, setShowMenu, () => buttonRef);
 	onClickOutside(
 		() => [menuRef, buttonRef],
 		() => setShowMenu(false),
@@ -261,6 +278,8 @@ function Device(props: {
 					ref={buttonRef}
 					type="button"
 					onClick={() => setShowMenu(!showMenu())}
+					onKeyDown={keydown}
+					aria-haspopup="dialog"
 					class="text-xs hover:bg-white/10 transition-all cursor-pointer p-1 backdrop-blur-sm bg-transparent rounded mt-1"
 					aria-label={`${kind} settings`}
 					title={`${kind} settings`}
@@ -279,6 +298,9 @@ function Device(props: {
 			<Show when={showMenu()}>
 				<div
 					ref={menuRef}
+					role="dialog"
+					aria-label={`${kind} settings`}
+					onKeyDown={keydown}
 					class="absolute bottom-full mb-2 left-4 sm:left-0 w-80 max-w-[calc(100vw-2rem)] bg-black/90 backdrop-blur-xl rounded-xl border border-white/20 shadow-2xl p-5 z-50 flex flex-col gap-4"
 				>
 					<h3 class="text-white font-semibold mb-1 text-2xl underline decoration-link-hue underline-offset-2">
@@ -535,7 +557,7 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 					onInput={(e) => setMessage(e.currentTarget.value)}
 					aria-label="Chat message"
 					tabindex={0}
-					class="w-full pointer-events-auto backdrop-blur-sm bg-transparent rounded py-2 px-2 outline-none text-center placeholder:text-center"
+					class="w-full pointer-events-auto backdrop-blur-sm bg-transparent rounded py-2 px-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-white text-center placeholder:text-center"
 				/>
 			</form>
 		</div>
@@ -543,8 +565,6 @@ function Chat(props: { broadcast: HangLocalSource; room: Room }): JSX.Element {
 }
 
 function Volume(): JSX.Element {
-	const [showSlider, setShowSlider] = createSignal(false);
-
 	const toggle = () => {
 		Settings.audio.enabled.update((prev) => !prev);
 	};
@@ -553,14 +573,7 @@ function Volume(): JSX.Element {
 	const volume = solid(Settings.audio.volume);
 
 	return (
-		<fieldset
-			class="flex justify-center pointer-events-auto sm:relative"
-			aria-label="Volume controls"
-			onMouseEnter={() => setShowSlider(true)}
-			onMouseLeave={() => setShowSlider(false)}
-			onFocusIn={() => setShowSlider(true)}
-			onFocusOut={() => setShowSlider(false)}
-		>
+		<fieldset class="group flex justify-center pointer-events-auto sm:relative" aria-label="Volume controls">
 			<button
 				type="button"
 				onClick={toggle}
@@ -575,7 +588,8 @@ function Volume(): JSX.Element {
 			>
 				<span class={!enabled() ? "icon-[mdi--volume-mute]" : "icon-[mdi--volume-high]"} />
 			</button>
-			{/* Hidden rather than unmounted, so it can fade both ways, and out of flow, so it takes no hover while hidden.
+			{/* Use :hover even for touch browsers that emulate it on tap without focusing the button.
+			Reveal immediately on focus so Tab can reach the slider before the next frame.
 			On a narrow screen it hangs off the whole toolbar like the menus, clear of the chat in between. */}
 			<input
 				type="range"
@@ -584,10 +598,7 @@ function Volume(): JSX.Element {
 				max={Speaker.VOLUME_RANGE.max}
 				value={enabled() ? volume() : 0}
 				onInput={(e) => Settings.audio.setVolume(Number(e.currentTarget.value))}
-				class={[
-					"absolute bottom-full z-50 cursor-pointer backdrop-blur-sm bg-transparent rounded py-1 px-2 outline-none transition-[opacity,visibility] duration-300",
-					{ "invisible opacity-0": !showSlider() },
-				]}
+				class="absolute bottom-full z-50 cursor-pointer backdrop-blur-sm bg-transparent rounded py-1 px-2 outline-offset-2 focus-visible:outline-2 focus-visible:outline-white invisible opacity-0 transition-[opacity,visibility] duration-300 group-[:hover]:visible group-[:hover]:opacity-100 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:transition-none"
 				aria-label="Output Volume"
 				style={{
 					"writing-mode": "vertical-rl",
@@ -653,6 +664,7 @@ function Advanced(): JSX.Element {
 	const [showSettings, setShowSettings] = createSignal(false);
 	const [button, setButton] = createSignal<HTMLButtonElement | undefined>(undefined);
 	const [modal, setModal] = createSignal<HTMLDivElement | undefined>(undefined);
+	const keydown = popoverKeys(showSettings, setShowSettings, button);
 
 	// Reposition on show
 	const toggle = () => {
@@ -670,6 +682,7 @@ function Advanced(): JSX.Element {
 			<button
 				type="button"
 				onClick={toggle}
+				onKeyDown={keydown}
 				ref={setButton}
 				aria-label="Settings"
 				title="Settings"
@@ -685,7 +698,12 @@ function Advanced(): JSX.Element {
 					ref={setModal}
 					class="fixed z-[999] right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto pointer-events-auto"
 				>
-					<div class="bg-black/90 backdrop-blur-xl rounded-xl border border-white/20 shadow-2xl p-5">
+					<div
+						role="dialog"
+						aria-label="Advanced settings"
+						onKeyDown={keydown}
+						class="bg-black/90 backdrop-blur-xl rounded-xl border border-white/20 shadow-2xl p-5"
+					>
 						<Modal />
 					</div>
 				</div>

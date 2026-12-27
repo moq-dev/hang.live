@@ -2,6 +2,7 @@ import * as Clock from "@moq/clock";
 import { Effect, Signal } from "@moq/signals";
 import * as DOM from "@moq/ui/dom";
 import type { Broadcast } from "./broadcast";
+import { fallbackName } from "./name";
 
 /** A peer's chat message as a text-only node, so no markup in it ever renders or loads anything. */
 export function text(msg: string): HTMLSpanElement {
@@ -27,6 +28,11 @@ export class Chat {
 			className:
 				"flex items-center gap-2 px-3 py-2 backdrop-blur-md rounded-lg transition-transform transition-opacity ease-out transform duration-200 shadow-lg bg-black/40 fixed max-w-sm text-xl",
 		});
+		const { source, path } = this.broadcast;
+		if (source.role === "watch") {
+			root.setAttribute("aria-live", "polite");
+			root.setAttribute("aria-atomic", "true");
+		}
 
 		const icon = document.createElement("div");
 		icon.className = "text-link-hue scale-x-[-1]";
@@ -49,6 +55,12 @@ export class Chat {
 		effect.run((effect) => {
 			const current = effect.get(this.broadcast.message)?.cloneNode(true);
 			if (current) {
+				// Insert both at once. A later rename must not announce the message again.
+				if (source.role === "watch") {
+					const sender = text(`${source.user.name.peek() || fallbackName(path)}: `);
+					sender.className = "sr-only";
+					current.insertBefore(sender, current.firstChild);
+				}
 				message.set(current);
 
 				// Scale up for 200ms right after a (new) message appears, letting CSS animate it.
