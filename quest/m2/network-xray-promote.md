@@ -11,7 +11,7 @@ Lead with the colored health grade on each tile, which is what reads at a glance
 
 ## Waiting
 
-- Maintainer: join a room from two tabs or devices on hang.live, open Inspect MoQ,
+- Maintainer (PC): join a room from two tabs or devices on hang.live, open Inspect MoQ,
   then zoom a remote tile to watch the `▲ sd → hd` flash and the sparklines
   respond. Decide whether to promote it (post, demo video, or not at all).
   An agent cannot judge whether it is compelling or write the announcement.
