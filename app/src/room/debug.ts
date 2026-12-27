@@ -623,17 +623,18 @@ export class NetworkDebug {
 	#tiles: Iterable<Debug>;
 	#signals = new Effect();
 
-	constructor(connection: Network, tiles: Iterable<Debug>) {
+	constructor(connection: Network, tiles: Iterable<Debug>, parent: HTMLElement) {
 		this.#connection = connection;
 		this.#tiles = tiles;
-		this.#signals.run(this.#render.bind(this));
+		this.#signals.run(this.#render.bind(this, parent));
 	}
 
-	#render(effect: Effect) {
+	#render(parent: HTMLElement, effect: Effect) {
 		if (!effect.get(Settings.debug.tracks)) return;
 
 		const panel = DOM.create("div", {
-			className: `fixed top-20 left-2 z-[1000] pointer-events-none select-none ${PANEL} ${GRAPHS}`,
+			className: `absolute top-2 -left-2 z-[1000] pointer-events-none select-none ${PANEL} ${GRAPHS}`,
+			attributes: { role: "region", "aria-label": "Network diagnostics" },
 		});
 		const transport = DOM.create("div");
 		const rtt = graph(effect, "PROBE round trip", { color: "#00dfff", format: formatMillis });
@@ -678,7 +679,7 @@ export class NetworkDebug {
 			effect.spawn(count);
 		}, POLL);
 
-		DOM.render(effect, document.body, panel);
+		DOM.render(effect, parent, panel);
 	}
 
 	// Copies the diagnostics, then says for a moment whether it could.

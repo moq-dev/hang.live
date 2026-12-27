@@ -95,7 +95,13 @@ export class Space {
 		const context = effect.get(this.canvas.context);
 		if (!context) return;
 
-		const renderers = new Renderers(context);
+		let renderers: Renderers;
+		try {
+			renderers = new Renderers(context);
+		} catch (error) {
+			this.canvas.reportFailure(error);
+			return;
+		}
 		this.#renderers = renderers;
 		effect.cleanup(() => {
 			this.#renderers = undefined;

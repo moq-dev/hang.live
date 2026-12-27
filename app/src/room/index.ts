@@ -1,11 +1,10 @@
 import * as Clock from "@moq/clock";
-import type * as Moq from "@moq/net";
+import * as Moq from "@moq/net";
 import { Effect, Signal } from "@moq/signals";
 import Settings from "../settings";
 import { whileAlone } from "./alone";
 import { Cabinet } from "./cabinet";
 import type { Canvas } from "./canvas";
-import { NetworkDebug } from "./debug";
 import { Game, type Input } from "./game";
 import type { Local } from "./local";
 import { Locator } from "./locator";
@@ -53,9 +52,6 @@ export class Room {
 		this.connection = props.connection;
 		this.local = props.local;
 		this.space = new Space(props.canvas);
-
-		const network = new NetworkDebug(this.connection, this.space.debugs);
-		this.#signals.cleanup(() => network.close());
 
 		// Our camera's tile is up for as long as we're in the room, and our screen's while we share it.
 		for (const [source, shown] of [
@@ -131,16 +127,20 @@ export class Room {
 
 		whileAlone(effect, { origin: this.connection.origin, names: this.remotes.names }, (effect) => {
 			const asked = new Signal<Input | undefined>(undefined);
+			const restart = new Signal(0);
 			effect.run((effect) => {
+				effect.get(restart);
 				const input = effect.get(asked);
-				if (input) this.#playGame(relay, input, () => asked.set(undefined), effect);
-				else offer(effect, { play: (input) => asked.set(input), dismiss: () => this.#declined.set(true) });
+				if (input) {
+					const stop = () => asked.set(undefined);
+					this.#playGame(relay, input, stop, () => restart.update((n) => n + 1), effect);
+				} else offer(effect, { play: (input) => asked.set(input), dismiss: () => this.#declined.set(true) });
 			});
 		});
 	}
 
 	// Connect to the game and hand it to a visitor who asked with `input`, until they `stop`.
-	#playGame(relay: string, input: Input, stop: () => void, effect: Effect) {
+	#playGame(relay: string, input: Input, stop: () => void, restart: () => void, effect: Effect) {
 		const game = new Game({ relay, video: this.space.canvas.visible, audio: Settings.audio.enabled });
 		let left: Promise<unknown> = Promise.resolve();
 		let started = false;
@@ -151,7 +151,13 @@ export class Room {
 		// The tile waits for the first frame, and gives way to the same line again if the demo goes down.
 		effect.run((effect) => {
 			if (!effect.get(game.live)) {
-				offer(effect, { dismiss: stop });
+				const error = effect.get(game.error);
+				const retry = error
+					? error instanceof Moq.Errors.RefusedRedirect
+						? restart
+						: () => game.retry()
+					: undefined;
+				offer(effect, { retry, dismiss: stop });
 				return;
 			}
 			const tile = this.space.add(GAME_TILE, game);
