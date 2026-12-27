@@ -4,6 +4,9 @@ import { clampScale, type LocationFields, type Position } from "./metadata";
 import * as Peers from "./peers";
 import type { Deform } from "./physics";
 
+/** How far a press may wander, in canvas pixels, and still not be a drag. */
+export const TAP = 8;
+
 /** A tile gestures can move: our own broadcast or a remote peer's. */
 export type Tile = {
 	bounds: Signal<Bounds>;
@@ -11,7 +14,7 @@ export type Tile = {
 	position: Signal<Required<Position>>;
 	/** Where the tile stacks among the others, highest on top, which peers never see. */
 	z: Signal<number>;
-	/** Where to return after a live peer drag, until a local gesture takes over. */
+	/** Where to return after a live peer drag, until a local move takes over. */
 	heldFrom: Signal<Position | undefined>;
 	dragPoint: Signal<Vector>;
 	zoomCenter: Signal<Vector>;
@@ -69,11 +72,19 @@ type GestureProps<T extends Tile> = {
 	stack: Stack;
 };
 
-/** The room's mouse and touch gestures: dragging, wheel and pinch zoom, and the moves they ask of peers. */
+/**
+ * The room's mouse and touch gestures: dragging, wheel and pinch zoom, and the moves they ask of peers.
+ *
+ * Zooming a remote tile is the viewer's own business, so it works on a locked one and never moves it or reaches its peer.
+ */
 export class Gesture<T extends Tile> {
 	#props: GestureProps<T>;
 
 	#dragging?: T;
+	// Whether this gesture moved the held tile, so letting go publishes where it landed.
+	#moved = false;
+	// Where a finger landed on a remote tile, until it wanders far enough to drag rather than start a pinch.
+	#landed?: Vector;
 	// Where each remote tile sat before the moves we asked of it, restored if its peer locks first.
 	#homes = new WeakMap<T, Position>();
 
@@ -86,9 +97,14 @@ export class Gesture<T extends Tile> {
 		this.#props = props;
 	}
 
-	/** The tile a gesture is moving, if any. */
+	/** The tile a gesture is holding, if any. */
 	get dragging(): T | undefined {
 		return this.#dragging;
+	}
+
+	/** The held tile once the gesture moved it, which a pinch on a remote tile never does. */
+	get moving(): T | undefined {
+		return this.#moved ? this.#dragging : undefined;
 	}
 
 	/** The topmost tile under `point`. */
@@ -102,7 +118,14 @@ export class Gesture<T extends Tile> {
 
 	/** Press at `point`, grabbing the tile there unless it's locked, and return that tile. */
 	down(point: Vector): T | undefined {
-		this.#dragging = undefined;
+		const tile = this.#press(point);
+		if (this.#dragging) this.#place(this.#dragging, point);
+		return tile;
+	}
+
+	// Grab the tile at `point` where it sits, unless it's locked, and return that tile.
+	#press(point: Vector): T | undefined {
+		this.#end();
 
 		const tile = this.at(point);
 		if (!tile || locked(tile)) return tile;
@@ -110,7 +133,6 @@ export class Gesture<T extends Tile> {
 		tile.dragPoint.set(within(tile, point));
 		this.#grab(tile);
 		this.#props.stack.raise(tile.z);
-		this.#place(tile, point);
 		return tile;
 	}
 
@@ -124,14 +146,10 @@ export class Gesture<T extends Tile> {
 
 	/** Let go, publishing where the held tile landed, and return it. */
 	up(): T | undefined {
-		const tile = this.#dragging;
-		if (!tile) return undefined;
-		this.#publish(tile);
-		this.#dragging = undefined;
-		return tile;
+		return this.#release();
 	}
 
-	/** Zoom the held tile, or else the one under `point`, by a wheel's `delta`, and return it; a locked one stays. */
+	/** Zoom the held tile, or else the one under `point`, by a wheel's `delta`, and return it. */
 	wheel(point: Vector, delta: number): T | undefined {
 		let tile = this.#dragging;
 		if (!tile) {
@@ -140,16 +158,15 @@ export class Gesture<T extends Tile> {
 			this.#props.stack.raise(tile.z);
 		}
 
-		if (locked(tile)) return tile;
-
+		const local = tile.source.role === "watch";
 		tile.zoomCenter.set(within(tile, point));
-		if (tile !== this.#dragging) this.#begin(tile);
+		if (!local && tile !== this.#dragging) this.#begin(tile);
 
 		const scale = -delta * 0.001;
 		tile.deform.zoom += scale * 5;
 		tile.position.update((prev) => ({ ...prev, s: clampScale(prev.s + scale) }));
 
-		this.#publish(tile);
+		if (!local) this.#publish(tile);
 		return tile;
 	}
 
@@ -158,7 +175,7 @@ export class Gesture<T extends Tile> {
 		this.#touches = new Set(touches.map((touch) => touch.id));
 
 		if (touches.length === 1) {
-			this.down(touches[0].point);
+			this.#touchDown(touches[0].point);
 		} else if (touches.length === 2) {
 			this.#pinchStart(touches[0], touches[1]);
 		}
@@ -166,20 +183,27 @@ export class Gesture<T extends Tile> {
 		return this.#dragging !== undefined;
 	}
 
-	// Pinch the tile between `a` and `b`, unless it's locked or there is none.
+	// Grab the tile under a first finger. A second one often follows to pinch, so a remote tile stays put until it drags.
+	#touchDown(point: Vector) {
+		this.#press(point);
+		const tile = this.#dragging;
+		if (tile?.source.role === "watch") this.#landed = point;
+		else if (tile) this.#place(tile, point);
+	}
+
+	// Pinch the tile between `a` and `b`, if there is one.
 	#pinchStart(a: Touch, b: Touch) {
 		const tile = this.at(middle(a.point, b.point));
-		if (!tile || locked(tile)) return;
-
-		const distance = a.point.sub(b.point).length();
-		this.#pinch = distance > 0 ? { distance, scale: tile.position.peek().s } : undefined;
+		if (!tile) return;
 
 		// Re-grab only on a new target, so a drag that turns into a pinch keeps the tile's pre-gesture placement.
 		if (this.#dragging !== tile) {
-			if (this.#dragging) this.#publish(this.#dragging);
+			this.#release();
 			this.#grab(tile);
 		}
 
+		const distance = a.point.sub(b.point).length();
+		this.#pinch = distance > 0 ? { distance, scale: tile.position.peek().s } : undefined;
 		this.#props.stack.raise(tile.z);
 	}
 
@@ -190,7 +214,10 @@ export class Gesture<T extends Tile> {
 		if (!tile) return false;
 
 		if (touches.length === 1) {
-			this.#follow(tile, touches[0].point);
+			const { point } = touches[0];
+			if (this.#landed && point.sub(this.#landed).length() <= TAP) return true;
+			this.#landed = undefined;
+			this.#follow(tile, point);
 		} else if (touches.length === 2) {
 			const [a, b] = touches;
 			const center = middle(a.point, b.point);
@@ -202,13 +229,13 @@ export class Gesture<T extends Tile> {
 				tile.position.update((prev) => ({ ...prev, s: clampScale(scale) }));
 			}
 
-			this.#place(tile, center);
+			if (tile.source.role !== "watch") this.#place(tile, center);
 		}
 
 		return true;
 	}
 
-	/** Lift the fingers `ended` with `remaining` still down, returning the tile let go once every finger lifts. */
+	/** Lift the fingers `ended` with `remaining` still down, returning the tile if that let it go. */
 	touchEnd(ended: readonly number[], remaining: readonly Touch[]): T | undefined {
 		if (!this.#touches.size) return undefined;
 		for (const id of ended) this.#touches.delete(id);
@@ -216,11 +243,9 @@ export class Gesture<T extends Tile> {
 		const tile = this.#dragging;
 		if (!tile) return undefined;
 
-		if (this.#touches.size === 0) {
-			this.#publish(tile);
-			this.#end();
-			return tile;
-		}
+		// Fingers rarely lift together, and the last one off a remote tile's pinch must not drag it for everyone.
+		if (this.#touches.size === 0 || (this.#touches.size === 1 && tile.source.role === "watch"))
+			return this.#release();
 
 		// A pinch down to one finger drags, switching to the tile under that finger if it's another one.
 		if (this.#touches.size === 1 && remaining.length === 1) {
@@ -228,8 +253,9 @@ export class Gesture<T extends Tile> {
 
 			const under = this.at(remaining[0].point);
 			if (under && under !== tile && !locked(under)) {
-				this.#publish(tile);
+				this.#release();
 				this.#grab(under);
+				this.#landed = remaining[0].point;
 			}
 		}
 
@@ -239,12 +265,7 @@ export class Gesture<T extends Tile> {
 	/** Abandon the touch gesture, publishing where the held tile landed, and return it. */
 	touchCancel(): T | undefined {
 		this.#touches.clear();
-
-		const tile = this.#dragging;
-		if (!tile) return undefined;
-		this.#publish(tile);
-		this.#end();
-		return tile;
+		return this.#release();
 	}
 
 	/** Drop a departing tile without publishing its transient position. */
@@ -264,14 +285,16 @@ export class Gesture<T extends Tile> {
 		const pending = carrier ? Peers.drop(carrier, handle) : false;
 
 		// A lock mid-gesture ends it, pinch included, so a later touch can't resume its baseline.
+		const moved = this.moving === tile;
 		const dragging = this.drop(tile);
 
 		// A rejected move puts the tile back where it sat before our moves, overlaid with whatever placement the
 		// peer published. A departing tile is already fading away.
-		if (!dragging && !pending) return dragging;
+		if (!moved && !pending) return dragging;
 		if (!tile.visible.peek() || tile.source.role !== "watch") return dragging;
 		const placed = { ...this.#homes.get(tile), ...tile.source.location.window.position.peek() };
-		tile.position.update((prev) => ({ ...prev, ...placed }));
+		// The zoom stays local, so neither the remembered spot nor the peer replaces it.
+		tile.position.update((prev) => ({ ...prev, ...placed, s: prev.s }));
 		return dragging;
 	}
 
@@ -281,18 +304,29 @@ export class Gesture<T extends Tile> {
 		if (carrier) Peers.settle(carrier, peer);
 	}
 
+	// Let go of the held tile, if any, publishing where it landed if it moved, and return it.
+	#release(): T | undefined {
+		const tile = this.#dragging;
+		if (tile && this.#moved) this.#publish(tile);
+		this.#end();
+		return tile;
+	}
+
 	#end() {
 		this.#dragging = undefined;
+		this.#moved = false;
+		this.#landed = undefined;
 		this.#pinch = undefined;
 	}
 
-	// Start a gesture on `tile`, remembering where it was.
+	// Hold `tile`, and nothing else.
 	#grab(tile: T) {
+		this.#end();
 		this.#dragging = tile;
-		this.#begin(tile);
 	}
 
-	// A grab or wheel supersedes a peer's drag, including any pending return to its starting point.
+	// Take over `tile`'s placement, superseding a peer's drag and any pending return to its starting point, and
+	// remember where it was.
 	#begin(tile: T) {
 		tile.heldFrom.set(undefined);
 
@@ -310,8 +344,11 @@ export class Gesture<T extends Tile> {
 		this.#place(tile, point);
 	}
 
-	// Center `tile` on `point` without publishing it.
+	// Center the held `tile` on `point` without publishing it.
 	#place(tile: T, point: Vector) {
+		if (!this.#moved) this.#begin(tile);
+		this.#moved = true;
+
 		const viewport = this.#props.viewport.peek();
 		tile.position.update((prev) => ({ ...prev, x: point.x / viewport.x - 0.5, y: point.y / viewport.y - 0.5 }));
 	}
@@ -334,7 +371,9 @@ export class Gesture<T extends Tile> {
 		const moves = this.#carrier();
 		if (!moves) return;
 
-		Peers.request(moves, { handle, position: window.position.peek(), applied: window.applied.peek() }, position);
+		// Without our zoom, which would resize the tile for everyone.
+		const { x, y } = position;
+		Peers.request(moves, { handle, position: window.position.peek(), applied: window.applied.peek() }, { x, y });
 	}
 
 	// The peer moves we ask, all through the earliest-joined local broadcast (the camera), since requests on two

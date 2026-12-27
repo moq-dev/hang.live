@@ -209,7 +209,7 @@ export function Modal(): JSX.Element {
 				</div>
 				<div class="flex flex-col gap-0.5 flex-grow">
 					<span class="text-white/90 font-medium">Remote Control</span>
-					<span class="text-xs text-white/50">Allow others to drag/resize your camera</span>
+					<span class="text-xs text-white/50">Allow others to move your camera</span>
 				</div>
 				<input
 					type="checkbox"

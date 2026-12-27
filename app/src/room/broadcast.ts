@@ -1,4 +1,4 @@
-import { Effect, Signal } from "@moq/signals";
+import { Effect, type Getter, Signal } from "@moq/signals";
 import Settings from "../settings";
 import { Audio } from "./audio";
 import { type Canvas, fade, timestamp } from "./canvas";
@@ -72,7 +72,7 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 	/** Where peers' drags hold this window right now, by sender, streamed over datagrams until the snapshot catches up. */
 	holds = new Signal<ReadonlyMap<object, Metadata.Position>>(new Map());
-	/** Where this tile sat before the first live peer drag. A local grab or zoom cancels its return. */
+	/** Where this tile sat before the first live peer drag. Moving it locally cancels its return. */
 	heldFrom = new Signal<Metadata.Position | undefined>(undefined);
 
 	scale: Signal<number>; // room scale, 1 is 100%
@@ -119,7 +119,11 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 		this.signals.run(this.#runLocation.bind(this));
 		this.signals.run(this.#runChat.bind(this));
-		if (this.source instanceof WatchBroadcast) this.signals.run(this.#runTarget.bind(this, this.source));
+		if (this.source instanceof WatchBroadcast) {
+			// The zoom we're headed for, since following the animated one would switch targets every step.
+			const zoom = this.signals.computed((effect) => effect.get(this.position).s);
+			this.signals.run(this.#runTarget.bind(this, this.source, zoom));
+		}
 	}
 
 	// Load the broadcaster's position from the network.
@@ -139,16 +143,20 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 		// Update the target position from the network.
 		const location = effect.get(this.source.location.window.position);
-		if (!location) return;
+		if (location) this.place(location);
+	}
 
-		this.position.update((prev) => {
-			return {
-				...prev,
-				x: location.x ?? prev.x,
-				y: location.y ?? prev.y,
-				s: location.s ?? prev.s,
-			};
-		});
+	/**
+	 * Head for where the network puts this tile, keeping whatever `to` omits. A remote tile's zoom is our own,
+	 * so its owner resizing it never undoes ours.
+	 */
+	place(to: Metadata.Position) {
+		this.position.update((prev) => ({
+			...prev,
+			x: to.x ?? prev.x,
+			y: to.y ?? prev.y,
+			s: this.source.role === "watch" ? prev.s : (to.s ?? prev.s),
+		}));
 	}
 
 	#runChat(effect: Effect) {
@@ -160,12 +168,13 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 	}
 
 	// Decides the simulcast size to use based on the number of pixels.
-	#runTarget(source: WatchBroadcast, effect: Effect) {
+	#runTarget(source: WatchBroadcast, settled: Getter<number | undefined>, effect: Effect) {
 		const display = effect.get(source.video.display);
 		if (!display) return;
 
 		const scale = effect.get(this.scale);
-		const zoom = effect.get(this.zoom);
+		const zoom = effect.get(settled);
+		if (zoom === undefined) return;
 		const ratio = effect.get(Settings.render.scale);
 
 		effect.set(source.video.target, { pixels: targetPixels(display, scale, zoom, ratio) });
