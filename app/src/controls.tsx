@@ -26,7 +26,7 @@ import { onClickOutside, solid } from "./util/solid";
 export function Controls(props: { name: string; room: Room; local: Local; canvas: Canvas }): JSX.Element {
 	return (
 		// Above what floats over the tiles (`Broadcast.overlay`), which would cover an open menu.
-		<div class="fixed bottom-0 inset-x-0 z-[901] p-2 sm:p-4 flex flex-wrap items-end justify-between gap-1 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 text-shadow-lg text-xl leading-none pointer-events-none">
+		<div class="room-toolbar fixed bottom-0 inset-x-0 z-[901] p-2 pl-[calc(0.5rem+env(safe-area-inset-left))] pr-[calc(0.5rem+env(safe-area-inset-right))] sm:p-4 sm:pl-[calc(1rem+env(safe-area-inset-left))] sm:pr-[calc(1rem+env(safe-area-inset-right))] flex flex-wrap items-end justify-between gap-1 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4 text-shadow-lg text-xl leading-none pointer-events-none">
 			<div class="flex flex-wrap items-end sm:gap-1 md:gap-2 lg:gap-4">
 				<Microphone local={props.local} />
 				<Camera local={props.local} />
@@ -38,7 +38,7 @@ export function Controls(props: { name: string; room: Room; local: Local; canvas
 			</div>
 
 			<div class="ml-auto flex flex-wrap items-end justify-end sm:gap-1 md:gap-2 lg:gap-4">
-				<Inspect />
+				<Inspect canvas={props.canvas} />
 				<Volume />
 				<StreamButton name={props.name} room={props.room} />
 				<Advanced />
@@ -707,8 +707,9 @@ function Volume(): JSX.Element {
 // }
 
 // Toggles the MoQ telemetry overlay: live tracks, renditions, simulcast switches, and the connection's PROBE.
-function Inspect(): JSX.Element {
+function Inspect(props: { canvas: Canvas }): JSX.Element {
 	const enabled = solid(Settings.debug.tracks);
+	const viewport = solid(props.canvas.viewport);
 	return (
 		<button
 			type="button"
@@ -726,8 +727,8 @@ function Inspect(): JSX.Element {
 			]}
 		>
 			<span class="icon-[mdi--magnify-scan] text-xl" />
-			{/* Narrow screens keep only the icon, so the toolbar fits. */}
-			<span class="sr-only lg:not-sr-only">Inspect MoQ</span>
+			{/* Apply the mobile breakpoint to the width between the safe-area insets. */}
+			<span class={viewport().x < 1024 ? "sr-only" : undefined}>Inspect MoQ</span>
 		</button>
 	);
 }
@@ -766,7 +767,10 @@ function Advanced(): JSX.Element {
 			</button>
 
 			<Show when={showSettings()}>
-				<div ref={setModal} class="fixed z-[999] right-4 bottom-16 pointer-events-auto">
+				<div
+					ref={setModal}
+					class="fixed z-[999] right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(4rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-4rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] overflow-y-auto pointer-events-auto"
+				>
 					<div
 						role="dialog"
 						aria-label="Advanced settings"
@@ -781,7 +785,9 @@ function Advanced(): JSX.Element {
 	);
 }
 
-function Fullscreen(props: { canvas: Canvas }): JSX.Element {
+/** Toggle fullscreen on browsers that can show the whole room, including controls. */
+export function Fullscreen(props: { canvas: Canvas }): JSX.Element {
+	if (!props.canvas.fullscreenEnabled) return null;
 	const toggle = () => props.canvas.toggleFullscreen();
 
 	const [isFullscreen, setIsFullscreen] = createSignal(false);

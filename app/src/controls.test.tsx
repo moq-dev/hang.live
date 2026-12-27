@@ -1,11 +1,11 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, mock, test } from "bun:test";
 import * as Clock from "@moq/clock";
 import { Manual } from "@moq/clock/test";
 import type { Source } from "@moq/publish";
 import { Signal } from "@moq/signals";
 import { type JSX, render } from "@solidjs/web";
 import { flush } from "solid-js";
-import { Camera, Controls, Microphone, Screen } from "./controls";
+import { Camera, Controls, Fullscreen, Microphone, Screen } from "./controls";
 import type { Room } from "./room";
 import { Canvas } from "./room/canvas";
 import type { Local } from "./room/local";
@@ -355,3 +355,43 @@ test("choosing the default microphone in use turns it off instead of pinning it"
 });
 
 const silence = {} as AudioNode;
+
+test("fullscreen is offered only with a usable API, and denied requests are handled", () => {
+	const canvas = new Canvas(document.createElement("canvas"));
+	const root = document.body.appendChild(document.createElement("div"));
+	const request = mock(() => Promise.reject(new Error("denied")));
+	const exit = mock(() => Promise.reject(new Error("denied")));
+	const mount = () => render(() => <Fullscreen canvas={canvas} />, root);
+	try {
+		Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
+		Object.defineProperty(document.documentElement, "requestFullscreen", { value: undefined, configurable: true });
+		const absent = mount();
+		expect(root.querySelector("button")).toBeNull();
+		canvas.toggleFullscreen();
+		absent();
+
+		Object.defineProperty(document.documentElement, "requestFullscreen", { value: request, configurable: true });
+		Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true });
+		const disabled = mount();
+		expect(root.querySelector("button")).toBeNull();
+		disabled();
+
+		Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
+		Object.defineProperty(document, "exitFullscreen", { value: exit, configurable: true });
+		const enabled = mount();
+		const fullscreenButton = root.querySelector("button");
+		if (!fullscreenButton) throw new Error("missing fullscreen button");
+		fullscreenButton.click();
+		expect(request).toHaveBeenCalledTimes(1);
+		Object.defineProperty(document, "fullscreenElement", { value: document.documentElement, configurable: true });
+		fullscreenButton.click();
+		expect(exit).toHaveBeenCalledTimes(1);
+		enabled();
+	} finally {
+		root.remove();
+		canvas.close();
+		Reflect.deleteProperty(document.documentElement, "requestFullscreen");
+		for (const key of ["fullscreenEnabled", "fullscreenElement", "exitFullscreen"])
+			Reflect.deleteProperty(document, key);
+	}
+});

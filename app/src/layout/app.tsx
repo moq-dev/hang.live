@@ -8,7 +8,7 @@ import { StatusBanner, StatusPill } from "./status";
 // The layout inside a room, under its header.
 export default function App(props: { children: JSX.Element; connection: Moq.Connection; retry: () => void }) {
 	return (
-		<div class="p-4 mx-auto w-full flex flex-col min-h-screen">
+		<div class="p-4 mx-auto w-full flex flex-col min-h-dvh">
 			<Header connection={props.connection} />
 			<StatusBanner connection={props.connection} retry={props.retry} />
 			{props.children}

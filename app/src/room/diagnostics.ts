@@ -57,9 +57,15 @@ export type Link = Pick<Moq.Connection, "url" | "status" | "transport" | "livene
 	[K in "probe" | "sample"]: Pick<Moq.Connection[K], "peek">;
 };
 
-/** Whether a connection over `transport` carries datagrams, which the WebSocket fallback can't. */
-export function datagrams(transport: Moq.Connection.Transport | undefined): boolean {
-	return transport === "webtransport";
+/**
+ * Whether the transport version supports datagrams. QMux added both liveness probes and datagrams
+ * in 01. A peer can still decline datagrams, so this is for display only, never gating subscriptions.
+ */
+export function datagrams(
+	transport: Moq.Connection.Transport | undefined,
+	liveness: Moq.Connection.Liveness | undefined,
+): boolean {
+	return transport === "webtransport" || (transport === "websocket" && liveness !== undefined);
 }
 
 /** The connection's own counters: its running sample, or a fresh reading where it takes none, as over WebSocket. */
@@ -72,12 +78,13 @@ async function link(connection: Link) {
 	const probe = connection.probe.peek();
 	const stats = await counters(connection);
 	const transport = connection.transport.peek();
+	const liveness = connection.liveness.peek();
 	return {
 		relay: connection.url.peek()?.hostname,
 		status: connection.status.peek(),
 		transport,
-		liveness: connection.liveness.peek(),
-		datagrams: datagrams(transport),
+		liveness,
+		datagrams: datagrams(transport, liveness),
 		probe: probe && { rttMs: probe.rtt?.asMillis(), estimatedRecvRate: probe.estimatedRecvRate },
 		stats: stats && {
 			rttMs: stats.rtt?.asMillis(),

@@ -634,7 +634,7 @@ export class NetworkDebug {
 			const current = effect.get(this.#connection.transport);
 			const liveness = effect.get(this.#connection.liveness);
 			const parts = current
-				? [TRANSPORTS[current], liveness, datagrams(current) ? "datagrams" : "no datagrams"]
+				? [TRANSPORTS[current], liveness, datagrams(current, liveness) ? "datagram-capable" : "no datagrams"]
 				: [effect.get(this.#connection.status)];
 			transport.textContent = parts.filter(Boolean).join(" · ");
 		});

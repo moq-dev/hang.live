@@ -295,12 +295,20 @@ test("the room's panel counts credit stalls over WebSocket and loss over WebTran
 		await clock.advance(ms(250));
 		await flush();
 		const text = () => document.body.textContent ?? "";
-		expect(text()).toContain("WebSocket / QMux · live · no datagrams");
+		expect(text()).toContain("WebSocket / QMux · live · datagram-capable");
 		expect(text()).toContain("credit stalls 3 (120 ms)");
 		expect(text()).not.toContain("lost");
 
-		connection.transport.set("webtransport");
+		connection.liveness.set("stale");
+		await flush();
+		expect(text()).toContain("WebSocket / QMux · stale · datagram-capable");
+
+		// QMux 00 has neither liveness probes nor datagrams.
 		connection.liveness.set(undefined);
+		await flush();
+		expect(text()).toContain("WebSocket / QMux · no datagrams");
+
+		connection.transport.set("webtransport");
 		connection.sample.set({
 			at: Clock.now(),
 			estimatedSendRate: 2_000_000,
@@ -311,7 +319,7 @@ test("the room's panel counts credit stalls over WebSocket and loss over WebTran
 		await flush();
 		await clock.advance(ms(250));
 		await flush();
-		expect(text()).toContain("WebTransport / QUIC · datagrams");
+		expect(text()).toContain("WebTransport / QUIC · datagram-capable");
 		expect(text()).toContain("uplink 2.0 Mbps");
 		expect(text()).toContain("lost 7 packets · 9 kB");
 		expect(text()).not.toContain("credit stalls");
@@ -348,7 +356,7 @@ test("diagnostics carry every tile's measurements but no token or room", async (
 			status: "connected",
 			transport: "websocket",
 			liveness: "live",
-			datagrams: false,
+			datagrams: true,
 			probe: { rttMs: 32, estimatedRecvRate: 5_000_000 },
 			stats: { creditStalls: 3, creditStalledMs: 120 },
 		});

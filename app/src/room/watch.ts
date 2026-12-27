@@ -4,7 +4,6 @@ import { Member } from "@moq/room";
 import { Derived, Effect, type Getter, Signal } from "@moq/signals";
 import * as Watch from "@moq/watch";
 import Settings from "../settings";
-import { datagrams } from "./diagnostics";
 import { consumeExtras } from "./metadata";
 import type { PeerAudio } from "./volume";
 
@@ -59,7 +58,7 @@ export class WatchBroadcast {
 		member.pan.set(0);
 
 		const out = { catalog: this.catalog, active: this.#follow(({ player }) => player.broadcast.out.active) };
-		const extras = consumeExtras({ out }, new Derived([connection.transport], datagrams), this.status);
+		const extras = consumeExtras({ in: member.in, out }, this.status);
 		this.#preserveMoves = extras.preserveMoves;
 		this.#signals.cleanup(() => extras.close());
 		this.location = extras.location;

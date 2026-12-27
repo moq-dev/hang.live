@@ -67,8 +67,15 @@ export class Name {
 			root.style.maxWidth = `${Math.min(maxWidthFromBroadcast, maxWidthFromCanvas)}px`;
 		});
 
-		effect.watch(this.#hovering, (hovering) => {
-			root.style.opacity = hovering ? "1" : "0";
+		// A touch screen has no hover. Keep the name visible there, even between gestures.
+		const coarse = window.matchMedia?.("(pointer: coarse)");
+		effect.run((effect) => {
+			const hovering = effect.get(this.#hovering);
+			const update = () => {
+				root.style.opacity = hovering ? "1" : coarse?.matches ? "0.75" : "0";
+			};
+			update();
+			if (coarse) effect.event(coarse, "change", update);
 		});
 
 		DOM.render(effect, document.body, root);
