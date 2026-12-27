@@ -484,27 +484,35 @@ Test.test(
 			const state = (page: Playwright.Page) => page.evaluate(() => window.roomTest.state());
 			// Wait for our tile and each peer's to show video past `since`, or the avatar when it is undefined.
 			const shows = (page: Playwright.Page, local: boolean, remotes: (number | undefined)[]) =>
-				page.waitForFunction(
-					({ local, remotes }) => {
-						const state = window.roomTest.state();
-						return (
-							state.local.showing === local &&
-							state.remotes.length === remotes.length &&
-							state.remotes.every(({ frame }, index) => {
-								const since = remotes[index];
-								return since === undefined ? frame === undefined : (frame ?? -1) > since;
-							})
+				page
+					.waitForFunction(
+						({ local, remotes }) => {
+							const state = window.roomTest.state();
+							return (
+								state.local.showing === local &&
+								state.remotes.length === remotes.length &&
+								state.remotes.every(({ frame }, index) => {
+									const since = remotes[index];
+									return since === undefined ? frame === undefined : (frame ?? -1) > since;
+								})
+							);
+						},
+						{ local, remotes },
+						{ timeout: 15_000 },
+					)
+					.catch(async (error) => {
+						// A tile stuck on its last picture times out here, so name what holds each frame.
+						throw new Error(
+							`Never showed ${JSON.stringify({ local, remotes })}: ${Util.inspect(await state(page).catch(String), { depth: 4 })}`,
+							{ cause: error },
 						);
-					},
-					{ local, remotes },
-					{ timeout: 15_000 },
-				);
+					});
 			// With every camera off, nothing may still hold a frame.
 			const drained = async (page: Playwright.Page, stage: string) => {
 				await page
-					.waitForFunction(() => window.roomTest.state().open === 0, undefined, { timeout: 5_000 })
+					.waitForFunction(() => window.roomTest.state().open.length === 0, undefined, { timeout: 5_000 })
 					.catch(() => {});
-				Test.expect({ stage, open: (await state(page)).open }).toEqual({ stage, open: 0 });
+				Test.expect({ stage, open: (await state(page)).open }).toEqual({ stage, open: [] });
 			};
 			const cameras = async (pages: [Playwright.Page, Playwright.Page], enabled: boolean) => {
 				await Promise.all(pages.map((page) => page.evaluate((on) => window.roomTest.camera(on), enabled)));
