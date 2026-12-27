@@ -35,6 +35,22 @@ Test.test("Chromium's Linux socket path must fit in 107 bytes", () => {
 	Test.expect(chromiumEnvironment({ TMPDIR: `${fits}x` }, "darwin").TMPDIR).toBe(`${fits}x`);
 });
 
+Test.test("Chromium's Linux environment drops Wayland", () => {
+	const fits = "/".padEnd(62, "x");
+	const wayland = { WAYLAND_DISPLAY: "wayland-0", TMPDIR: fits };
+	const normalized = chromiumEnvironment(wayland, "linux");
+	Test.expect(normalized).toEqual({ TMPDIR: fits });
+	Test.expect(wayland).toEqual({ WAYLAND_DISPLAY: "wayland-0", TMPDIR: fits });
+
+	Test.expect(
+		chromiumEnvironment({ WAYLAND_DISPLAY: "wayland-0", DISPLAY: ":0", TMPDIR: `${fits}x` }, "linux"),
+	).toEqual({ DISPLAY: ":0", TMPDIR: "/tmp" });
+
+	const darwin = { WAYLAND_DISPLAY: "wayland-0" };
+	Test.expect(chromiumEnvironment(darwin, "darwin")).toBe(darwin);
+	Test.expect(darwin).toEqual({ WAYLAND_DISPLAY: "wayland-0" });
+});
+
 // One relay and one Vite server for every browser test.
 let relay: Bun.Subprocess<"ignore", "ignore", "pipe"> | undefined;
 let relayOutput: Promise<void> | undefined;

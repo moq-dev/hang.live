@@ -13,7 +13,15 @@ export function chromiumEnvironment(
 	platform: NodeJS.Platform = Process.platform,
 ): NodeJS.ProcessEnv {
 	const tmpdir = environment.TMPDIR;
-	if (!tmpdir || !socketPathTooLong(platform, tmpdir)) return environment;
-	Fs.accessSync("/tmp/", Fs.constants.W_OK | Fs.constants.X_OK);
-	return { ...environment, TMPDIR: "/tmp" };
+	// Headless Chromium can fail WebGL2 setup from a desktop Wayland session ("BindToCurrentSequence failed").
+	const dropWayland = platform === "linux" && Object.hasOwn(environment, "WAYLAND_DISPLAY");
+	const shortenSocketPath = socketPathTooLong(platform, tmpdir);
+	if (!dropWayland && !shortenSocketPath) return environment;
+	const result = { ...environment };
+	if (dropWayland) delete result.WAYLAND_DISPLAY;
+	if (shortenSocketPath) {
+		Fs.accessSync("/tmp/", Fs.constants.W_OK | Fs.constants.X_OK);
+		result.TMPDIR = "/tmp";
+	}
+	return result;
 }
