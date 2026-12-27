@@ -2,6 +2,7 @@ import { Effect, Signal } from "@moq/signals";
 import * as DOM from "@moq/ui/dom";
 import Settings from "../settings";
 import type { Broadcast } from "./broadcast";
+import { passDrags } from "./canvas";
 import type { Button, Game } from "./game";
 import { clampScale } from "./metadata";
 
@@ -27,10 +28,11 @@ const HEADER_HEIGHT = 64;
 const PAD_WIDTH = 180;
 const CHAT_HEIGHT = 80;
 const EDGE = 32;
-// A window narrower than this, Tailwind's `sm`, wraps the toolbar holding the chat bar onto up to three rows, which take
-// this much more at the bottom.
-const NARROW = 640;
-const WRAPPED_HEIGHT = 80;
+
+/** Extra height for up to two more rows of controls below Tailwind's `sm` breakpoint. */
+export function toolbarWrap(width: number): number {
+	return width < 640 ? 80 : 0;
+}
 
 // A tile narrower than this, in CSS pixels, has room only for the Play button.
 const ROOMY = 210;
@@ -172,16 +174,7 @@ export class Cabinet {
 	#corner(effect: Effect, root: HTMLElement) {
 		const game = this.#game;
 		const row = DOM.create("div", { className: "absolute right-2 top-2 flex gap-2 pointer-events-auto" });
-		// Leaving the canvas ends a drag, so let one pass beneath the buttons.
-		effect.event(window, "mousedown", (event) => {
-			if (!(event.target instanceof Node && row.contains(event.target))) row.style.pointerEvents = "none";
-		});
-		// Opening a context menu can swallow the mouseup.
-		const restore = () => {
-			row.style.pointerEvents = "";
-		};
-		effect.event(window, "mouseup", restore);
-		effect.event(window, "contextmenu", restore);
+		passDrags(effect, row);
 
 		const sound = DOM.create("button", { type: "button", className: `${ROUND} size-9 text-lg` });
 		effect.run((effect) => {
@@ -312,7 +305,7 @@ export class Cabinet {
 
 			const wide = input === "touch" && viewport.x > viewport.y;
 			const top = wide ? EDGE : HEADER_HEIGHT;
-			const wrapped = viewport.x < NARROW ? WRAPPED_HEIGHT : 0;
+			const wrapped = toolbarWrap(viewport.x);
 			const bottom = (wide ? CHAT_HEIGHT : input === "touch" ? PAD_HEIGHT : HEADER_HEIGHT) + wrapped;
 			const free = viewport.y - top - bottom;
 			const across = wide ? viewport.x - 2 * PAD_WIDTH : viewport.x * 0.92;

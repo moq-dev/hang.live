@@ -5,11 +5,12 @@ import type { Source } from "@moq/publish";
 import { Signal } from "@moq/signals";
 import { type JSX, render } from "@solidjs/web";
 import { flush } from "solid-js";
-import { Camera, Controls, Fullscreen, Microphone } from "./controls";
+import { Camera, Controls, Fullscreen, Microphone, Screen } from "./controls";
 import type { Room } from "./room";
 import { Canvas } from "./room/canvas";
 import type { Local } from "./room/local";
 import { chatFields } from "./room/metadata";
+import Settings from "./settings";
 
 let clock: Manual;
 let installed: Clock.Installed;
@@ -18,19 +19,28 @@ let dispose: (() => void) | undefined;
 beforeEach(() => {
 	clock = new Manual();
 	installed = clock.install();
+	Object.defineProperty(navigator, "mediaDevices", {
+		configurable: true,
+		value: { getDisplayMedia: () => {} },
+	});
 });
 
 afterEach(() => {
 	dispose?.();
 	dispose = undefined;
 	document.body.replaceChildren();
+	Settings.microphone.device.set(undefined);
 	installed.close();
+	Reflect.deleteProperty(navigator, "mediaDevices");
+	Reflect.deleteProperty(navigator, "userActivation");
 });
 
-async function settle() {
-	await clock.advance(Clock.Duration.ZERO);
+async function settle(millis = 0) {
+	await clock.advance(Clock.Duration.millis(millis));
 	flush();
 }
+
+const devices = (...ids: string[]) => ids.map((deviceId) => ({ deviceId, label: deviceId }) as MediaDeviceInfo);
 
 // The state of one capture, as `@moq/publish` reports it.
 function capture() {
@@ -59,8 +69,13 @@ function fake() {
 		microphoneMuted: new Signal(false),
 		webcam: capture(),
 		cameraMuted: new Signal(false),
+		screen: capture(),
 		camera: { audio: { root: new Signal<AudioNode | undefined>(undefined), level: new Signal(0) } },
-		core: { microphone: { enabled: new Signal(true) }, camera: { enabled: new Signal(true) } },
+		core: {
+			screen: { enabled: new Signal(false) },
+			microphone: { enabled: new Signal(true) },
+			camera: { enabled: new Signal(true) },
+		},
 	};
 }
 
@@ -169,7 +184,7 @@ for (const { name, Control, source, notice } of KINDS) {
 		out.state.set({ kind: "ended", reason: "dismissed" });
 		await settle();
 		expect(toggle().dataset.state).toBe("failed");
-		expect(text()).toContain("Permission was refused.");
+		expect(text()).toContain(`${Control === Camera ? "Camera" : "Microphone"} permission was refused.`);
 		expect(button(`Retry ${name}`)).not.toBeNull();
 
 		out.state.set({ kind: "ended", reason: "error", error: new DOMException("gone", "NotFoundError") });
@@ -187,6 +202,159 @@ test("the microphone menu still offers to grant permission while its devices are
 	await settle();
 	expect(text()).toContain("Grant Microphone Permission");
 });
+
+test("plugging in the first camera and unplugging the second are both announced", async () => {
+	const local = fake();
+	local.core.camera.enabled.set(false);
+	const { available } = local.webcam.device.out;
+	show(Camera, local);
+
+	// Learning the devices, as once permission is granted, plugs nothing in.
+	available.set(devices("a"));
+	await settle();
+	expect(text()).not.toContain("detected");
+
+	available.set([]);
+	await settle();
+	expect(text()).toBe("Camera disconnected");
+	available.set(devices("a"));
+	await settle();
+	expect(text()).toContain("New camera detected");
+
+	// The device menu goes away with the second camera, but not the news.
+	available.set(devices("a", "b"));
+	await settle();
+	expect(button("Camera settings")).not.toBeNull();
+	available.set(devices("a"));
+	await settle();
+	expect(button("Camera settings")).toBeNull();
+	expect(text()).toBe("Camera disconnected");
+});
+
+test("a failed microphone says why in words, and offers a retry only where one could help", async () => {
+	const local = fake();
+	const { state } = local.microphone.out;
+	show(Microphone, local);
+
+	state.set({ kind: "ended", reason: "dismissed" });
+	await settle();
+	expect(text()).toContain("Microphone permission was refused.");
+	expect(button("Retry microphone")).not.toBeNull();
+
+	state.set({ kind: "ended", reason: "error", error: new DOMException("", "NotReadableError") });
+	await settle();
+	expect(text()).toContain("Microphone is busy");
+
+	local.microphone.device.out.available.set([]);
+	await settle();
+	expect(text()).toContain("No microphone found.");
+	expect(button("Retry microphone")).toBeNull();
+});
+
+test("a share that fails says so, and one the user dismissed or stopped does not", async () => {
+	const local = fake();
+	const { state } = local.screen.out;
+	show(Screen, local);
+
+	for (const reason of ["dismissed", "stopped"] as const) {
+		state.set({ kind: "ended", reason });
+		await settle();
+		expect(text()).toBe("");
+	}
+
+	state.set({ kind: "ended", reason: "error", error: new DOMException("Could not start", "NotReadableError") });
+	await settle();
+	expect(text()).toContain("Screen share could not start. Could not start");
+
+	button("Retry screen share")?.click();
+	expect(local.core.screen.enabled.peek()).toBe(true);
+	state.set({ kind: "prompting" });
+	await settle();
+	expect(text()).toBe("");
+});
+
+// Whether the page was ever pressed, which browsers require before it may start audio.
+function pressed(hasBeenActive: boolean) {
+	Object.defineProperty(navigator, "userActivation", { configurable: true, value: { hasBeenActive } });
+}
+
+test("a microphone waiting on the page's first tap asks for it instead of reading as live", async () => {
+	pressed(false);
+	const local = fake();
+	show(Microphone, local);
+	const state = () => button("Toggle microphone")?.dataset.state;
+
+	local.microphone.out.source.set({});
+	await settle(900);
+	expect(state()).toBe("live");
+	const regions = Array.from(document.querySelectorAll('[role="status"]'));
+	local.microphoneMuted.set(true);
+	await settle(100);
+	expect(state()).toBe("suspended");
+	expect(text()).toContain("Mic muted by device or OS");
+	const activate = Array.from(document.querySelectorAll("button")).find(
+		(el) => el.textContent === "Tap to activate mic",
+	);
+	if (!activate) throw new Error("missing mic activation button");
+	expect(regions.some((region) => region.contains(activate))).toBe(true);
+	activate.click();
+	expect(local.core.microphone.enabled.peek()).toBe(true);
+
+	local.camera.audio.root.set(silence);
+	await settle();
+	expect(state()).toBe("live");
+	expect(text()).toContain("Mic muted by device or OS");
+	expect(text()).not.toContain("Tap to activate mic");
+});
+
+test("a slow start asks for no tap, but audio interrupted for good does", async () => {
+	pressed(true);
+	const local = fake();
+	const { root } = local.camera.audio;
+	show(Microphone, local);
+	const state = () => button("Toggle microphone")?.dataset.state;
+
+	local.microphone.out.source.set({});
+	await settle(5000);
+	expect(state()).toBe("live");
+
+	root.set(silence);
+	await settle();
+	root.set(undefined);
+	await settle(900);
+	expect(state()).toBe("live");
+	await settle(100);
+	expect(state()).toBe("suspended");
+});
+
+test("choosing the default microphone in use turns it off instead of pinning it", async () => {
+	const local = fake();
+	const { device } = local.microphone;
+	device.out.available.set(devices("built-in", "headset"));
+	device.out.active.set("built-in");
+	show(Microphone, local);
+
+	const choose = async (label: string) => {
+		button("Microphone settings")?.click();
+		await settle();
+		const choice = Array.from(document.querySelectorAll("button")).find((el) => el.textContent === label);
+		if (!choice) throw new Error(`no such choice: ${label}`);
+		choice.click();
+		await settle();
+	};
+
+	await choose("built-in");
+	expect(local.core.microphone.enabled.peek()).toBe(false);
+	expect(Settings.microphone.device.peek()).toBeUndefined();
+
+	local.core.microphone.enabled.set(true);
+	await settle();
+	await choose("headset");
+	expect(local.core.microphone.enabled.peek()).toBe(true);
+	expect(Settings.microphone.device.peek()).toBe("headset");
+});
+
+const silence = {} as AudioNode;
 
 test("fullscreen is offered only with a usable API, and denied requests are handled", () => {
 	const canvas = new Canvas(document.createElement("canvas"));

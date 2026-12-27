@@ -21,6 +21,20 @@ export function fade(active: boolean, since: DOMHighResTimeStamp, now: DOMHighRe
 	return active ? progress : 1 - progress;
 }
 
+/** Leaving the canvas ends a drag, so let one pass beneath `el`, which otherwise takes the pointer. */
+export function passDrags(effect: Effect, el: HTMLElement) {
+	effect.event(window, "mousedown", (event) => {
+		if (event.target instanceof Node && el.contains(event.target)) return;
+		el.style.pointerEvents = "none";
+	});
+	// Opening a context menu can swallow the mouseup.
+	const restore = () => {
+		el.style.pointerEvents = "";
+	};
+	effect.event(window, "mouseup", restore);
+	effect.event(window, "contextmenu", restore);
+}
+
 /** The room's canvas, which draws the background and every tile with WebGL2. */
 export class Canvas {
 	#canvas: HTMLCanvasElement;

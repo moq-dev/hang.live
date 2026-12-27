@@ -1,4 +1,6 @@
 import * as Moq from "@moq/net";
+import { render as mount } from "@solidjs/web";
+import { Controls } from "../src/controls";
 import { Room } from "../src/room";
 import { Canvas } from "../src/room/canvas";
 import { BroadcastRenderer } from "../src/room/gl/broadcast";
@@ -40,9 +42,15 @@ VideoFrame.prototype.clone = function (this: VideoFrame) {
 window.VideoFrame = new Proxy(VideoFrame, {
 	construct: (target, args, newTarget) => own(Reflect.construct(target, args, newTarget)),
 });
+// How this page's decoders behave: as they should, refusing to start, or never finishing a picture.
+type Decoding = "working" | "broken" | "frozen";
+let decoding: Decoding = params.has("broken") ? "broken" : "working";
 window.VideoDecoder = new Proxy(VideoDecoder, {
-	construct: (target, [init]: [VideoDecoderInit], newTarget) =>
-		Reflect.construct(target, [{ ...init, output: (frame: VideoFrame) => init.output(own(frame)) }], newTarget),
+	construct: (target, [init]: [VideoDecoderInit], newTarget) => {
+		if (decoding === "broken") throw new DOMException("no decoder left", "OperationError");
+		const output = (frame: VideoFrame) => (decoding === "frozen" ? frame.close() : init.output(own(frame)));
+		return Reflect.construct(target, [{ ...init, output }], newTarget);
+	},
 });
 // Captured frames reach us only by reading a stream.
 const read = ReadableStreamDefaultReader.prototype.read;
@@ -104,6 +112,12 @@ const lose = gl?.getExtension("WEBGL_lose_context");
 if (!lose) throw new Error("Missing WEBGL_lose_context");
 const local = new Local({ connection, identity: Moq.Path.from(params.get("name") ?? "") });
 const room = new Room({ connection, canvas, local, demo: params.get("demo") ?? undefined });
+let disposeControls: (() => void) | undefined;
+if (params.has("controls")) {
+	await import("../index.css");
+	const host = document.body.appendChild(document.createElement("div"));
+	disposeControls = mount(() => <Controls name="test" room={room} local={local} canvas={canvas} />, host);
+}
 
 const harness = {
 	lose() {
@@ -111,6 +125,9 @@ const harness = {
 	},
 	restore() {
 		lose.restoreContext();
+	},
+	decoding(next: Decoding) {
+		decoding = next;
 	},
 	camera(enabled: boolean) {
 		Settings.camera.enabled.set(enabled);
@@ -162,6 +179,7 @@ const harness = {
 		};
 	},
 	close() {
+		disposeControls?.();
 		room.close();
 		local.close();
 		canvas.close();

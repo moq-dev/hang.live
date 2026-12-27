@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import * as Clock from "@moq/clock";
 import { Manual } from "@moq/clock/test";
+import * as Catalog from "@moq/hang/catalog";
+import * as Json from "@moq/json";
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
 import Settings from "../settings";
@@ -84,19 +86,20 @@ afterEach(() => {
 
 function announce(path: string) {
 	const publisher = origin.route(Moq.Path.from(path)).broadcast;
-	publisher.createTrack("catalog.json", { timescale: Moq.Time.Timescale.MILLI });
-	return publisher;
+	const track = publisher.createTrack(Catalog.TRACK, { timescale: Moq.Time.Timescale.MILLI });
+	if (!track) throw new Error("the catalog track was refused");
+	return { publisher, track };
 }
 
 async function peer(path = "alice/camera") {
-	const publisher = announce(path);
+	const { publisher, track } = announce(path);
 	await settle();
 	const tile = room.space.lookup.get(path);
 	if (tile?.source.role !== "watch") throw new Error("missing remote tile");
 	tile.bounds.set(new Bounds(Vector.create(0, 0), Vector.create(200, 200)));
 	tile.source.location.window.handle.set("alice");
 	await settle();
-	return { tile, source: tile.source, publisher };
+	return { tile, source: tile.source, publisher, track };
 }
 
 function mouse(type: string, x = 100) {
@@ -118,14 +121,14 @@ function touch(type: string, xs: number[]) {
 test("a participant keeps one camera name across alias changes, screen shares and other arrivals", async () => {
 	const identity = "guest/0123456789abcdef";
 	const screen = await peer(`${identity}/screen`);
-	(screen.source.user.name as Signal<string | undefined>).set("Ada's Screen (screen)");
+	(screen.source.member.user.name as Signal<string | undefined>).set("Ada's Screen (screen)");
 	await settle();
 	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "guest/01234567" });
 
 	const camera = await peer(`${identity}/camera`);
-	const name = camera.source.user.name as Signal<string | undefined>;
+	const name = camera.source.member.user.name as Signal<string | undefined>;
 	name.set("Ada");
-	const alias = announce(`${identity}/camera.hang`);
+	const { publisher: alias } = announce(`${identity}/camera.hang`);
 	const bob = await peer("bob/camera");
 	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "Ada", bob: "bob" });
 	expect(room.space.lookup.get(`${identity}/camera`)).toBe(camera.tile);
@@ -135,11 +138,16 @@ test("a participant keeps one camera name across alias changes, screen shares an
 	name.set(undefined);
 	await settle();
 	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "Ada" });
+	camera.source.retry();
+	await settle();
+	(camera.source.member.user.name as Signal<string | undefined>).set("Grace");
+	await settle();
+	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "Grace" });
 	camera.publisher.close();
 	await settle();
 	expect(room.space.lookup.has(`${identity}/camera.hang`)).toBe(true);
 	expect(room.space.lookup.get(`${identity}/screen`)).toBe(screen.tile);
-	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "Ada" });
+	expect(Object.fromEntries(room.names.peek())).toEqual({ [identity]: "Grace" });
 	alias.close();
 	screen.publisher.close();
 	await settle();
@@ -167,15 +175,22 @@ test("the member's headless player follows the canvas, tile position and room sp
 		expect(player.emitter.out.enabled.peek()).toBe(true);
 		expect(player.emitter.in.volume.peek()).toBe(1.5);
 		expect(player.emitter.in.pan?.peek()).toBeLessThan(0);
+		source.retry();
+		await settle();
+		const replacement = source.member.player;
+		expect(replacement).not.toBe(player);
+		expect(replacement.in.video.visible.peek()).toBe("always");
+		expect(replacement.emitter.in.pan?.peek()).toBeLessThan(0);
+		expect(replacement.emitter.in.volume.peek()).toBe(1.5);
 		tile.bounds.set(new Bounds(Vector.create(800, 0), Vector.create(200, 200)));
 		tile.step();
 		volume.set(0.25);
 		await settle();
-		expect(player.emitter.in.pan?.peek()).toBeGreaterThan(0);
-		expect(player.emitter.in.volume.peek()).toBe(0.25);
+		expect(replacement.emitter.in.pan?.peek()).toBeGreaterThan(0);
+		expect(replacement.emitter.in.volume.peek()).toBe(0.25);
 		enabled.set(false);
 		await settle();
-		expect(player.emitter.out.enabled.peek()).toBe(false);
+		expect(replacement.emitter.out.enabled.peek()).toBe(false);
 	} finally {
 		enabled.set(initial.enabled);
 		volume.set(initial.volume);
@@ -327,9 +342,12 @@ test("dragging a peer's tile streams where it is but not our zoom, and pinching 
 });
 
 test("the simulcast target follows the zoom a tile is headed for, not each step of the animation", async () => {
-	const { tile, source } = await peer();
-	// The player's own output, which only a decoded catalog sets.
-	(source.video.display as Signal<{ width: number; height: number } | undefined>).set({ width: 100, height: 100 });
+	const { tile, source, track } = await peer();
+	const catalog = new Json.Snapshot.Producer<Catalog.Root>({ track, deltas: false });
+	const display = (width: number) => ({
+		video: { display: { width: Catalog.u53(width), height: Catalog.u53(100) }, renditions: {} },
+	});
+	catalog.update(display(100), Moq.Time.Timestamp.fromMillis(0));
 	await settle();
 	const targets: (number | undefined)[] = [];
 	const dispose = source.video.target.subscribe((target) => targets.push(target?.pixels));
@@ -352,6 +370,16 @@ test("the simulcast target follows the zoom a tile is headed for, not each step 
 	await settle();
 	expect(targets).toHaveLength(1);
 	dispose();
+
+	// The replacement player follows the same zoom and supplies the HUD's catalog.
+	source.retry();
+	await settle();
+	catalog.update(display(200), Moq.Time.Timestamp.fromMillis(1));
+	await settle();
+	expect(source.catalog.peek()?.video?.display?.width).toBe(Catalog.u53(200));
+	expect(source.video.target.peek()?.pixels).toBeCloseTo(before * 8);
+	expect(source.member.player.in.video.target.peek()?.pixels).toBeCloseTo(before * 8);
+	catalog.finish();
 });
 
 test("moving or zooming a tile never re-sorts the room, but raising one does", async () => {
@@ -396,6 +424,43 @@ test("moving or zooming a tile never re-sorts the room, but raising one does", a
 	expect(sorted).toHaveBeenCalledTimes(1);
 	mouse("mouseup", 300);
 	dispose();
+});
+
+test("retry preserves pending moves and never reapplies a move the owner overrode", async () => {
+	const { source, publisher, track } = await peer();
+	const target = room.local.camera.location.window;
+	target.handle.set("camera");
+	target.movable.set(true);
+	const location = publisher.createTrack("hang/location.json", { timescale: Moq.Time.Timescale.MILLI });
+	if (!location) throw new Error("the location track was refused");
+	const positions = new Json.Snapshot.Producer({ track: location, deltas: false });
+	const catalog = new Json.Snapshot.Producer({ track, deltas: false });
+	const start = Moq.Time.Timestamp.fromMillis(0);
+	positions.update(
+		{ window: { handle: "alice", applied: [] }, peers: { positions: { camera: { x: 0.25, id: "first" } } } },
+		start,
+	);
+	catalog.update({ hang: { location: { track: location.name } } }, start);
+	await settle();
+	expect(target.applied.peek()).toEqual(["first"]);
+	expect(target.position.peek()?.x).toBe(0.25);
+
+	target.position.set({ x: 0.1 });
+	const pending = room.local.camera.location.peers.positions;
+	pending.set({ alice: { x: 0.4, id: "second" } });
+	source.retry();
+	await settle();
+	expect(target.position.peek()?.x).toBe(0.1);
+	expect(target.applied.peek()).toEqual(["first"]);
+	expect(pending.peek()?.alice?.id).toBe("second");
+
+	// A real withdrawal still clears both.
+	positions.update({}, Moq.Time.Timestamp.fromMillis(1));
+	await settle();
+	expect(target.applied.peek()).toEqual([]);
+	expect(pending.peek()).toBeUndefined();
+	positions.finish();
+	catalog.finish();
 });
 
 test("a departing tile ignores both a pending return and new peer positions", async () => {

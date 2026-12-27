@@ -9,6 +9,7 @@ import type { HangLocalSource } from "./local";
 import type * as Metadata from "./metadata";
 import { Name } from "./name";
 import { Deform } from "./physics";
+import { badge } from "./status";
 import { Video } from "./video";
 import { Volume } from "./volume";
 import { WatchBroadcast } from "./watch";
@@ -120,11 +121,13 @@ export class Broadcast<T extends BroadcastSource = BroadcastSource> {
 
 		this.signals.run(this.#runLocation.bind(this));
 		this.signals.run(this.#runChat.bind(this));
-		if (this.source instanceof WatchBroadcast) {
+		const { source } = this;
+		if (source instanceof WatchBroadcast) {
 			// The zoom we're headed for, since following the animated one would switch targets every step.
 			const zoom = this.signals.computed((effect) => effect.get(this.position).s);
-			this.signals.run(this.#runTarget.bind(this, this.source, zoom));
-			this.volume = new Volume(this, this.source);
+			this.signals.run(this.#runTarget.bind(this, source, zoom));
+			this.signals.run((effect) => badge(effect, this, source));
+			this.volume = new Volume(this, source);
 		}
 	}
 

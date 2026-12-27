@@ -1,5 +1,6 @@
+import * as Clock from "@moq/clock";
 import type { Source } from "@moq/publish";
-import { Computed, type Signal } from "@moq/signals";
+import { Computed, Effect, Signal } from "@moq/signals";
 import type { JSX } from "@solidjs/web";
 import {
 	type Accessor,
@@ -72,9 +73,10 @@ function deviceToast(available: () => MediaDeviceInfo[] | undefined, kind: Kind)
 	onCleanup(() => clearTimeout(timer));
 
 	createEffect(
-		() => available()?.length ?? 0,
+		() => available()?.length,
 		(count, previous) => {
-			if (!previous || count === previous) return;
+			// Permission discovery supplies the first list. A known empty list can gain a device.
+			if (count === undefined || previous === undefined || count === previous) return;
 			setMessage(count > previous ? `New ${kind.toLowerCase()} detected` : `${kind} disconnected`);
 			clearTimeout(timer);
 			timer = setTimeout(() => setMessage(""), 5000);
@@ -106,32 +108,34 @@ export function failure(state: Source.State): Error | undefined {
 	}
 }
 
+// Allow the toolbar to wrap whole controls, keeping each notice above its own buttons.
+const CAPTURE = "grid grid-cols-[auto_1fr] items-start justify-items-start pointer-events-auto sm:relative";
+const NOTICE = "mb-1 w-24 sm:w-32 break-words rounded border border-white/30 bg-black/90 p-2 shadow-lg";
+
 function CaptureStatus(props: {
-	kind: Kind;
-	pending: boolean;
-	unavailable: boolean;
-	error: Error | undefined;
-	retry: () => void;
+	kind: Kind | "Screen share";
+	pending?: boolean;
+	problem?: string;
+	retry?: () => void;
+	toast?: string;
+	children?: JSX.Element;
 }): JSX.Element {
 	const status = createUniqueId();
+	const retry = () => (props.problem ? props.retry : undefined);
 	return (
-		<>
-			<span id={status} role="status" class="sr-only" aria-atomic="true">
-				{props.error
-					? `${props.kind} could not start. ${props.error.message}`
-					: props.unavailable
-						? `No ${props.kind.toLowerCase()} found.`
-						: props.pending
-							? `Starting ${props.kind.toLowerCase()}…`
-							: ""}
+		<div class="col-span-2 flex flex-col items-start text-xs leading-snug text-white">
+			<span role="status" class={props.toast ? NOTICE : undefined}>
+				{props.toast}
 			</span>
-			<Show when={props.error}>
-				{(error) => (
+			<span id={status} role="status" class={props.problem ? NOTICE : "sr-only"}>
+				{props.problem ?? (props.pending ? `Starting ${props.kind.toLowerCase()}…` : "")}
+			</span>
+			<Show when={retry()}>
+				{(retry) => (
 					<button
 						type="button"
-						onClick={props.retry}
-						title={`${props.kind} could not start. ${error().message}`}
-						class="self-center text-xs text-red-300 underline cursor-pointer"
+						onClick={() => retry()()}
+						class="mb-1 rounded bg-black/90 px-2 py-1 text-red-300 underline cursor-pointer"
 						aria-label={`Retry ${props.kind.toLowerCase()}`}
 						aria-describedby={status}
 					>
@@ -139,8 +143,49 @@ function CaptureStatus(props: {
 					</button>
 				)}
 			</Show>
-		</>
+			{props.children}
+		</div>
 	);
+}
+
+// Why a capture failed and what the person can do next.
+function explain(kind: Kind, error: Error): string {
+	if (error === REFUSED) return `${kind} permission was refused. Allow it in your browser's site settings.`;
+	switch (error.name) {
+		case "NotReadableError":
+		case "AbortError":
+			return `${kind} is busy or was disconnected. Close other apps using it.`;
+		case "NotFoundError":
+		case "OverconstrainedError":
+			return `${kind} not found. Check that it is connected.`;
+		default:
+			return `${kind} could not start. ${error.message}`;
+	}
+}
+
+// Long enough for a browser to start audio or recover from a device change without a false warning.
+const SETTLE = Clock.Duration.secs(1);
+
+/** Whether a captured microphone sends silence until the page receives a user activation. */
+function suspended(local: Local): Accessor<boolean> {
+	const silent = new Signal(false);
+	const signals = new Effect();
+	signals.run((effect) => {
+		if (!effect.get(local.microphone.out.source)) return;
+		let started = false;
+		effect.run((effect) => {
+			if (effect.get(local.camera.audio.root)) {
+				started = true;
+				return;
+			}
+			effect.timer(() => {
+				if (started || !navigator.userActivation?.hasBeenActive) silent.set(true);
+			}, SETTLE);
+			effect.cleanup(() => silent.set(false));
+		});
+	});
+	onCleanup(() => signals.close());
+	return solid(silent);
 }
 
 // A toggle for one capture device and a menu to pick which, which retries a failed capture.
@@ -157,10 +202,12 @@ function Device(props: {
 	silent?: boolean;
 	/** Whether the OS or hardware mutes the capture, which turns the toggle amber and says so while live. */
 	muted: boolean;
+	/** Whether the microphone is waiting for user activation. */
+	suspended?: Accessor<boolean>;
 	/** Whether to offer the menu, given the number of devices known. */
 	menu: (devices: number) => boolean;
 	/** Shown above the toggle while no device is connected. */
-	missing?: string;
+	missing: string;
 	/** Drawn behind the toggle's icon. */
 	meter?: JSX.Element;
 	/** Drawn in the menu, above the devices. */
@@ -181,7 +228,9 @@ function Device(props: {
 		!enabled()
 			? "off"
 			: media()
-				? "live"
+				? props.suspended?.()
+					? "suspended"
+					: "live"
 				: error() === REFUSED
 					? "failed"
 					: available()?.length === 0
@@ -190,11 +239,16 @@ function Device(props: {
 							? "failed"
 							: "pending",
 	);
-	const muted = () => state() === "live" && props.muted;
+	const muted = () => !!media() && enabled() && props.muted;
 	const requested = solid(source.device.out.requested);
 	const active = solid(source.device.out.active);
 	const outlined = () => props.active ?? !!media();
 	const toast = deviceToast(available, kind);
+	const problem = () => {
+		if (state() === "unavailable") return props.missing;
+		const failure = state() === "failed" && error();
+		return failure ? explain(kind, failure) : undefined;
+	};
 
 	const [showMenu, setShowMenu] = createSignal(false);
 	// Disabling closes the menu instead of leaving it to reopen on the next enable.
@@ -211,8 +265,9 @@ function Device(props: {
 	);
 
 	const select = (deviceId: string) => {
-		if (enabled() && deviceId === setting.peek()) {
-			// Selecting the requested device again disables even a pending capture.
+		const current = source.device.out.requested.peek() ?? source.device.out.active.peek();
+		if (enabled() && deviceId === current) {
+			// Selecting the current device again disables even a pending capture.
 			props.enabled.set(false);
 			setting.set(undefined);
 		} else {
@@ -225,19 +280,26 @@ function Device(props: {
 
 	return (
 		// On a narrow screen the popups hang off the whole toolbar, so they fit however far right this sits.
-		<div class="flex items-start pointer-events-auto sm:relative">
-			<Show when={state() === "unavailable" && props.missing}>
-				<div class="absolute bottom-full mb-2 left-4 sm:left-0 w-56 rounded border border-white/30 bg-black/90 p-2 text-sm leading-snug text-white shadow-lg">
-					{props.missing}
-				</div>
-			</Show>
+		<div class={CAPTURE}>
 			<CaptureStatus
 				kind={kind}
 				pending={state() === "pending"}
-				unavailable={state() === "unavailable"}
-				error={state() === "failed" ? error() : undefined}
-				retry={() => source.retry()}
-			/>
+				problem={problem()}
+				retry={state() === "failed" ? () => source.retry() : undefined}
+				toast={toast()}
+			>
+				<span role="status" class={muted() ? `${NOTICE} text-amber-400` : undefined}>
+					{muted() ? MUTED[kind] : ""}
+				</span>
+				<span role="status">
+					<Show when={state() === "suspended"}>
+						{/* Any press on the page resumes capture. */}
+						<button type="button" class={`${NOTICE} text-left cursor-pointer`}>
+							Tap to activate mic
+						</button>
+					</Show>
+				</span>
+			</CaptureStatus>
 			<button
 				type="button"
 				onClick={() => props.enabled.update((prev) => !prev)}
@@ -267,7 +329,7 @@ function Device(props: {
 							? "icon-[mdi--loading] animate-spin"
 							: state() === "failed"
 								? props.icons.failed
-								: media()
+								: state() === "live"
 									? props.icons.live
 									: props.icons.off
 					}
@@ -288,13 +350,6 @@ function Device(props: {
 					<span class={showMenu() ? "icon-[mdi--chevron-up]" : "icon-[mdi--chevron-down]"} />
 				</button>
 			</Show>
-			{/* Mounted even while empty, since a screen reader only announces changes to a region it already knows. */}
-			<span role="status" class={["self-center text-xs text-amber-400", { "w-24": muted() }]}>
-				{muted() ? MUTED[kind] : ""}
-			</span>
-			<span role="status" class="self-center w-min text-xs">
-				{toast()}
-			</span>
 			<Show when={showMenu()}>
 				<div
 					ref={menuRef}
@@ -371,6 +426,7 @@ function Device(props: {
 // The microphone toggle, with its level behind the icon, and a menu with its gain and device.
 export function Microphone(props: { local: Local }): JSX.Element {
 	const root = solid(props.local.camera.audio.root);
+	const suspendedMic = suspended(props.local);
 	const enabled = solid(props.local.core.microphone.enabled);
 	const volume = solid(Settings.microphone.gain);
 	const level = solid(props.local.camera.audio.level);
@@ -390,7 +446,9 @@ export function Microphone(props: { local: Local }): JSX.Element {
 			active={!!root()}
 			silent={!!root() && volume() === 0}
 			muted={muted()}
+			suspended={suspendedMic}
 			menu={() => enabled()}
+			missing="No microphone found. Connect one to be heard."
 			meter={<Meter level={level()} />}
 			extra={
 				<>
@@ -441,34 +499,49 @@ export function Camera(props: { local: Local }): JSX.Element {
 	);
 }
 
-function Screen(props: { local: Local }): JSX.Element {
+/** The screen-share toggle, with visible feedback when capture fails. */
+export function Screen(props: { local: Local }): JSX.Element {
 	const toggle = () => {
 		props.local.core.screen.enabled.update((prev: boolean) => !prev);
 	};
 	const media = solid(props.local.screen.out.source);
+	const share = solid(props.local.screen.out.state);
+	const problem = () => {
+		const state = share();
+		return state.kind === "ended" && state.reason === "error"
+			? `Screen share could not start. ${state.error.message}`
+			: undefined;
+	};
 
 	// Check if getDisplayMedia is supported
 	const supportsScreenShare = "mediaDevices" in navigator && "getDisplayMedia" in navigator.mediaDevices;
 
 	return (
 		<Show when={supportsScreenShare}>
-			<button
-				type="button"
-				onClick={toggle}
-				role="switch"
-				aria-checked={`${!!media()}`}
-				aria-label="Toggle screen sharing"
-				title={media() ? "Disable screen sharing" : "Enable screen sharing"}
-				class={[
-					"relative border hover:bg-gray-700 transition-all cursor-pointer p-2 pointer-events-auto backdrop-blur-sm bg-transparent rounded",
-					{
-						"border-white": !!media(),
-						"border-transparent": !media(),
-					},
-				]}
-			>
-				<span class={media() ? "icon-[mdi--monitor-screenshot]" : "icon-[mdi--monitor-off]"} />
-			</button>
+			<div class={CAPTURE}>
+				<CaptureStatus
+					kind="Screen share"
+					problem={problem()}
+					retry={() => props.local.core.screen.enabled.set(true)}
+				/>
+				<button
+					type="button"
+					onClick={toggle}
+					role="switch"
+					aria-checked={`${!!media()}`}
+					aria-label="Toggle screen sharing"
+					title={media() ? "Disable screen sharing" : "Enable screen sharing"}
+					class={[
+						"relative border hover:bg-gray-700 transition-all cursor-pointer p-2 backdrop-blur-sm bg-transparent rounded",
+						{
+							"border-white": !!media(),
+							"border-transparent": !media(),
+						},
+					]}
+				>
+					<span class={media() ? "icon-[mdi--monitor-screenshot]" : "icon-[mdi--monitor-off]"} />
+				</button>
+			</div>
 		</Show>
 	);
 }
