@@ -1,3 +1,6 @@
+> [!WARNING]
+> `hang.live` has moved to [moq-dev/demos](https://github.com/moq-dev/demos/tree/main/hang) and is pending archival once Cloudflare deploy secrets are migrated.
+
 # Hang
 
 Real-time communication platform built on [Media over QUIC](https://moq.dev).
